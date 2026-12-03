@@ -8,21 +8,21 @@ const path = require('path');
 
 const DEFAULT = {
   productName: 'Portal B1',
-  company: 'Blue Ocean',
-  logo: 'brand/blueocean.png',             // logo para fundo claro (login)
-  logoOnDark: 'brand/blueocean-white.png', // logo para a barra superior escura
-  partnerLogo: '',                         // logo de parceiro (ex.: SAP) no login e no menu lateral; vazio = oculto
+  company: 'IB Technology',
+  logo: 'brand/ib-technology.png',           // logo para fundo claro (login)
+  logoOnDark: 'brand/ib-technology-white.png', // logo para a barra superior escura
+  partnerLogo: 'brand/sap.png',                       // logo de parceiro (ex.: SAP) no login e no menu lateral; vazio = oculto
   tagline: 'Gestão ágil e inteligente para sua empresa', // subtítulo do cabeçalho
   heroImage: 'brand/hero-default.svg',     // imagem da faixa de boas-vindas (troque por uma da empresa)
   supportUrl: '',                          // link do "Abrir chamado" no menu (vazio = card oculto)
   colors: {
-    primary: '#070070',      // azul-marinho Blue Ocean: botões principais, links, seleção
-    primaryHover: '#0A0A9C',
-    header: '#070070',       // barra superior
+    primary: '#102746',      // azul-marinho Blue Ocean: botões principais, links, seleção
+    primaryHover: '#18406E',
+    header: '#102746',       // barra superior
     headerText: '#FFFFFF',
-    accent: '#035DD0',       // azul da onda: destaques e linha da barra
-    loginFrom: '#070070',    // gradiente da tela de login
-    loginTo: '#035DD0'
+    accent: '#0E578C',       // azul da onda: destaques e linha da barra
+    loginFrom: '#102746',    // gradiente da tela de login
+    loginTo: '#0E578C'
   }
 };
 

@@ -26,6 +26,10 @@
         <Text text="{i18n>shellHelpText}" class="pbHelpText" />
         <Button text="{i18n>shellHelpButton}" icon="sap-icon://arrow-right" iconFirst="false" press=".onHelp" class="pbHelpBtn" width="100%" />
       </VBox>
+      <HBox renderType="Bare" class="pbPartner" visible="{= !!${brand>/partnerLogo} &amp;&amp; ${shell>/navExpanded} }">
+        <Text text="{i18n>shellPartner}" class="pbPartnerTxt" />
+        <Image src="{brand>/partnerLogo}" class="pbPartnerLogo" alt="SAP" decorative="true" />
+      </HBox>
     </VBox>
     <Button class="pbScrim" press=".onToggleSide" tooltip="{i18n>shellMenu}" visible="{shell>/overlay}" />
     <VBox id="main" renderType="Bare" class="pbMain">

@@ -7,6 +7,7 @@
         <HBox renderType="Bare" class="pbLoginBrand">
           <Image src="{brand>/logo}" class="pbLoginLogo" alt="{brand>/company}" decorative="false" />
           <Text text="{brand>/productName}" class="pbLoginProduct" />
+          <Image src="{brand>/partnerLogo}" class="pbLoginPartner" alt="SAP" decorative="true" visible="{= !!${brand>/partnerLogo} }" />
         </HBox>
         <VBox renderType="Bare" class="pbLoginPitchBody">
           <Text text="{i18n>loginKicker}" class="pbLoginKicker" />

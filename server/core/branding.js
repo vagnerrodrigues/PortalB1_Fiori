@@ -10,7 +10,7 @@ const DEFAULT = {
   productName: 'Portal B1',
   company: 'IB Technology',
   logo: 'brand/ib-technology.png',           // logo para fundo claro (login)
-  logoOnDark: 'brand/ib-technology-white.png', // logo para a barra superior escura
+  logoOnDark: 'brand/ib-technology.png'  , // logo para a barra superior escura
   partnerLogo: 'brand/sap.png',                       // logo de parceiro (ex.: SAP) no login e no menu lateral; vazio = oculto
   tagline: 'Gestão ágil e inteligente para sua empresa', // subtítulo do cabeçalho
   heroImage: 'brand/hero-default.svg',     // imagem da faixa de boas-vindas (troque por uma da empresa)

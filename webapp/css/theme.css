@@ -306,3 +306,7 @@ body, .sapUiBody { font-family: var(--sapFontFamily); -webkit-font-smoothing: an
 .pbPartner { margin-top: 0; flex: 0 0 auto; padding: 0.625rem 1.25rem; align-items: center; gap: 0.625rem; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .pbPartnerTxt.sapMText { color: rgba(255, 255, 255, 0.6) !important; font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .pbPartnerLogo { height: 1rem; width: auto; opacity: 0.5; filter: grayscale(0.3); }
+
+/* logo colorida sobre placa branca na barra escura (mantém as cores originais da marca) */
+.pbBrandLogo { height: 2.75rem !important; box-sizing: border-box; padding: 0.25rem 0.625rem; background: #FFFFFF; border-radius: 0.625rem; max-width: 11rem; }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbBrandLogo { height: 2rem !important; padding: 0.125rem 0.25rem; }

@@ -18,11 +18,12 @@ sap.ui.define([
    */
   var NAV = [
     { key: "home", textKey: "navHome", icon: "sap-icon://home", route: "home" },
-    { key: "compras", textKey: "navCompras", icon: "sap-icon://cart", group: "compras", own: ["mine", "rfq", "orders", "receipts"] },
+    { key: "compras", textKey: "navCompras", icon: "sap-icon://cart", group: "compras", own: ["mine", "rfq", "orders", "receipts", "kpi"] },
     { key: "solicitacoes", textKey: "navRequests", icon: "sap-icon://my-sales-order", tile: "compras.mine" },
     { key: "cotacoes", textKey: "navRfqs", icon: "sap-icon://compare", tile: "compras.rfq" },
     { key: "pedidos", textKey: "navOrders", icon: "sap-icon://sales-order", tile: "compras.orders" },
     { key: "recebimentos", textKey: "navReceipts", icon: "sap-icon://receipt", tile: "compras.receipts" },
+    { key: "indicadores", textKey: "navKpis", icon: "sap-icon://kpi-corporate-performance", tile: "compras.kpi" },
     { key: "fornecedores", textKey: "navPartners", icon: "sap-icon://supplier", module: "parceiros" },
     { key: "beto", textKey: "navBeto", icon: "sap-icon://lightbulb", module: "beto" },
     { key: "relatorios", textKey: "navReports", icon: "sap-icon://business-objects-experience", module: "relatorios" },
@@ -37,7 +38,7 @@ sap.ui.define([
     "compras.mine": "solicitacoes",
     "compras.rfqs": "cotacoes", "compras.rfqNew": "cotacoes", "compras.rfq": "cotacoes",
     "compras.orders": "pedidos", "compras.orderNew": "pedidos",
-    "compras.receipts": "recebimentos", "compras.receive": "recebimentos",
+    "compras.kpis": "indicadores", "compras.receipts": "recebimentos", "compras.receive": "recebimentos",
     "compras.new": "compras.new", "compras.approvals": "compras.approvals", "compras.offers": "compras.offers",
     "compras.contracts": "compras.contracts", "compras.contractNew": "compras.contracts", "compras.contract": "compras.contracts"
   };

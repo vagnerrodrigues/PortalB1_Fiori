@@ -69,6 +69,9 @@
         },
         {
           "uri": "css/chat.css"
+        },
+        {
+          "uri": "css/kpi.css"
         }
       ]
     },
@@ -134,6 +137,11 @@
           "name": "compras.orders",
           "pattern": "compras/pedidos",
           "target": "compras.orders"
+        },
+        {
+          "name": "compras.kpis",
+          "pattern": "compras/indicadores",
+          "target": "compras.kpis"
         },
         {
           "name": "compras.orderNew",
@@ -325,6 +333,11 @@
         "compras.orders": {
           "id": "comprasOrders",
           "name": "modules.compras.view.Orders",
+          "level": 2
+        },
+        "compras.kpis": {
+          "id": "comprasKpis",
+          "name": "modules.compras.view.Kpis",
           "level": 2
         },
         "compras.orderNew": {

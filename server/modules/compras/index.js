@@ -91,6 +91,7 @@ module.exports = {
     { id: 'offers', title: 'Ofertas de compra', subtitle: 'Propostas dos fornecedores', icon: 'sap-icon://sales-quote', route: 'compras.offers', buyer: true },
     { id: 'orders', title: 'Pedidos de compra', subtitle: 'Emitir e acompanhar', icon: 'sap-icon://sales-order', route: 'compras.orders', counter: true, buyer: true },
     { id: 'receipts', title: 'Recebimento de mercadorias', subtitle: 'Pedidos a receber', icon: 'sap-icon://receipt', route: 'compras.receipts', counter: true, receiver: true },
+    { id: 'kpi', title: 'Indicadores', subtitle: 'KPIs de compras', icon: 'sap-icon://kpi-corporate-performance', route: 'compras.kpis', buyer: true },
     { id: 'contracts', title: 'Contratos guarda-chuva', subtitle: 'Acordos com fornecedores', icon: 'sap-icon://umbrella', route: 'compras.contracts', buyer: true },
     { id: 'approvals', title: 'Aprovações de compras', subtitle: 'Aguardando sua decisão', icon: 'sap-icon://approvals', route: 'compras.approvals', counter: true, critical: true }
   ],
@@ -398,6 +399,23 @@ module.exports = {
       if (y < 2000 || y > 2100) return res.status(400).json({ error: 'Ano inválido' });
       if (req.query.refresh === '1') dashboard.clear(req.tenant.id);
       res.json(await dashboard.build({ tenant: req.tenant, ctx: req.session.ctx, b1, year: y, buildMap }));
+    }));
+
+    // ---------- Indicadores (KPIs) ----------
+    const kpis = require('./kpis');
+    const kpiCache = new Map();
+    r.get('/kpis', buyerOnly, wrap(async (req, res) => {
+      const key = req.tenant.id;
+      const hit = kpiCache.get(key);
+      if (hit && Date.now() - hit.at < 5 * 60000 && req.query.refresh !== '1') return res.json(hit.value);
+      const y = new Date().getFullYear();
+      // Em sequência: a sessão do Service Layer atende uma chamada por vez
+      const orders = await b1.ordersForYear(req.tenant, req.session.ctx, y);
+      const prevOrders = await b1.ordersForYear(req.tenant, req.session.ctx, y - 1).catch(() => []);
+      const rfqSt = dashboard.rfqStats(req.tenant.id, y, buildMap);
+      const value = kpis.compute({ orders, prevOrders, rfq: rfqSt, today: new Date() });
+      kpiCache.set(key, { at: Date.now(), value });
+      res.json(value);
     }));
 
     // ---------- Cotação online ----------

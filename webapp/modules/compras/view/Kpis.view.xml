@@ -1,0 +1,10 @@
+<mvc:View controllerName="portal.b1.modules.compras.controller.Kpis"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+  <!-- Indicadores de compras: 8 KPIs com semáforo, evolução mensal, maiores fornecedores e maiores atrasos. -->
+  <Page title="{i18n>kpiTitle}" showNavButton="true" navButtonPress=".onNavBack" class="pbKxPage">
+    <headerContent>
+      <Button icon="sap-icon://refresh" type="Transparent" press=".onRefresh" tooltip="{i18n>kpiRefresh}" />
+    </headerContent>
+    <core:HTML id="kpiBody" content="&lt;div class='pbKx'&gt;&lt;/div&gt;" />
+  </Page>
+</mvc:View>

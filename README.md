@@ -75,7 +75,7 @@ O que fica no portal (`data/rfq/<empresa>/`) é só o convite, o token, o status
 
 **Publicação:** para o fornecedor abrir o link, publique na internet **apenas** a rota `/cotacao/*` e `/api/public/*` (com HTTPS) e preencha o **Endereço público** em Configurações. O resto do portal pode continuar só na rede interna.
 
-## Beto — inteligência de suprimentos (etapas 1–2)
+## Beto — inteligência de suprimentos (etapas 1–3a)
 
 Módulo `beto` (`server/modules/beto`, tela *Beto* no menu). Arquitetura completa em `docs/BETO-ARCHITECTURE.md`.
 
@@ -86,7 +86,8 @@ Módulo `beto` (`server/modules/beto`, tela *Beto* no menu). Arquitetura complet
   - **S1 `late-po-triage`:** pedidos atrasados por faixa (30/90/180 dias), com o valor em aberto.
   - **S2 `fiscal-data-quality`:** linhas de pedido sem CFOP, fornecedores sem UF e itens de compra sem depósito padrão.
   
-  As duas leem só o espelho. Ainda não há IA (decisão D4).
+  As duas leem só o espelho. Ainda não há IA generativa (decisão D4).
+- **Chat do Beto (etapa 3a, sem IA):** botão *Beto* no cabeçalho abre um painel lateral. Ao abrir, o Beto faz o resumo do dia (recomendações, pedidos atrasados, saldo em aberto, aprovações). Responde, por regras e sobre um **catálogo fechado de consultas** somente leitura no espelho: principal fornecedor (ano, mês, mês passado, últimos N meses), gasto no período, pedidos atrasados e em aberto, pendências de cadastro, recomendações e resumo de um fornecedor pelo nome ou código. Toda resposta mostra a fonte e a data da última sincronização. Consultas de valores e fornecedores são do time de compras; quem não tem o módulo Beto não vê o botão. Cada pergunta entra na auditoria encadeada (`CHAT_ASK`). Quando o modelo de linguagem entrar (D4), ele só substitui o entendimento da pergunta: consultas e permissões continuam as mesmas. API: `POST /api/m/beto/chat { message }` ou `{ intent: "briefing" }`.
 - **Execução:** no SAP real, *Executar agora* e *Sincronizar agora* rodam em segundo plano (resposta 202) e a tela se atualiza sozinha.
 - **Repositório:** SQLite nativo do Node (`node:sqlite`, Node ≥ 22.13), um arquivo por empresa em `data/beto/<empresa>.db`. Inclua no backup.
 - **Auditoria:** tabela só de inserção (UPDATE/DELETE bloqueados) e encadeada por hash SHA-256. A integridade aparece na tela e em `GET /api/m/beto/health`.

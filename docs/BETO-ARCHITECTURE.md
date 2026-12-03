@@ -590,6 +590,7 @@ O documento foi validado com "vamos seguir". As recomendações abaixo foram apl
 | D11 | Saneamento primeiro (S1/S2 antes de S4/S7) | Ordem das etapas 3 e 5 |
 | D2 | Leitura com o usuário **`manager`** (o mesmo já usado no portal), senha cifrada e só cadastrada pelo administrador do Beto. Apesar de ser superusuário, o Beto só lê: só `warehouse.js`/`connection.js` acessam o SL, com GET e SQLQueries, e o teste automatizado garante isso | `server/modules/beto/connection.js`, tela Beto › Dados do SAP |
 | D3 | Espelho incremental local (SQLQueries `PB_BETO_*`, com fallback para OData GET quando a tabela não está liberada) | `server/modules/beto/warehouse.js` |
+| D13 | **Chat antecipado sem LLM (etapa 3a, 02/12/2026):** painel lateral "Pergunte ao Beto" com catálogo fechado de consultas sobre o espelho, entendimento por regras e resumo do dia. Cada resposta traz fonte e data de sincronização; cada pergunta vai para a auditoria (`CHAT_ASK`). "Aprender" será por memória da empresa (glossário), feedback 👍/👎 e histórico crescente, nunca por retreino do modelo (etapa 3b/4) | `server/modules/beto/chat.js`, `webapp/model/BetoChat.js` |
 
 **Seguem em aberto:** D5, D9, D10 e D12.
 

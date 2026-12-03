@@ -1,0 +1,82 @@
+/* =====================================================================
+   Chat do Beto — painel lateral direito do shell
+   ===================================================================== */
+.pbChat { flex: 0 0 0; width: 0; min-width: 0; height: 100%; overflow: hidden; background: #FFFFFF; border-left: 0 solid var(--pbLine, #E7E8F2);
+  transition: flex-basis 0.22s ease, width 0.22s ease; z-index: 18; }
+.pbChatOpen .pbChat { flex-basis: 26rem; width: 26rem; border-left-width: 1px; box-shadow: -8px 0 28px rgba(20, 18, 70, 0.06); }
+.pbChatInner { width: 26rem; height: 100%; display: flex; flex-direction: column; background: #F7F8FC; }
+
+.pbChatHead { flex: 0 0 3.75rem; height: 3.75rem; align-items: center; gap: 0.75rem; padding: 0 0.75rem 0 1.125rem; background: #FFFFFF; border-bottom: 1px solid var(--pbLine, #E7E8F2); box-sizing: border-box; }
+.pbChatLogo.sapMText { width: 2.25rem; height: 2.25rem; border-radius: 0.625rem; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  background: linear-gradient(140deg, var(--pbNavy, #070070), color-mix(in srgb, var(--pbNavy, #070070) 60%, var(--pbAccent, #035DD0))); color: #FFFFFF !important; font-weight: 800; font-size: 1.0625rem; }
+.pbChatTitle { flex: 1 1 auto; min-width: 0; }
+.pbChatTitle .sapMTitle { font-size: 1rem; font-weight: 800; color: var(--pbInk, #15133A) !important; line-height: 1.2; }
+.pbChatTitle .sapMText { font-size: 0.75rem; color: var(--pbMuted, #6A6B88) !important; }
+.pbChatClose.sapMBtn .sapMBtnInner { border-radius: 999px; }
+
+.pbChatScroll.sapMScrollCont { flex: 1 1 auto; min-height: 0; height: auto !important; }
+.pbChatScroll > .sapMScrollContScroll { padding: 1rem 1rem 0.5rem; box-sizing: border-box; }
+.pbChatMsgs { display: flex; flex-direction: column; gap: 0.875rem; font-family: var(--sapFontFamily); }
+.pbMsg { display: flex; gap: 0.5rem; align-items: flex-start; max-width: 100%; }
+.pbMsgMe { justify-content: flex-end; }
+.pbAv { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; font-size: 0.8125rem; font-weight: 800; color: #FFFFFF;
+  background: linear-gradient(140deg, var(--pbNavy, #070070), color-mix(in srgb, var(--pbNavy, #070070) 60%, var(--pbAccent, #035DD0))); margin-top: 0.125rem; }
+.pbBetoCol { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.pbBub { background: #FFFFFF; border: 1px solid var(--pbLine, #E7E8F2); border-radius: 0.25rem 0.875rem 0.875rem 0.875rem; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.5;
+  color: var(--pbInk, #15133A); box-shadow: 0 1px 2px rgba(20, 18, 70, 0.04); overflow-wrap: anywhere; }
+.pbBub b { font-weight: 800; }
+.pbMsgMe .pbBub { background: var(--sapBrandColor, #070070); border-color: transparent; color: #FFFFFF; border-radius: 0.875rem 0.25rem 0.875rem 0.875rem; max-width: 85%; }
+.pbBubErr { border-color: #F3C2C2; background: #FFF6F6; }
+
+.pbRows { margin-top: 0.625rem; display: flex; flex-direction: column; gap: 0.375rem; }
+.pbRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 0.75rem; align-items: baseline; background: #F5F6FC; border-radius: 0.625rem; padding: 0.5rem 0.625rem; }
+.pbRowMain { display: flex; flex-direction: column; min-width: 0; }
+.pbRowLbl { font-weight: 700; font-size: 0.8125rem; color: var(--pbInk, #15133A); overflow-wrap: anywhere; }
+.pbRowSub { font-size: 0.75rem; color: var(--pbMuted, #6A6B88); }
+.pbRowVal { font-weight: 800; font-size: 0.8125rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--pbInk, #15133A); }
+.pbRowVal em { display: block; font-style: normal; font-weight: 600; font-size: 0.6875rem; color: var(--pbMuted, #6A6B88); }
+.pbRowBar { grid-column: 1 / -1; height: 0.25rem; border-radius: 999px; background: #E3E6F4; overflow: hidden; margin-top: 0.25rem; }
+.pbRowBar i { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--pbAccent, #035DD0) 80%, #3B2BE0); }
+
+.pbActs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pbAct { border: 0; cursor: pointer; font: inherit; font-size: 0.8125rem; font-weight: 700; color: #FFFFFF; padding: 0.5rem 0.875rem; border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--pbAccent, #035DD0) 55%, var(--sapBrandColor, #070070)); }
+.pbAct:hover { background: var(--sapBrandColor, #070070); }
+.pbAct span { margin-left: 0.125rem; }
+.pbSrc { font-size: 0.6875rem; color: #8A8BA6; padding-left: 0.125rem; }
+.pbSrcWarn { color: #B26A00; }
+.pbChips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.pbChip { cursor: pointer; font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--sapBrandColor, #070070); background: #FFFFFF; border: 1px solid #CDD2EC; border-radius: 999px; padding: 0.375rem 0.75rem; text-align: left; transition: background 0.12s, border-color 0.12s; }
+.pbChip:hover { background: #EEF0FF; border-color: #A9B2E6; }
+.pbAct:focus-visible, .pbChip:focus-visible { outline: 2px solid var(--pbAccent, #035DD0); outline-offset: 2px; }
+
+.pbTyping { display: inline-flex; gap: 0.25rem; padding: 0.875rem 1rem; }
+.pbTyping i { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: #B8BCDD; animation: pbBlink 1.2s infinite ease-in-out; }
+.pbTyping i:nth-child(2) { animation-delay: 0.15s; } .pbTyping i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes pbBlink { 0%, 80%, 100% { opacity: 0.35; transform: scale(0.85); } 40% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pbTyping i { animation: none; } .pbChat { transition: none; } }
+
+.pbChatInput { flex: 0 0 auto; gap: 0.5rem; padding: 0.625rem 0.875rem 0.375rem; background: #F7F8FC; align-items: center; }
+.pbChatField.sapMInput { flex: 1 1 auto; height: 2.75rem !important; }
+.pbChatField .sapMInputBaseContentWrapper { height: 100%; border-radius: 0.75rem !important; background: #FFFFFF; }
+.pbChatField .sapMInputBaseInner { height: 100%; font-size: 0.875rem; }
+.pbChatSend.sapMBtn .sapMBtnInner { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; border-radius: 0.75rem !important; }
+.pbChatFoot.sapMText { display: block; padding: 0 1rem 0.75rem; font-size: 0.6875rem; color: #8A8BA6 !important; text-align: center; background: #F7F8FC; }
+
+/* botão no cabeçalho */
+.pbTopChat.sapMBtn .sapMBtnInner { border-radius: 999px !important; border: 1px solid rgba(255, 255, 255, 0.28) !important; padding: 0 0.875rem !important; background: rgba(255, 255, 255, 0.1) !important; }
+.pbTopChat.sapMBtn:hover .sapMBtnInner { background: rgba(255, 255, 255, 0.2) !important; }
+.pbTopChat .sapMBtnText { font-weight: 700; }
+.pbChatOpen .pbTopChat.sapMBtn .sapMBtnInner { background: rgba(255, 255, 255, 0.24) !important; }
+
+/* celular: o chat cobre a tela inteira */
+.pbModePhone .pbChat { position: absolute; top: 0; right: 0; bottom: 0; flex: none; width: 100%; transform: translateX(100%); transition: transform 0.2s; border-left-width: 0; z-index: 30; }
+.pbModePhone.pbChatOpen .pbChat { transform: none; width: 100%; flex-basis: auto; }
+.pbModePhone .pbChatInner { width: 100%; }
+.pbModePhone .pbTopChat .sapMBtnText { display: none; }
+.pbNoShell .pbChat { display: none !important; }
+
+.pbNote { margin-top: 0.625rem; padding-top: 0.625rem; border-top: 1px dashed #DADDF0; font-size: 0.8125rem; color: #3D3E5C; }
+/* com o chat aberto o cabeçalho fica apertado: some o subtítulo e o rótulo "Empresa" */
+@media (max-width: 1600px) { .pbChatOpen .pbTopTagline, .pbChatOpen .pbTopCaption { display: none !important; } }
+@container pbhome (max-width: 1100px) { .pbHeroImg { width: 30%; } .pbHeroText { max-width: 68%; } }

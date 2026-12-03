@@ -305,26 +305,29 @@ html, body { height: 100%; }
 .pbMiniText { min-width: 0; }
 
 /* Responsivo */
-@media (max-width: 1250px) {
+@container pbhome (max-width: 1000px) {
   .pbKpis.sapMFlexBox { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pbVendors { grid-column: span 2; }
   .pbTileGrid .sapMListUl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pbTileGridSmall .sapMListUl { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
 }
-@media (max-width: 850px) {
+@container pbhome (max-width: 700px) {
   .pbMiddle.sapMFlexBox { grid-template-columns: minmax(0, 1fr); }
   .pbHomeWrap { padding: 1.25rem 1rem 2rem; }
   .pbTileGrid .sapMListUl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pbHeroImg { width: 100%; opacity: 0.25; }
   .pbHeroText { padding: 1.5rem 1rem; }
 }
-@media (max-width: 560px) {
+@container pbhome (max-width: 560px) {
   .pbKpis.sapMFlexBox { grid-template-columns: minmax(0, 1fr); }
   .pbVendors { grid-column: auto; }
   .pbChartSummary { border-left: 0; border-top: 1px solid var(--pbLine); padding: 0.75rem 0 0; }
   .pbHello.sapMTitle { font-size: 1.5rem; }
   .pbFilters.sapMSegB, .pbYears.sapMSegB { min-width: 0; }
 }
+
+/* o contêiner é a página inteira: o grid reage à largura útil (descontados menu e chat) */
+.pbHome > section { container-type: inline-size; container-name: pbhome; }
 
 /* Cards clicáveis da tela inicial */
 .pbClickable { cursor: pointer; transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s; }

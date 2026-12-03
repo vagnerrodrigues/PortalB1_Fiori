@@ -52,6 +52,10 @@
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
         </Button>
         <ToolbarSeparator class="pbTopSep" />
+        <Button id="chatBtn" icon="sap-icon://lightbulb" text="{= ${shell>/phone} ? '' : ${i18n>chatBtn} }" type="Transparent" press=".onChatToggle" class="pbTopBtn pbTopChat" tooltip="{i18n>chatOpen}"
+          visible="{shell>/chatAvailable}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
         <Button id="bellBtn" icon="sap-icon://bell" type="Transparent" press=".onBell" class="pbTopBtn"
           tooltip="{= ${alerts>/total} ? ${i18n>shellAlerts} + ': ' + ${alerts>/total} : ${i18n>shellAlerts} }">
           <customData>
@@ -61,6 +65,26 @@
         </Button>
       </OverflowToolbar>
       <App id="app" class="pbPages" />
+    </VBox>
+    <VBox id="chat" renderType="Bare" class="pbChat" visible="{shell>/chatAvailable}">
+      <VBox renderType="Bare" class="pbChatInner">
+        <HBox renderType="Bare" class="pbChatHead">
+          <Text text="B" class="pbChatLogo" />
+          <VBox renderType="Bare" class="pbChatTitle">
+            <Title text="{i18n>chatTitle}" level="H2" />
+            <Text text="{i18n>chatSub}" />
+          </VBox>
+          <Button icon="sap-icon://decline" type="Transparent" press=".onChatToggle" tooltip="{i18n>chatClose}" class="pbChatClose" />
+        </HBox>
+        <ScrollContainer id="chatScroll" vertical="true" horizontal="false" class="pbChatScroll">
+          <core:HTML id="chatBody" content="&lt;div class='pbChatMsgs'&gt;&lt;/div&gt;" />
+        </ScrollContainer>
+        <HBox renderType="Bare" class="pbChatInput">
+          <Input id="chatInput" placeholder="{i18n>chatPlaceholder}" submit=".onChatSend" width="100%" class="pbChatField" />
+          <Button icon="sap-icon://paper-plane" type="Emphasized" press=".onChatSend" tooltip="{i18n>chatSend}" class="pbChatSend" />
+        </HBox>
+        <Text text="{i18n>chatFoot}" class="pbChatFoot" />
+      </VBox>
     </VBox>
   </FlexBox>
 </mvc:View>

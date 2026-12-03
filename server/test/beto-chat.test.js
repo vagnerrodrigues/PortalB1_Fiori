@@ -1,0 +1,136 @@
+'use strict';
+/** BETO chat (etapa 3a, sem LLM): catálogo fechado, permissões, auditoria e respostas com fonte. */
+process.env.MOCK = '1';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+process.env.SETTINGS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pb1-settings-'));
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pb1-beto-'));
+process.env.PORTAL_SECRET = 'teste';
+process.env.BETO_SCHEDULER = '0';
+const assert = require('assert');
+const app = require('../index');
+const repoMod = require('../modules/beto/repo');
+const chat = require('../modules/beto/chat');
+
+const H = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+const ok = (msg) => console.log('  ✔', msg);
+
+async function main() {
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, p, body, cookie) => {
+    const r = await fetch(base + p, { method, headers: { ...H, ...(cookie ? { Cookie: cookie } : {}) }, body: body && JSON.stringify(body) });
+    return { status: r.status, json: await r.json().catch(() => null), cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
+  };
+  const login = async (u) => (await call('POST', '/api/login', { tenantId: 'demo', userName: u, password: '1234' })).cookie;
+  try {
+    // ---------- entendimento (regras) ----------
+    const U = chat.understand, N = chat.norm;
+    assert.strictEqual(U(N('Qual é o meu principal fornecedor?')), 'top-vendors');
+    assert.strictEqual(U(N('quem são os maiores fornecedores')), 'top-vendors');
+    assert.strictEqual(U(N('pedidos atrasados')), 'late-orders');
+    assert.strictEqual(U(N('quanto gastei esse mês?')), 'spend');
+    assert.strictEqual(U(N('pedidos em aberto')), 'open-orders');
+    assert.strictEqual(U(N('tem algum CFOP faltando?')), 'data-quality');
+    assert.strictEqual(U(N('o que precisa da minha atenção hoje')), 'recommendations');
+    assert.strictEqual(U(N('bom dia')), null);
+    ok('entendimento por regras: fornecedor, atrasos, gasto, abertos, cadastro, atenção');
+
+    const p = chat.periodOf(N('no mês passado'), new Date(2026, 11, 2));
+    assert.deepStrictEqual([p.from, p.to], ['2026-11-01', '2026-11-30']);
+    assert.strictEqual(chat.periodOf(N('últimos 3 meses'), new Date(2026, 11, 2)).from, '2026-10-01');
+    ok('períodos: mês passado, últimos N meses');
+
+    const buyer = await login('comprador');
+    const boss = await login('aprovador');
+    const req = await login('requisitante');
+
+    // ---------- sem dados no espelho ----------
+    const empty = (await call('POST', '/api/m/beto/chat', { message: 'quem é meu principal fornecedor?' }, boss)).json;
+    assert.strictEqual(empty.intent, 'no-data');
+    assert.ok(/Sincronizar/.test(empty.text) && empty.actions.length === 1);
+    ok('sem espelho: orienta a sincronizar (admin) em vez de inventar');
+
+    // ---------- com dados ----------
+    await call('PUT', '/api/m/beto/connection', { userName: 'aprovador', password: '1234' }, boss);
+    assert.strictEqual((await call('POST', '/api/m/beto/sync', {}, boss)).status, 201);
+    await call('POST', '/api/m/beto/runs', {}, boss);
+
+    const ask = async (m, cookie = buyer, ctx) => (await call('POST', '/api/m/beto/chat', { message: m, ctx }, cookie)).json;
+    const top = await ask('qual meu principal fornecedor?');
+    assert.strictEqual(top.intent, 'top-vendors');
+    assert.ok(/\*\*.+\*\*/.test(top.text) && top.rows.length >= 3 && top.rows[0].share >= top.rows[1].share);
+    assert.ok(top.source && top.source.asOf && top.source.label);
+    ok(`principal fornecedor: "${top.text.slice(0, 70)}…" com ${top.rows.length} linhas e fonte`);
+
+    const late = await ask('pedidos atrasados');
+    assert.strictEqual(late.intent, 'late-orders');
+    assert.ok(late.rows.some((r) => /9001/.test(r.label)) && late.actions[0].route === 'compras.orders');
+    ok('pedidos atrasados: lista o pedido esquecido, com atalho para a tela de pedidos');
+
+    assert.strictEqual((await ask('pedidos em aberto')).intent, 'open-orders');
+    const sp = await ask('quanto gastei neste ano?');
+    assert.strictEqual(sp.intent, 'spend');
+    assert.ok(/R\$/.test(sp.text));
+    ok('pedidos em aberto e gasto no período');
+
+    const rc = await ask('o que precisa da minha atenção?');
+    assert.strictEqual(rc.intent, 'recommendations');
+    assert.ok(rc.rows.length >= 1 && rc.actions[0].route === 'beto.inbox');
+    ok('recomendações pendentes com atalho para a caixa do Beto');
+
+    // fornecedor pelo nome
+    const v = await ask('como está a Metalúrgica?');
+    assert.strictEqual(v.intent, 'vendor-detail');
+    assert.ok(/Metal/.test(v.text) && v.rows.length === 3);
+    const vc = await ask('quanto comprei da F0001?');
+    assert.strictEqual(vc.intent, 'vendor-detail');
+    ok('fornecedor pelo nome ou código: resumo com compras, saldo e atrasos');
+
+    // briefing
+    const bom = await ask('bom dia beto', buyer, { firstName: 'carlos', hour: 9 });
+    assert.strictEqual(bom.intent, 'briefing');
+    assert.ok(/^\*\*Bom dia, Carlos!\*\*/.test(bom.text) && bom.rows.length >= 2 && bom.suggestions.length >= 3);
+    const auto = (await call('POST', '/api/m/beto/chat', { intent: 'briefing', ctx: { firstName: 'ana', hour: 15 } }, buyer)).json;
+    assert.ok(/^\*\*Boa tarde, Ana!\*\*/.test(auto.text));
+    ok('bom dia vira briefing (nome, período do dia, números reais e sugestões)');
+
+    // pergunta fora do escopo
+    const un = await ask('qual a previsão do tempo?');
+    assert.strictEqual(un.intent, 'unknown');
+    assert.ok(un.suggestions.length >= 3);
+    ok('fora do escopo: diz que não sabe e sugere o que sabe');
+
+    // ---------- permissões ----------
+    assert.strictEqual((await call('POST', '/api/m/beto/chat', { message: 'oi' }, req)).status, 403);
+    ok('quem não tem o módulo Beto não conversa com ele');
+
+    // ---------- validação ----------
+    assert.strictEqual((await call('POST', '/api/m/beto/chat', { message: '' }, buyer)).status, 400);
+    assert.strictEqual((await call('POST', '/api/m/beto/chat', { message: 'x'.repeat(501) }, buyer)).status, 400);
+    assert.strictEqual((await call('POST', '/api/m/beto/chat', { intent: 'apagar' }, buyer)).status, 400);
+    ok('validação: vazio, longo demais e intenção desconhecida');
+
+    // ---------- auditoria ----------
+    const repo = repoMod.forTenant('demo');
+    const trail = repo.listAudit({ limit: 200 }).filter((e) => e.action === 'CHAT_ASK');
+    assert.ok(trail.length >= 8 && trail.every((e) => e.payload && e.payload.intent));
+    assert.ok(repo.verifyAudit().ok);
+    ok(`auditoria: ${trail.length} perguntas registradas, cadeia de hashes íntegra`);
+
+    // ---------- só leitura ----------
+    const src = fs.readFileSync(path.join(__dirname, '..', 'modules', 'beto', 'chat.js'), 'utf8');
+    assert.ok(!/slClient|createDocument|fetch\(|require\('https?'\)|INSERT|UPDATE |DELETE /i.test(src), 'chat.js só lê o espelho: sem SAP, sem rede, sem escrita');
+    ok('chat.js: sem acesso ao SAP, sem rede e sem escrita');
+
+    console.log('\nBETO chat: OK');
+  } catch (e) {
+    console.error('FALHOU:', e);
+    process.exitCode = 1;
+  } finally {
+    server.close();
+    repoMod.closeAll();
+  }
+}
+main();

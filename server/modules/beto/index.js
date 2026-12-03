@@ -11,6 +11,7 @@ const runner = require('./runner');
 const scheduler = require('./scheduler');
 const { rolesOf, canSee } = require('./roles');
 const connection = require('./connection');
+const chat = require('./chat');
 
 const STATUSES = ['PENDENTE', 'ACEITA', 'REJEITADA', 'ADIADA', 'RESOLVIDA', 'EXPIRADA'];
 const DECISIONS = ['ACEITA', 'REJEITADA', 'ADIADA'];
@@ -71,6 +72,19 @@ module.exports = {
         llm: { enabled: false, note: 'Camada de linguagem entra na etapa 4 (decisão D4)' },
         sap: { access: 'somente leitura', connection: connection.get(req.tenant.id), warehouse: repo.listSync() }
       });
+    }));
+
+    // ---------- conversa (catálogo fechado de consultas; sem modelo de linguagem) ----------
+    r.post('/chat', wrap(async (req, res) => {
+      const body = req.body || {};
+      const message = typeof body.message === 'string' ? body.message.trim() : '';
+      if (body.intent && body.intent !== 'briefing') return res.status(400).json({ error: 'Intenção inválida' });
+      if (!body.intent && (!message || message.length > 500)) return res.status(400).json({ error: 'Pergunta vazia ou longa demais (máx. 500 caracteres)' });
+      const repo = repoOf(req.tenant.id);
+      const out = chat.answer({ repo, roles: roles(req) }, { message, intent: body.intent, ctx: body.ctx });
+      // Histórico/auditoria: quem perguntou, o quê (truncado) e que consulta respondeu
+      repo.audit(actorOf(req), 'CHAT_ASK', 'chat', null, { intent: out.intent, q: message.slice(0, 200) });
+      res.json(out);
     }));
 
     // ---------- recomendações ----------

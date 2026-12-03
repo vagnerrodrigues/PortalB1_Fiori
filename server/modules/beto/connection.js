@@ -40,7 +40,7 @@ function connector(mock) {
     async open(tenant) {
       if (mock) return { mock: true };
       const c = repoOf(tenant.id).getConfig(KEY, null);
-      if (!c || !c.passwordEnc) { const e = new Error('Conexão do Beto com o SAP não configurada (Beto > Conexão)'); e.status = 412; throw e; }
+      if (!c || !c.passwordEnc) { const e = new Error('Conexão do Beto com o SAP não configurada (Beto › Dados do SAP)'); e.status = 412; throw e; }
       try {
         const { cookie } = await sl.login(tenant, c.userName, settings.decrypt(c.passwordEnc));
         return { cookie };

@@ -6,8 +6,9 @@ sap.ui.define([
   "sap/m/Button",
   "sap/m/ResponsivePopover",
   "sap/m/List",
-  "sap/m/StandardListItem"
-], function (BaseController, JSONModel, Device, ActionSheet, Button, ResponsivePopover, List, StandardListItem) {
+  "sap/m/StandardListItem",
+  "../model/BetoChat"
+], function (BaseController, JSONModel, Device, ActionSheet, Button, ResponsivePopover, List, StandardListItem, BetoChat) {
   "use strict";
 
   /**
@@ -47,7 +48,13 @@ sap.ui.define([
   return BaseController.extend("portal.b1.controller.App", {
     onInit: function () {
       this.getView().addStyleClass(this.getOwnerComponent().getContentDensityClass());
-      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [] }), "shell");
+      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false }), "shell");
+      this._chat = new BetoChat(this);
+      this.byId("chatBody").attachAfterRendering(function () { this._chat.paint(); }, this);
+      // Saiu da sessão: a conversa não fica para o próximo usuário
+      this.getModel("session").bindProperty("/loggedIn").attachChange(function () {
+        if (!this.getModel("session").getProperty("/loggedIn")) { this._setChat(false); this._chat.reset(); }
+      }, this);
       this._routes = {};
       // setData() da sessão (login/troca de usuário) não dispara propertyChange: escuta pela binding
       this._modulesBinding = this.getModel("session").bindProperty("/modules");
@@ -87,6 +94,30 @@ sap.ui.define([
         aNav.push({ key: n.key, text: that.text(n.textKey), icon: n.icon, children: children || [] });
       });
       this.getModel("shell").setProperty("/nav", aNav);
+      this.getModel("shell").setProperty("/chatAvailable", aModules.some(function (m) { return m.id === "beto"; }));
+    },
+
+    // ---------- Chat do Beto ----------
+    _setChat: function (bOpen) {
+      this.byId("shell").toggleStyleClass("pbChatOpen", bOpen);
+      if (bOpen) {
+        if (this._range === "Phone") { this._setOpen(false); }
+        this._chat.start();
+        setTimeout(function () { var o = this.byId("chatInput"); if (o) { o.focus(); } }.bind(this), 250);
+      }
+    },
+
+    onChatToggle: function () { this._setChat(!this.byId("shell").hasStyleClass("pbChatOpen")); },
+
+    closeChatIfOverlay: function () { if (this._range === "Phone") { this._setChat(false); } },
+
+    onChatSend: function () {
+      var o = this.byId("chatInput");
+      var s = o.getValue();
+      if (!String(s).trim()) { return; }
+      o.setValue("");
+      this._chat.ask(s);
+      setTimeout(function () { o.focus(); }, 50);
     },
 
     _onRoute: function (oEvent) {
@@ -117,6 +148,7 @@ sap.ui.define([
       oShell.toggleStyleClass("pbModePhone", p.name === "Phone");
       oShell.toggleStyleClass("pbModeTablet", p.name === "Tablet");
       this.getModel("shell").setProperty("/navExpanded", p.name !== "Tablet");
+      this.getModel("shell").setProperty("/phone", p.name === "Phone");
       this._setOpen(false);
     },
 

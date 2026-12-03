@@ -66,6 +66,9 @@
         },
         {
           "uri": "css/theme.css"
+        },
+        {
+          "uri": "css/chat.css"
         }
       ]
     },

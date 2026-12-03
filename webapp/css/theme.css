@@ -302,7 +302,7 @@ body, .sapUiBody { font-family: var(--sapFontFamily); -webkit-font-smoothing: an
 .pbPages .sapMBtn:not(:focus-visible) > .sapMBtnInner.sapMBtnBack::before { border: 0 !important; display: none !important; }
 
 /* logo de parceiro (SAP) */
-.pbLoginPartner { height: 1.75rem; width: auto; margin-left: 1rem; padding-left: 1rem; border-left: 1px solid #D5D8EA; }
-.pbPartner { margin-top: 0; flex: 0 0 auto; padding: 0.875rem 1.25rem; align-items: center; gap: 0.625rem; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.pbLoginPartner { height: 1.125rem; opacity: 0.55; filter: grayscale(0.4); width: auto; margin-left: 1rem; padding-left: 1rem; border-left: 1px solid #D5D8EA; }
+.pbPartner { margin-top: 0; padding-top: 0.625rem; padding-bottom: 0.625rem; flex: 0 0 auto; padding: 0.875rem 1.25rem; align-items: center; gap: 0.625rem; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .pbPartnerTxt.sapMText { color: rgba(255, 255, 255, 0.6) !important; font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; }
-.pbPartnerLogo { height: 1.5rem; width: auto; }
+.pbPartnerLogo { height: 1rem; width: auto; opacity: 0.5; filter: grayscale(0.3); }

@@ -1,23 +1,43 @@
 <mvc:View controllerName="portal.b1.controller.Login"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
-  <Page showHeader="false" class="pbLoginBg">
-    <FlexBox height="100%" direction="Column" alignItems="Center" justifyContent="Center">
-      <VBox class="pbLoginCard sapUiSmallMargin">
-        <Image src="{brand>/logo}" class="pbLoginLogo" alt="{brand>/company}" decorative="false" />
-        <Title text="{brand>/productName}" level="H1" titleStyle="H3" class="pbLoginTitle" />
-        <Text text="{i18n>loginTitle}" class="sapUiSmallMarginBottom sapUiTinyMarginTop" />
-        <Label text="{i18n>company}" labelFor="company" required="true" />
-        <Select id="company" width="100%" items="{login>/tenants}" selectedKey="{login>/tenantId}" change=".onTenantChange">
-          <core:Item key="{login>id}" text="{login>name}" />
-        </Select>
-        <Label text="{i18n>user}" labelFor="user" required="true" class="sapUiSmallMarginTop" />
-        <Input id="user" value="{login>/userName}" submit=".onLogin" autocomplete="false" />
-        <Label text="{i18n>password}" labelFor="password" required="true" class="sapUiSmallMarginTop" />
-        <Input id="password" type="Password" value="{login>/password}" submit=".onLogin" />
-        <Button text="{i18n>login}" type="Emphasized" width="100%" press=".onLogin" class="sapUiMediumMarginTop" />
-        <MessageStrip text="{i18n>demoHint}" type="Information" visible="{login>/demo}" class="sapUiSmallMarginTop" />
+  <!-- Login em duas colunas: apresentação do produto (esquerda) + formulário (direita). No celular só o formulário. -->
+  <Page showHeader="false" class="pbLogin">
+    <FlexBox renderType="Bare" class="pbLoginSplit">
+      <VBox renderType="Bare" class="pbLoginPitch">
+        <HBox renderType="Bare" class="pbLoginBrand">
+          <Image src="{brand>/logo}" class="pbLoginLogo" alt="{brand>/company}" decorative="false" />
+          <Text text="{brand>/productName}" class="pbLoginProduct" />
+        </HBox>
+        <VBox renderType="Bare" class="pbLoginPitchBody">
+          <Text text="{i18n>loginKicker}" class="pbLoginKicker" />
+          <core:HTML content="{i18n>loginHeadline}" />
+          <Text text="{i18n>loginSub}" class="pbLoginSub" />
+          <core:HTML content="{i18n>loginIllustration}" />
+        </VBox>
+        <Text text="{brand>/company} · SAP Business One" class="pbLoginFoot" />
       </VBox>
-      <Text text="{brand>/company} · SAP Business One" class="pbLoginFooter" />
+      <VBox renderType="Bare" class="pbLoginFormWrap">
+        <VBox renderType="Bare" class="pbLoginForm">
+          <Image src="{brand>/logo}" class="pbLoginLogoMobile" alt="{brand>/company}" decorative="false" />
+          <Title text="{i18n>login}" level="H1" class="pbLoginTitle" />
+          <Text text="{i18n>loginTitle}" class="pbLoginHint" />
+          <Label text="{i18n>company}" labelFor="company" required="true" class="pbLoginLabel" />
+          <Select id="company" width="100%" items="{login>/tenants}" selectedKey="{login>/tenantId}" change=".onTenantChange">
+            <core:Item key="{login>id}" text="{login>name}" />
+          </Select>
+          <Label text="{i18n>user}" labelFor="user" required="true" class="pbLoginLabel" />
+          <Input id="user" value="{login>/userName}" submit=".onLogin" autocomplete="false" placeholder="{i18n>loginUserPh}" />
+          <Label text="{i18n>password}" labelFor="password" required="true" class="pbLoginLabel" />
+          <Input id="password" type="Password" value="{login>/password}" submit=".onLogin" placeholder="••••••••" />
+          <Button text="{i18n>login}" type="Emphasized" width="100%" press=".onLogin" class="pbLoginBtn" />
+          <MessageStrip text="{i18n>demoHint}" type="Information" visible="{login>/demo}" class="sapUiSmallMarginTop" />
+          <Text text="{i18n>loginNoAccess}" class="pbLoginSmall" />
+          <HBox renderType="Bare" class="pbLoginSafe">
+            <core:Icon src="sap-icon://shield" decorative="true" />
+            <Text text="{i18n>loginSafe}" />
+          </HBox>
+        </VBox>
+      </VBox>
     </FlexBox>
   </Page>
 </mvc:View>

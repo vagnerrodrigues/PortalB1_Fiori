@@ -1,0 +1,302 @@
+/* =====================================================================
+   Portal B1 — tema visual v2 (carregado depois do style.css)
+   Linguagem: superfícies claras, cartões brancos arredondados, tipografia
+   Plus Jakarta Sans, azul da marca só onde importa (menu, ações, seleção).
+   Tudo continua guiado pelas cores da marca (--pbHeader / --pbAccent / --sapBrandColor).
+   ===================================================================== */
+
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 800; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2"); }
+
+:root:root {
+  --sapFontFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontHeaderFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontBoldFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontSemiboldFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontSemiboldDuplexFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontBlackFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapButton_BorderCornerRadius: 0.625rem;
+  --sapField_BorderCornerRadius: 0.625rem;
+  --sapElement_BorderCornerRadius: 0.75rem;
+  --sapPopover_BorderCornerRadius: 1rem;
+  --sapBackgroundColor: #F4F5FA;
+  --sapList_SelectionBackgroundColor: #EEF0FF;
+  --sapList_Hover_Background: #F7F8FD;
+  --sapList_BorderColor: #EDEEF5;
+  --sapList_HeaderBackground: #F8F9FC;
+
+  --pbBg: #F4F5FA;
+  --pbLine: #E7E8F2;
+  --pbInk: #15133A;
+  --pbMuted: #6A6B88;
+  --pbShadow: 0 1px 2px rgba(20, 18, 70, 0.04), 0 6px 20px rgba(20, 18, 70, 0.05);
+  --pbRadius: 0.875rem;
+}
+body, .sapUiBody { font-family: var(--sapFontFamily); -webkit-font-smoothing: antialiased; }
+
+/* ---------- Menu lateral ---------- */
+.pbAside {
+  background-image:
+    radial-gradient(120% 50% at 0% 100%, color-mix(in srgb, var(--pbAccent, #035DD0) 30%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--pbNavy) 96%, #000) 0%, color-mix(in srgb, var(--pbNavy) 90%, #000) 100%) !important;
+  background-size: cover !important;
+  border-right: 0 !important; box-shadow: none !important;
+}
+.pbBrand { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.pbSideNav.sapTntSideNavigation { padding: 0.875rem 0 0.5rem; outline: none !important; }
+.pbSideNav .sapTntSideNavigationFlexible { overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+/* nenhuma moldura de foco/seleção do UI5 dentro do menu (era o "quadrado" branco ao clicar) */
+.pbSideNav *, .pbSideNav *:focus, .pbSideNav *:focus-visible, .pbSideNav .sapTntNL:focus, .pbSideNav .sapTntNL:focus-within { outline: none !important; }
+.pbSideNav .sapTntNL::before, .pbSideNav .sapTntNL::after,
+.pbSideNav .sapTntNLI::before, .pbSideNav .sapTntNLI::after,
+.pbSideNav .sapTntNLI > a::before, .pbSideNav .sapTntNLI > a::after,
+.pbSideNav .sapTntNavLI::before, .pbSideNav .sapTntNavLI::after,
+.pbSideNav .sapTntNLIFirstLevel::before, .pbSideNav .sapTntNLIFirstLevel::after { border: 0 !important; box-shadow: none !important; outline: none !important; }
+.pbSideNav .sapTntNL, .pbSideNav .sapTntSideNavigationFlexible, .pbSideNav .sapTntSideNavigationFixed { border: 0 !important; box-shadow: none !important; }
+
+.pbSideNav .sapTntNLI { position: relative; margin: 0.125rem 0.75rem !important; border-left: 0 !important; border-radius: 0.625rem !important;
+  transition: background 0.15s; width: auto !important; }
+.pbSideNav .sapTntNLI > a { min-height: 2.625rem; padding-left: 0.875rem; padding-right: 0.5rem; border-radius: 0.625rem; }
+.pbSideNav .sapTntNLI, .pbSideNav .sapTntNLI .sapTntNLIText, .pbSideNav .sapTntNLI .sapTntNLIIcon, .pbSideNav .sapTntNLI .sapTntNLIExpandIcon, .pbSideNav .sapUiIcon { color: rgba(226, 232, 255, 0.78) !important; }
+.pbSideNav .sapTntNLI .sapTntNLIText { font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
+.pbSideNav .sapTntNLI .sapTntNLIIcon { font-size: 1.0625rem; margin-right: 0.75rem; width: 1.25rem; }
+.pbSideNav .sapTntNLI:hover { background: rgba(255, 255, 255, 0.06) !important; }
+.pbSideNav .sapTntNLI:hover .sapTntNLIText, .pbSideNav .sapTntNLI:hover .sapTntNLIIcon { color: #FFFFFF !important; }
+.pbSideNav .sapTntNLISelected, .pbSideNav .sapTntNLISelected:hover { background: rgba(255, 255, 255, 0.13) !important; box-shadow: none !important; }
+.pbSideNav .sapTntNLI > a, .pbSideNav .sapTntNLISelected > a { background: transparent !important; box-shadow: none !important; }
+.pbSideNav li, .pbSideNav li:focus, .pbSideNav li:hover { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+.pbSideNav .sapTntNLISelected .sapTntNLIText, .pbSideNav .sapTntNLISelected .sapTntNLIIcon { color: #FFFFFF !important; font-weight: 700; }
+.pbSideNav .sapTntNLISelected > a::after { content: "" !important; position: absolute; left: 0; top: 28%; bottom: 28%; width: 3px; border-radius: 0 3px 3px 0;
+  background: color-mix(in srgb, var(--pbAccent, #035DD0) 55%, #fff) !important; display: block !important; }
+/* teclado: anel discreto só para quem navega por TAB */
+.pbSideNav .sapTntNLI > a:focus, .pbSideNav .sapTntNLI > a:focus-visible { outline: none !important; box-shadow: none !important; }
+.pbSideNav .sapTntNLI:not(.sapTntNLISelected):has(> a:focus-visible) { background: rgba(255, 255, 255, 0.06) !important; }
+
+/* submenu: linha-guia à esquerda, sem pílula pesada */
+.pbSideNav .sapTntNLIItemsContainer { position: relative; margin: 0.125rem 0 0.375rem; }
+.pbSideNav .sapTntNLIItemsContainer::before { content: ""; position: absolute; left: 1.5rem; top: 0.25rem; bottom: 0.25rem; width: 1px; background: rgba(255, 255, 255, 0.12); }
+.pbSideNav .sapTntNLIItemsContainer .sapTntNLI { margin: 0.0625rem 0.75rem 0.0625rem 1.75rem !important; }
+.pbSideNav .sapTntNLIItemsContainer .sapTntNLI > a { min-height: 2.25rem; padding-left: 0.875rem; }
+.pbSideNav .sapTntNLIItemsContainer .sapTntNLI .sapTntNLIText { font-size: 0.8125rem; font-weight: 500; }
+.pbSideNav .sapTntNLIItemsContainer .sapTntNLISelected .sapTntNLIText { font-weight: 700; }
+/* item pai com filho selecionado: texto branco, sem fundo */
+.pbSideNav .sapTntNLI:has(+ .sapTntNLIItemsContainer .sapTntNLISelected) .sapTntNLIText,
+.pbSideNav .sapTntNLI:has(+ .sapTntNLIItemsContainer .sapTntNLISelected) .sapTntNLIIcon { color: #FFFFFF !important; }
+
+/* menu recolhido: ícones centralizados em quadrados arredondados */
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLI { margin: 0.1875rem 0.625rem !important; }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLIItemsContainer::before { display: none; }
+
+/* card de ajuda */
+.pbHelp { margin: auto 0.875rem 1rem; border-radius: 0.875rem; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); }
+.pbHelpBtn .sapMBtnInner { background: #FFFFFF !important; border-color: #FFFFFF !important; }
+.pbHelpBtn .sapMBtnText, .pbHelpBtn .sapMBtnIcon { color: var(--pbNavy) !important; }
+
+/* ---------- Cabeçalho global ---------- */
+.pbTopbar.sapMTB { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset; }
+.pbTopbar.sapMTB::after { opacity: 0.55; }
+.pbTopTitle .sapMTitle { font-weight: 800; letter-spacing: -0.01em; }
+.pbTopAvatar.sapFAvatar { background: rgba(255, 255, 255, 0.16) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.pbTopAvatar .sapFAvatarInitialsHolder { color: #FFFFFF !important; }
+
+/* ---------- Páginas (área de conteúdo) ---------- */
+.pbPages .sapMPage > section, .pbPages .sapMPage .sapMPageEnableScrolling { background: var(--pbBg) !important; }
+.pbPages .sapMPage > .sapMPageHeader .sapMIBar.sapMHeader-CTX { height: 3.5rem !important; box-shadow: none !important; border-bottom: 1px solid var(--pbLine) !important; background: #FFFFFF !important; }
+.pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarChild { margin-top: 0; }
+.pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarLeft, .pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarRight, .pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarMiddle { height: 3.5rem; align-items: center; display: flex; }
+.pbPages .sapMPage > .sapMPageHeader .sapMIBar.sapMHeader-CTX .sapMTitle { color: var(--pbInk) !important; font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.015em; }
+.pbPages .sapMPage > .sapMPageHeader .sapMBtn .sapMBtnInner { border-radius: 999px; }
+.pbPages .sapMPage > .sapMPageHeader .sapMBtnBack .sapMBtnInner, .pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child .sapMBtnInner { border: 1px solid var(--pbLine) !important; background: #FFFFFF !important; }
+
+/* sub-cabeçalho (filtros Abertos / Fechados / Todos): pílulas */
+.pbPages .sapMPage > .sapMPageSubHeader .sapMIBar { background: transparent !important; box-shadow: none !important; border: 0 !important; height: 3.5rem !important; padding: 0 1.5rem; }
+.pbPages .sapMPage > .sapMPageSubHeader { background: var(--pbBg); }
+.pbPages .sapMPage > .sapMPageSubHeader .sapMIBar .sapMBarPH, .pbPages .sapMPage > .sapMPageSubHeader .sapMTBStandard { height: 3.5rem; align-items: center; }
+.pbPages .sapMPageSubHeader .sapMSegB, .pbPages .sapMPage section .sapMTB .sapMSegB { background: #E9EBF5; border-radius: 0.75rem; padding: 0.1875rem; border: 0; height: auto; }
+.pbPages .sapMPageSubHeader .sapMSegB, .pbPages .sapMPage section .sapMTB .sapMSegB { width: auto !important; display: inline-flex; }
+.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtn, .pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtn { width: auto !important; border: 0 !important; background: transparent !important; border-radius: 0.5625rem !important; color: #4A4B6A !important; font-weight: 600; padding: 0 0.375rem; }
+.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtnInner, .pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtnInnerWrapper,
+.pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtnInner, .pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtnInnerWrapper { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtn.sapMSegBBtnSel, .pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtn.sapMSegBBtnSel { background: #FFFFFF !important; color: var(--pbInk) !important; font-weight: 700; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.08), 0 2px 8px rgba(20, 18, 70, 0.06) !important; }
+.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtn:hover:not(.sapMSegBBtnSel) { color: var(--pbInk) !important; }
+.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtnFocusable:focus::before { border-radius: 0.5625rem !important; }
+.pbPages .sapMPageSubHeader .sapMSF, .pbPages .sapMPageSubHeader .sapMInputBaseContentWrapper { border-radius: 0.75rem; }
+
+/* listas e tabelas que são o conteúdo da tela viram um cartão */
+.pbPages .sapMPage section > .sapMList,
+.pbPages .sapMPage section > .sapMListTblCnt,
+.pbPages .sapMITBContent > .sapMList,
+.pbPages .sapMPage section > .sapMIconTabBar .sapMITBContent > .sapMList {
+  margin: 0 1.5rem 1.5rem; width: auto !important; background: #FFFFFF; border: 1px solid var(--pbLine); border-radius: var(--pbRadius); box-shadow: var(--pbShadow); overflow: hidden; }
+.pbPages .sapMPage section > .sapMList:first-child { margin-top: 1rem; }
+.pbPages .sapMPage section > .sapMList .sapMListUl, .pbPages .sapMPage section > .sapMList .sapMListItems { background: transparent; }
+.pbPages .sapMPage section > .sapMList .sapMLIB { background: #FFFFFF; border-bottom-color: #EEEFF6 !important; transition: background 0.12s; }
+.pbPages .sapMPage section > .sapMList .sapMLIB:last-child { border-bottom: 0 !important; }
+.pbPages .sapMPage section > .sapMList .sapMLIB.sapMLIBActionable:hover, .pbPages .sapMPage section > .sapMList .sapMLIBHoverable:hover { background: #F7F8FD !important; }
+.pbPages .sapMPage section > .sapMList .sapMLIB:focus { outline-offset: -3px; }
+.pbPages .sapMPage section > .sapMList .sapMListNoData { padding: 2.5rem 1rem; color: var(--pbMuted); }
+
+/* ObjectListItem (pedidos, ofertas, solicitações…) */
+.pbPages .sapMObjLItem { padding: 1rem 1.25rem !important; }
+.pbPages .sapMObjLItem .sapMObjLTitle { color: var(--pbInk); font-weight: 700; font-size: 0.9375rem; }
+.pbPages .sapMObjLItem .sapMObjLNumber .sapMObjectNumberText { color: var(--pbInk); font-weight: 800; font-size: 1.0625rem; letter-spacing: -0.01em; }
+.pbPages .sapMObjLItem .sapMObjLAttrRow .sapMObjectAttributeText, .pbPages .sapMObjLItem .sapMObjAttrText,
+.pbPages .sapMObjLItem .sapMObjectAttributeDiv .sapMText { color: var(--pbMuted); font-size: 0.8125rem; }
+.pbPages .sapMObjLItem .sapMObjLAttrRow:first-of-type .sapMObjectAttributeText { color: #3D3E5C; font-weight: 600; }
+.pbPages .sapMObjLItem .sapMObjStatus .sapMObjStatusText { font-weight: 700; font-size: 0.75rem; }
+.pbPages .sapMObjLItem .sapMObjStatusInformation, .pbPages .sapMObjLItem .sapMObjStatus.sapMObjStatusNone:not(:empty) { }
+.pbPages .sapMObjLItem .sapMLIBImgNav, .pbPages .sapMObjLItem .sapMLIBIconDet { color: #A3A5C2; }
+
+/* status como "selo" arredondado */
+.pbPages .sapMObjLItem .sapMObjStatus:not(.sapMObjStatusNone) { display: block !important; width: fit-content !important; margin-left: auto; padding: 0.125rem 0.625rem; border-radius: 999px; margin-top: 0.25rem; }
+.pbPages .sapMObjLItem .sapMObjStatusSuccess { background: #E7F7EF; }
+.pbPages .sapMObjLItem .sapMObjStatusWarning { background: #FFF4E0; }
+.pbPages .sapMObjLItem .sapMObjStatusError { background: #FDECEC; }
+.pbPages .sapMObjLItem .sapMObjStatusInformation { background: #EAF0FF; }
+
+/* tabelas */
+.pbPages .sapMListTbl .sapMListTblHeader, .pbPages .sapMListTbl .sapMListTblHeaderCell { background: #F8F9FC !important; }
+.pbPages .sapMListTbl .sapMListTblHeaderCell, .pbPages .sapMListTbl .sapMListTblHeaderCell .sapMText, .pbPages .sapMListTbl .sapMListTblHeaderCell .sapMLabel {
+  color: #6A6B88 !important; font-size: 0.75rem !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: 0.04em; }
+.pbPages .sapMListTbl .sapMListTblCell { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.pbPages .sapMListTbl .sapMLIB { border-bottom-color: #EEEFF6 !important; }
+
+/* barras de ferramentas dentro do conteúdo (título + busca acima de tabela) */
+.pbPages .sapMPage section > .sapMList > .sapMListHdrTBar, .pbPages .sapMPage section > .sapMList .sapMListInfoTBar { background: #FFFFFF !important; border-bottom: 1px solid #EEEFF6 !important; padding: 0 1rem; height: 3.25rem; }
+.pbPages .sapMListHdrTBar .sapMTitle { color: var(--pbInk); font-weight: 800; font-size: 1rem; }
+
+/* painéis, formulários e IconTabBar */
+.pbPages .sapMPanel { background: #FFFFFF; border: 1px solid var(--pbLine); border-radius: var(--pbRadius); box-shadow: var(--pbShadow); overflow: hidden; margin-bottom: 1rem; }
+.pbPages .sapMPanel > .sapMPanelHdr, .pbPages .sapMPanel > .sapMPanelHeadingDiv .sapMPanelHdr, .pbPages .sapMPanel .sapMPanelWrappingDiv { background: #FFFFFF !important; border-bottom: 1px solid #EEEFF6 !important; }
+.pbPages .sapMPanel .sapMPanelHdr, .pbPages .sapMPanel .sapMPanelHdr .sapMTitle, .pbPages .sapMPanel .sapMPanelWrappingDiv .sapMTitle { color: var(--pbInk); font-weight: 800; }
+.pbPages .sapMPanel > .sapMPanelContent { background: #FFFFFF; border-bottom: 0; }
+.pbPages .sapMITH { background: #FFFFFF !important; box-shadow: 0 1px 0 var(--pbLine) !important; padding: 0 1.25rem; }
+.pbPages .sapMITBContent { background: transparent !important; }
+.pbPages .sapMITBFilter .sapMITBText { font-weight: 600; }
+.pbPages .sapMITBSelected .sapMITBText { font-weight: 800; }
+
+/* ObjectHeader / detalhes */
+.pbPages .sapMOH, .pbPages .sapMOHR { background: #FFFFFF !important; border-bottom: 1px solid var(--pbLine); }
+.pbPages .sapMOH .sapMOHTitle, .pbPages .sapMOHR .sapMOHRTitle { color: var(--pbInk); font-weight: 800; }
+
+/* rodapé de ações */
+.pbPages .sapMPageFooter .sapMIBar { background: rgba(255, 255, 255, 0.92) !important; backdrop-filter: blur(8px); box-shadow: 0 -1px 0 var(--pbLine), 0 -8px 24px rgba(20, 18, 70, 0.05) !important; border: 0 !important; }
+
+/* botões e campos */
+.sapMBtnInner { font-weight: 600; }
+.sapMBtnEmphasized .sapMBtnInner, .sapMBtnInner.sapMBtnEmphasized { box-shadow: 0 1px 2px rgba(20, 18, 70, 0.12), 0 4px 12px color-mix(in srgb, var(--sapBrandColor, #070070) 22%, transparent); }
+.sapMInputBaseContentWrapper, .sapMSlt, .sapMSF .sapMSFF { border-radius: 0.625rem !important; }
+.sapMDialog { border-radius: 1rem !important; overflow: hidden; }
+.sapMDialog .sapMDialogTitleGroup .sapMTitle, .sapMDialog .sapMBar .sapMTitle { font-weight: 800; color: var(--pbInk); }
+.sapMMessageToast { border-radius: 0.75rem; }
+
+/* tela inicial: acompanha a nova base */
+.pbHome.sapMPage > section, .pbHome .sapMPageEnableScrolling { background: var(--pbBg) !important; }
+.pbHero { background: linear-gradient(90deg, #F1F2FB 0%, #E9ECF9 55%, #E1E6F7 100%); border-bottom: 1px solid var(--pbLine); }
+.pbCard { border-color: var(--pbLine); border-radius: var(--pbRadius); box-shadow: var(--pbShadow); }
+.pbHello.sapMTitle { font-weight: 800; letter-spacing: -0.025em; }
+.pbKpiValue.sapMText, .pbChartTotal.sapMText { letter-spacing: -0.03em; }
+
+/* =====================================================================
+   Login (duas colunas)
+   ===================================================================== */
+.pbLogin.sapMPage > section, .pbLogin .sapMPageEnableScrolling { background: #FFFFFF !important; }
+.pbLoginSplit { display: flex; min-height: 100%; width: 100%; }
+.pbLoginPitch { flex: 1 1 58%; background: #F3F4FA; padding: 2.75rem 3.25rem 2rem; display: flex; flex-direction: column; position: relative; overflow: hidden; box-sizing: border-box; }
+.pbLoginPitch::after { content: ""; position: absolute; right: -14rem; bottom: -16rem; width: 34rem; height: 34rem; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pbAccent, #035DD0) 10%, transparent) 0%, transparent 70%); pointer-events: none; }
+.pbLoginBrand { display: flex; align-items: center; gap: 0.875rem; }
+.pbLoginLogo { height: 2.125rem; width: auto; max-width: 13rem; object-fit: contain; }
+.pbLoginProduct.sapMText { padding-left: 0.875rem; border-left: 1px solid #D5D7E6; font-weight: 700; font-size: 1.0625rem; color: var(--pbInk) !important; }
+.pbLoginPitchBody { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; max-width: 42rem; padding: 2.5rem 0; position: relative; z-index: 1; }
+.pbLoginKicker.sapMText { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.14em; color: var(--sapBrandColor, #070070) !important; margin-bottom: 1.25rem; }
+.pbLoginH { margin: 0 0 1.25rem; font-family: var(--sapFontFamily); font-size: clamp(2rem, 3.6vw, 3.25rem); line-height: 1.08; font-weight: 800; letter-spacing: -0.035em; color: var(--pbInk); }
+.pbLoginH span { color: color-mix(in srgb, var(--pbAccent, #035DD0) 75%, #3B2BE0); }
+.pbLoginSub.sapMText { font-size: 1.0625rem; line-height: 1.6; color: #4E4F6C !important; max-width: 36rem; }
+.pbLoginFoot.sapMText { font-size: 0.8125rem; color: #75768F !important; position: relative; z-index: 1; }
+
+.pbLoginCards { display: flex; gap: 1rem; margin-top: 2.25rem; align-items: flex-start; font-family: var(--sapFontFamily); }
+.pbLcCard { flex: 0 1 25rem; background: #FFFFFF; border-radius: 0.875rem; padding: 1.125rem 1.25rem 1.25rem; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05), 0 12px 32px rgba(20, 18, 70, 0.08);
+  border-top: 3px solid color-mix(in srgb, var(--pbAccent, #035DD0) 75%, #3B2BE0); }
+.pbLcTop { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.pbLcTop span { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; color: #4E4F6C; }
+.pbLcTop b { font-size: 0.6875rem; font-weight: 700; color: #9A5B00; background: #FFF1D6; border-radius: 999px; padding: 0.1875rem 0.625rem; }
+.pbLcTitle { font-size: 0.9375rem; font-weight: 700; color: var(--pbInk); margin: 0.75rem 0 0.875rem; }
+.pbLcBarLbl { display: flex; justify-content: space-between; font-size: 0.75rem; color: #5E5F7B; }
+.pbLcBarLbl strong { color: var(--pbInk); }
+.pbLcBar { height: 0.3125rem; background: #ECEEF6; border-radius: 999px; margin: 0.375rem 0 0.875rem; overflow: hidden; }
+.pbLcBar i { display: block; width: 66%; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--pbAccent, #035DD0) 75%, #3B2BE0); }
+.pbLcBeto { display: flex; gap: 0.625rem; background: #EFF1FE; border-radius: 0.625rem; padding: 0.625rem 0.75rem; align-items: flex-start; }
+.pbLcBeto em { font-style: normal; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; background: var(--pbNavy, #070070); color: #FFFFFF; font-size: 0.75rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.pbLcBeto p { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: #3D3E5C; }
+.pbLcBeto strong { color: var(--sapBrandColor, #070070); }
+.pbLcSide { flex: 0 1 17rem; display: flex; flex-direction: column; gap: 1rem; }
+.pbLcOk { background: #FFFFFF; border-radius: 0.75rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05), 0 8px 24px rgba(20, 18, 70, 0.06); }
+.pbLcOk p { margin: 0; font-size: 0.875rem; font-weight: 700; color: #137A47; display: flex; align-items: center; gap: 0.5rem; }
+.pbLcOk p i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #1DB36A; display: inline-block; }
+.pbLcOk small { font-size: 0.75rem; color: #6A6B88; }
+.pbLcDark { border-radius: 0.75rem; padding: 0.875rem 1rem 1rem; color: #FFFFFF; background: linear-gradient(140deg, var(--pbNavy, #070070), color-mix(in srgb, var(--pbNavy, #070070) 70%, var(--pbAccent, #035DD0))); box-shadow: 0 12px 28px rgba(7, 0, 112, 0.25); }
+.pbLcDark small { font-size: 0.75rem; color: rgba(255, 255, 255, 0.75); }
+.pbLcDark p { margin: 0.375rem 0 0; font-size: 0.875rem; }
+.pbLcDark strong { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; margin-right: 0.25rem; }
+
+.pbLoginFormWrap { flex: 0 0 42%; display: flex; align-items: center; justify-content: center; padding: 2rem; box-sizing: border-box; background: #FFFFFF; }
+.pbLoginForm { width: 100%; max-width: 24rem; display: flex; flex-direction: column; }
+.pbLoginLogoMobile { display: none; height: 2rem; width: auto; margin-bottom: 1.75rem; object-fit: contain; object-position: left; }
+.pbLoginTitle.sapMTitle { font-size: 1.875rem; font-weight: 800; letter-spacing: -0.025em; color: var(--pbInk) !important; border: 0; margin: 0; padding: 0; }
+.pbLoginHint.sapMText { color: #5E5F7B !important; margin: 0.375rem 0 1.5rem; font-size: 0.9375rem; }
+.pbLoginLabel.sapMLabel { display: block !important; margin: 0.875rem 0 0.375rem !important; font-weight: 700; color: var(--pbInk) !important; font-size: 0.8125rem; }
+.pbLoginForm .sapMInputBaseContentWrapper, .pbLoginForm .sapMSlt { height: 2.875rem; border-radius: 0.625rem !important; }
+.pbLoginForm .sapMInputBaseInner, .pbLoginForm .sapMSltLabel { line-height: 2.75rem; height: 2.75rem; font-size: 0.9375rem; }
+.pbLoginForm .sapMSlt { display: flex; align-items: center; }
+.pbLoginBtn.sapMBtn { margin-top: 1.5rem; height: 3rem; }
+.pbLoginBtn .sapMBtnInner { height: 3rem !important; border-radius: 0.625rem !important; background: color-mix(in srgb, var(--pbAccent, #035DD0) 55%, var(--sapBrandColor, #070070)) !important; border-color: transparent !important; }
+.pbLoginBtn:hover .sapMBtnInner { background: var(--sapBrandColor, #070070) !important; }
+.pbLoginBtn .sapMBtnContent { line-height: 3rem; font-size: 0.9375rem; font-weight: 700; }
+.pbLoginSmall.sapMText { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid #ECEDF4; color: #5E5F7B !important; font-size: 0.8125rem; }
+.pbLoginSafe { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin-top: 1.5rem; }
+.pbLoginSafe .sapUiIcon { color: #75768F !important; font-size: 0.75rem; }
+.pbLoginSafe .sapMText { color: #75768F !important; font-size: 0.75rem; }
+
+@media (max-width: 1100px) { .pbLcSide { display: none; } .pbLoginPitch { padding: 2rem; } }
+@media (max-width: 860px) {
+  .pbLoginPitch { display: none; }
+  .pbLoginFormWrap { flex: 1 1 100%; align-items: flex-start; padding-top: 3rem; }
+  .pbLoginLogoMobile { display: block; }
+}
+
+/* cabeçalho/sub-cabeçalho mais altos: reposiciona o conteúdo da página */
+.pbPages .sapMPage.sapMPageWithHeader > section { top: 3.5rem !important; }
+.pbPages .sapMPage.sapMPageWithSubHeader:not(.sapMPageWithHeader) > section { top: 3.5rem !important; }
+.pbPages .sapMPage.sapMPageWithHeader.sapMPageWithSubHeader > section { top: 7rem !important; }
+.pbPages .sapMPage > .sapMPageHeader, .pbPages .sapMPage > .sapMPageHeader .sapMIBar { height: 3.5rem !important; }
+.pbPages .sapMPage > .sapMPageSubHeader { height: 3.5rem; }
+/* botão voltar: círculo suave */
+.pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child .sapMBtnInner { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; border-radius: 999px !important; border: 1px solid var(--pbLine) !important; background: #FFFFFF !important; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05); }
+.pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child:hover .sapMBtnInner { background: #F1F2FA !important; }
+.pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child .sapMBtnIcon { color: var(--pbInk) !important; font-size: 0.875rem; }
+.pbPages .sapMBtnInner.sapMBtnBack { width: 2.25rem !important; height: 2.25rem !important; min-width: 2.25rem !important; padding: 0 !important; display: inline-flex !important; align-items: center; justify-content: center;
+  border-radius: 999px !important; border: 1px solid var(--pbLine) !important; background: #FFFFFF !important; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05) !important; outline: none !important; }
+.pbPages .sapMBtnInner.sapMBtnBack::before, .pbPages .sapMBtnInner.sapMBtnBack::after { border-radius: 999px !important; }
+.pbPages .sapMBtnInner.sapMBtnBack .sapMBtnIcon { position: static !important; margin: 0 !important; line-height: 1 !important; width: auto !important; color: var(--pbInk) !important; font-size: 0.875rem !important; }
+.pbPages .sapMBtn:hover > .sapMBtnInner.sapMBtnBack { background: #F1F2FA !important; }
+
+/* botões segmentados em todo o conteúdo: mesmo estilo de pílulas */
+.pbPages .sapMSegB:not(.pbPills) { background: #E9EBF5; border-radius: 0.75rem; padding: 0.1875rem; border: 0 !important; width: auto !important; display: inline-flex; box-shadow: none !important; }
+.pbPages .sapMSegB:not(.pbPills) .sapMSegBBtn { width: auto !important; border: 0 !important; background: transparent !important; border-radius: 0.5625rem !important; color: #4A4B6A !important; font-weight: 600; padding: 0 0.375rem; }
+.pbPages .sapMSegB:not(.pbPills) .sapMSegBBtnInner, .pbPages .sapMSegB:not(.pbPills) .sapMSegBBtnInnerWrapper { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.pbPages .sapMSegB:not(.pbPills) .sapMSegBBtn.sapMSegBBtnSel { background: #FFFFFF !important; color: var(--pbInk) !important; font-weight: 700; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.08), 0 2px 8px rgba(20, 18, 70, 0.06) !important; }
+/* foco do mouse não desenha moldura; teclado continua com anel */
+.pbPages .sapMSegB .sapMSegBBtnFocusable:focus:not(:focus-visible)::before, .pbPages .sapMSegB .sapMSegBBtnFocusable:focus:not(:focus-visible)::after { display: none !important; }
+.pbPages .sapMSegB .sapMSegBBtnFocusable:focus-visible::before { border-radius: 0.5625rem !important; }
+.pbPages .sapMBtn:focus:not(:focus-visible) .sapMBtnInner::before, .pbPages .sapMBtn:focus:not(:focus-visible) .sapMBtnInner::after { display: none !important; }
+.pbPages .sapMBtn:focus:not(:focus-visible) > .sapMBtnInner.sapMFocusable { outline: none !important; }
+
+/* IconTabBar (abas) como faixa branca limpa */
+.pbPages .sapMITB { margin: 0 1rem; }
+.pbPages .sapMITH { border-radius: var(--pbRadius) var(--pbRadius) 0 0; }
+.pbPages .sapMITBFilter .sapMITBCount { font-size: 0.6875rem; font-weight: 700; color: var(--pbMuted); }
+.pbPages .sapMBtn:not(:focus-visible) > .sapMBtnInner.sapMBtnBack::before { border: 0 !important; display: none !important; }

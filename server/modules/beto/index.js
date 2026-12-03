@@ -12,6 +12,8 @@ const scheduler = require('./scheduler');
 const { rolesOf, canSee } = require('./roles');
 const connection = require('./connection');
 const chat = require('./chat');
+const orderflow = require('./orderflow');
+const access = require('../../core/access');
 
 const STATUSES = ['PENDENTE', 'ACEITA', 'REJEITADA', 'ADIADA', 'RESOLVIDA', 'EXPIRADA'];
 const DECISIONS = ['ACEITA', 'REJEITADA', 'ADIADA'];
@@ -81,6 +83,28 @@ module.exports = {
       if (body.intent && body.intent !== 'briefing') return res.status(400).json({ error: 'Intenção inválida' });
       if (!body.intent && (!message || message.length > 500)) return res.status(400).json({ error: 'Pergunta vazia ou longa demais (máx. 500 caracteres)' });
       const repo = repoOf(req.tenant.id);
+      // Assistente de pedido de compra: monta um rascunho por conversa; quem emite é a tela "Novo pedido"
+      if (!body.intent) {
+        const ctxIn = body.ctx && typeof body.ctx === 'object' ? body.ctx : {};
+        const plainMsg = message.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const inFlow = ctxIn.state && ctxIn.state.flow === 'po';
+        if (inFlow || orderflow.START.test(plainMsg)) {
+          if (!access.canTile(req.tenant, req.session.user, 'compras', { buyer: true })) {
+            return res.json({ intent: 'restricted', text: 'Criar pedido de compra é função do time de compras. Posso te ajudar com as recomendações que dizem respeito a você.', rows: [], actions: [], suggestions: ['O que precisa da minha atenção?'], state: null });
+          }
+          const b1 = require('../compras').adapter(mock);
+          const lookup = {
+            vendors: (term) => b1.searchVendors(req.tenant, req.session.ctx, String(term).slice(0, 50)),
+            items: (term) => b1.searchItems(req.tenant, req.session.ctx, String(term).slice(0, 50))
+          };
+          const po = await orderflow.handle({ message, state: ctxIn.state, lookup });
+          if (po) {
+            repo.audit(actorOf(req), po.handoff ? 'CHAT_PO_DRAFT' : 'CHAT_ASK', 'chat', null,
+              po.handoff ? { intent: 'po-draft', cardCode: po.handoff.cardCode, lines: po.handoff.lines.length, q: message.slice(0, 200) } : { intent: 'po-flow', q: message.slice(0, 200) });
+            return res.json({ ...po, intent: po.handoff ? 'po-draft' : 'po-flow', source: { label: 'Cadastro do SAP (somente leitura)', asOf: null, stale: false } });
+          }
+        }
+      }
       const out = chat.answer({ repo, roles: roles(req) }, { message, intent: body.intent, ctx: body.ctx });
       // Histórico/auditoria: quem perguntou, o quê (truncado) e que consulta respondeu
       repo.audit(actorOf(req), 'CHAT_ASK', 'chat', null, { intent: out.intent, q: message.slice(0, 200) });

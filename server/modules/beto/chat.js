@@ -86,7 +86,7 @@ function fix(n, protect = new Set()) {
 const STOP = new Set(['ltda', 'eireli', 'comercio', 'industria', 'servicos', 'distribuidora', 'brasil', 'materiais', 'equipamentos', 'produtos', 'sistemas',
   'compras', 'pedidos', 'pedido', 'fornecedor', 'fornecedores', 'quanto', 'comprei', 'gastei', 'principal', 'atrasados', 'abertos', 'como', 'esta', 'quem', 'qual']);
 
-const SUGGEST_BUYER = ['Resumo de hoje', 'Quem é meu principal fornecedor?', 'Pedidos atrasados', 'Quanto gastei neste mês?'];
+const SUGGEST_BUYER = ['Resumo de hoje', 'Criar pedido de compra', 'Pedidos atrasados', 'Quem é meu principal fornecedor?'];
 const SUGGEST_BASIC = ['O que você sabe fazer?', 'O que precisa da minha atenção?'];
 const MORE_BUYER = ['Quais itens mais compro?', 'Últimos pedidos', 'Maior pedido do ano', 'Pedidos em aberto'];
 const isBuyer = (roles) => !!(roles.buyer || roles.decider || roles.admin);
@@ -371,7 +371,7 @@ function briefing(c) {
 
 function help(roles) {
   return reply('help', isBuyer(roles)
-    ? 'Eu leio os dados do SAP (somente leitura) e converso sobre compras. Você pode me perguntar, do seu jeito, por exemplo:\n• **resumo de hoje**\n• **principal fornecedor** (no ano, no mês, mês passado, últimos 3 meses…)\n• **quanto gastei** e **quais itens mais compro**\n• **pedidos atrasados**, **em aberto**, **últimos pedidos**, **maior pedido**\n• **pendências de cadastro** (CFOP, UF, depósito)\n• o **nome de um fornecedor** para ver o resumo dele'
+    ? 'Eu leio os dados do SAP (somente leitura) e converso sobre compras. Você pode me perguntar, do seu jeito, por exemplo:\n• **resumo de hoje**\n• **principal fornecedor** (no ano, no mês, mês passado, últimos 3 meses…)\n• **quanto gastei** e **quais itens mais compro**\n• **pedidos atrasados**, **em aberto**, **últimos pedidos**, **maior pedido**\n• **criar pedido de compra** (eu monto o rascunho conversando e você emite)\n• **pendências de cadastro** (CFOP, UF, depósito)\n• o **nome de um fornecedor** para ver o resumo dele'
     : 'Posso mostrar as recomendações que dizem respeito a você. Consultas de fornecedores e valores são liberadas ao time de compras.',
   { suggestions: isBuyer(roles) ? [...SUGGEST_BUYER.slice(0, 2), ...MORE_BUYER.slice(0, 2)] : SUGGEST_BASIC });
 }

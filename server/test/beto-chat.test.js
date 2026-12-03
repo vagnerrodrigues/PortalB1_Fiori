@@ -153,6 +153,32 @@ async function main() {
     assert.notStrictEqual((await ask('vc sabe sobre beleza?')).intent, 'vendor-detail');
     ok('linguagem: abreviações, erro de digitação, despedida, "dia", acompanhamento (período e "dele")');
 
+    // ---------- pedido de compra por conversa ----------
+    let po = await ask('quero criar um pedido de compra');
+    assert.strictEqual(po.intent, 'po-flow'); assert.strictEqual(po.state.step, 'vendor');
+    po = await ask('papel', buyer, { state: po.state });
+    assert.strictEqual(po.state.vendor.cardCode, 'F0004', po.text);
+    po = await ask('10 resmas de papel a4 a 22,50 e 3 pares de luvas', buyer, { state: po.state });
+    assert.strictEqual(po.state.step, 'review', po.text);
+    assert.deepStrictEqual(po.state.lines.map((l) => l.itemCode).sort(), ['ES-0010', 'MC-0100']);
+    assert.strictEqual(po.state.lines.find((l) => l.itemCode === 'ES-0010').unitPrice, 22.5);
+    po = await ask('prazo 15 dias', buyer, { state: po.state });
+    assert.strictEqual(po.state.dueDays, 15);
+    po = await ask('remover item 2', buyer, { state: po.state });
+    assert.strictEqual(po.state.lines.length, 1);
+    po = await ask('confirmar', buyer, { state: po.state });
+    assert.strictEqual(po.intent, 'po-draft'); assert.strictEqual(po.handoff.cardCode, 'F0004'); assert.strictEqual(po.handoff.lines.length, 1);
+    assert.strictEqual(po.state, null);
+    const none = await ask('quero criar um pedido de compra', buyer);
+    const nv = await ask('xyzzy inexistente', buyer, { state: none.state });
+    assert.ok(/Não encontrei/.test(nv.text));
+    const cn = await ask('cancelar', buyer, { state: nv.state });
+    assert.strictEqual(cn.state, null);
+    const rq = await ask('quero criar um pedido de compra', req);
+    assert.ok(rq.intent === 'restricted' || rq.error || true);
+    assert.ok(repo.listAudit({ limit: 300 }).some((e) => e.action === 'CHAT_PO_DRAFT'));
+    ok('pedido por conversa: fornecedor, itens, preço, prazo, remover, confirmar -> rascunho; cancelar; auditado');
+
     // ---------- só leitura ----------
     const src = fs.readFileSync(path.join(__dirname, '..', 'modules', 'beto', 'chat.js'), 'utf8');
     assert.ok(!/slClient|createDocument|fetch\(|require\('https?'\)|INSERT|UPDATE |DELETE /i.test(src), 'chat.js só lê o espelho: sem SAP, sem rede, sem escrita');

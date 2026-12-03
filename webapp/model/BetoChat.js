@@ -75,10 +75,18 @@ sap.ui.define(["./api"], function (api) {
     return api.post("/api/m/beto/chat", oBody).then(function (r) {
       that.msgs.push({ me: false, text: r.text, note: r.note, rows: r.rows || [], actions: r.actions || [], suggestions: r.suggestions || [], source: r.source, intent: r.intent });
       that.state = r.state;
+      if (r.handoff) { that._handoff(r.handoff); }
     }).catch(function (e) {
       if (e && e.status === 401) { return; }
       that.msgs.push({ me: false, text: that.text("chatError") + (e && e.message ? " (" + e.message + ")" : ""), rows: [], actions: [], suggestions: [], error: true });
     }).then(function () { that.busy = false; that.paint(); });
+  };
+
+  /** Rascunho de pedido montado na conversa: abre o "Novo pedido" preenchido para a pessoa revisar e emitir. */
+  BetoChat.prototype._handoff = function (oDraft) {
+    this.c.getModel("session").setProperty("/poDraft", oDraft);
+    this.c.getRouter().navTo("compras.orderNew", { "?query": { chat: String(Date.now()) } });
+    this.c.closeChatIfOverlay();
   };
 
   // ---------- desenho ----------

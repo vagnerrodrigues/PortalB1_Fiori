@@ -611,3 +611,7 @@ O documento foi validado com "vamos seguir". As recomendações abaixo foram apl
 ---
 
 *Fim do documento. Próximo passo: validar as decisões D1–D12 e a ordem das etapas. Após a validação, a implementação começa pela etapa 1 (fundação), sem LLM.*
+
+## D14 — Pedido de compra por conversa (rascunho assistido)
+
+O Beto conduz o comprador pela conversa (fornecedor → itens/quantidades/preço → prazo) e monta um **rascunho**. Ele **não emite**: ao confirmar, o portal abre "Novo pedido" já preenchido e a pessoa confere filial, depósito e centro de custo e emite pelo fluxo normal (alçadas de aprovação do SAP). Mantém "aprovação humana obrigatória" e "Beto não escreve no SAP". Lê fornecedores/itens do cadastro do SAP (somente leitura), o estado da conversa viaja no cliente e cada rascunho confirmado é auditado (`CHAT_PO_DRAFT`). Código: `server/modules/beto/orderflow.js`. Emissão direta pelo chat (com confirmação explícita) fica como decisão futura.

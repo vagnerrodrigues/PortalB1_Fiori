@@ -38,6 +38,22 @@ sap.ui.define([
         if (a[2].length === 1) { this.getModel("po").setProperty("/branch", String(a[2][0].id)); }
         this._filterWarehouses();
       }.bind(this)).catch(function () {});
+      // Vindo do chat do Beto: fornecedor, itens, quantidades e prazo já preenchidos (a pessoa confere e emite)
+      var oSess = this.getOwnerComponent().getModel("session");
+      var oDraft = q.chat ? oSess.getProperty("/poDraft") : null;
+      if (oDraft) {
+        oSess.setProperty("/poDraft", null);
+        this._setVendor({ cardCode: oDraft.cardCode, cardName: oDraft.cardName });
+        var oPo = this.getModel("po");
+        oPo.setProperty("/dueDate", oDraft.dueDate);
+        oPo.setProperty("/comments", oDraft.comments || "");
+        oPo.setProperty("/lines", oDraft.lines.map(function (l) {
+          return Object.assign(emptyLine(oDraft.dueDate), { itemCode: l.itemCode, itemLabel: l.itemCode + " - " + l.itemName, uom: l.uom || "",
+            quantity: l.quantity, unitPrice: l.unitPrice || null });
+        }));
+        this.onRecalc();
+        this.toast(this.text("orderFromBeto"));
+      }
       // Vindo de um contrato: fornecedor e itens do contrato já preenchidos
       if (q.cardCode) {
         this.api.get("/api/m/compras/vendors?q=" + encodeURIComponent(q.cardCode)).then(function (a) {

@@ -106,7 +106,7 @@ html, body { height: 100%; }
   background: linear-gradient(180deg, color-mix(in srgb, var(--pbNavy) 92%, #000) 0%, color-mix(in srgb, var(--pbNavy) 82%, #0B4FD0) 72%, color-mix(in srgb, var(--pbNavy) 92%, #000) 100%);
   color: #FFFFFF; transition: width 0.2s, flex-basis 0.2s; z-index: 20; overflow: hidden; }
 .pbBrand { height: 3.75rem; flex: 0 0 3.75rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.625rem 0 1.25rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); box-sizing: border-box; }
-.pbBrandLogo { height: 2.5rem; width: auto; max-width: 100%; object-fit: contain; cursor: pointer; }
+.pbBrandLogo { height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; cursor: pointer; }
 .pbMain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; height: 100%; }
 .pbPages.sapMNav { flex: 1 1 auto; min-height: 0; height: auto !important; position: relative; }
 

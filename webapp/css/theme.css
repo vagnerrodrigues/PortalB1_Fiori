@@ -209,7 +209,7 @@ body, .sapUiBody { font-family: var(--sapFontFamily); -webkit-font-smoothing: an
 .pbLoginPitch::after { content: ""; position: absolute; right: -14rem; bottom: -16rem; width: 34rem; height: 34rem; border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--pbAccent, #035DD0) 10%, transparent) 0%, transparent 70%); pointer-events: none; }
 .pbLoginBrand { display: flex; align-items: center; gap: 0.875rem; }
-.pbLoginLogo { height: 3.25rem; width: auto; max-width: 13rem; object-fit: contain; }
+.pbLoginLogo { height: 5.5rem; max-height: none; width: auto; max-width: 18rem; object-fit: contain; }
 .pbLoginProduct.sapMText { padding-left: 0.875rem; border-left: 1px solid #D5D7E6; font-weight: 700; font-size: 1.0625rem; color: var(--pbInk) !important; }
 .pbLoginPitchBody { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; max-width: 42rem; padding: 2.5rem 0; position: relative; z-index: 1; }
 .pbLoginKicker.sapMText { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.14em; color: var(--sapBrandColor, #070070) !important; margin-bottom: 1.25rem; }

@@ -14,6 +14,7 @@ const notify = require('../../core/notify');
 const access = require('../../core/access');
 const { createService, buildMap } = require('./rfq');
 const dashboard = require('./dashboard');
+const ordersCache = require('./ordersCache');
 const relations = require('./relations');
 
 const adapter = (mock) => (mock ? require('./mock') : { ...require('./sl'), ...require('./sl-procure'), ...require('./sl-relations') });
@@ -130,12 +131,19 @@ module.exports = {
     const buyerOnly = (req, res, next) => (access.canTile(req.tenant, req.session.user, 'compras', { buyer: true })
       ? next() : res.status(403).json({ error: 'Função exclusiva de compradores' }));
     const cache = new Map();
+    const kpiCache = new Map();
+    const pending = new Map();
     const cached = async (key, ttl, fn) => {
       const hit = cache.get(key);
       if (hit && Date.now() - hit.at < ttl) return hit.value;
-      const value = await fn();
-      cache.set(key, { at: Date.now(), value });
-      return value;
+      if (pending.has(key)) return pending.get(key); // mesma consulta em andamento: não enfileira outra no Service Layer
+      const p = Promise.resolve().then(fn).then((value) => {
+        if (cache.size > 800) cache.clear();
+        cache.set(key, { at: Date.now(), value });
+        return value;
+      }).finally(() => pending.delete(key));
+      pending.set(key, p);
+      return p;
     };
 
     // Contadores dos tiles
@@ -168,14 +176,23 @@ module.exports = {
       counterCache.set(key, { at: Date.now(), value: out });
       res.json(out);
     }));
-    r.use((req, res, next) => { if (req.method !== 'GET') clearCounters(req); next(); });
+    r.use((req, res, next) => {
+      if (req.method !== 'GET') {
+        clearCounters(req);
+        // Pedido/documento novo: o painel e os indicadores precisam reler (cache compartilhado dos pedidos)
+        res.on('finish', () => { if (res.statusCode < 400) { dashboard.clear(req.tenant.id); kpiCache.delete(req.tenant.id); } });
+      }
+      next();
+    });
 
     // Dados mestre
     r.get('/items', wrap(async (req, res) => {
-      res.json(await b1.searchItems(req.tenant, req.session.ctx, String(req.query.q || '').slice(0, 50)));
+      const term = String(req.query.q || '').slice(0, 50);
+      res.json(await cached(`items:${req.tenant.id}:${term.toLowerCase()}`, 120000, () => b1.searchItems(req.tenant, req.session.ctx, term)));
     }));
     r.get('/vendors', wrap(async (req, res) => {
-      res.json(await b1.searchVendors(req.tenant, req.session.ctx, String(req.query.q || '').slice(0, 50)));
+      const term = String(req.query.q || '').slice(0, 50);
+      res.json(await cached(`vend:${req.tenant.id}:${term.toLowerCase()}`, 120000, () => b1.searchVendors(req.tenant, req.session.ctx, term)));
     }));
     r.get('/vendors/:cardCode/contact', buyerOnly, wrap(async (req, res) => {
       res.json(await b1.vendorContact(req.tenant, req.session.ctx, String(req.params.cardCode).slice(0, 50)));
@@ -397,21 +414,23 @@ module.exports = {
     r.get('/dashboard', buyerOnly, wrap(async (req, res) => {
       const y = Number(req.query.year) || new Date().getFullYear();
       if (y < 2000 || y > 2100) return res.status(400).json({ error: 'Ano inválido' });
-      if (req.query.refresh === '1') dashboard.clear(req.tenant.id);
-      res.json(await dashboard.build({ tenant: req.tenant, ctx: req.session.ctx, b1, year: y, buildMap }));
+      const force = req.query.refresh === '1';
+      if (force) dashboard.clear(req.tenant.id);
+      res.json(await dashboard.build({ tenant: req.tenant, ctx: req.session.ctx, b1, year: y, buildMap, force }));
     }));
 
     // ---------- Indicadores (KPIs) ----------
     const kpis = require('./kpis');
-    const kpiCache = new Map();
     r.get('/kpis', buyerOnly, wrap(async (req, res) => {
       const key = req.tenant.id;
       const hit = kpiCache.get(key);
-      if (hit && Date.now() - hit.at < 5 * 60000 && req.query.refresh !== '1') return res.json(hit.value);
+      const force = req.query.refresh === '1';
+      if (hit && !force && Date.now() - hit.at < 5 * 60000) return res.json(hit.value);
       const y = new Date().getFullYear();
-      // Em sequência: a sessão do Service Layer atende uma chamada por vez
-      const orders = await b1.ordersForYear(req.tenant, req.session.ctx, y);
-      const prevOrders = await b1.ordersForYear(req.tenant, req.session.ctx, y - 1).catch(() => []);
+      // Em sequência: a sessão do Service Layer atende uma chamada por vez. Pedidos vêm do cache compartilhado com o painel inicial.
+      const o = { tenant: req.tenant, ctx: req.session.ctx, b1 };
+      const orders = await ordersCache.get({ ...o, year: y, force });
+      const prevOrders = await ordersCache.get({ ...o, year: y - 1, force }).catch(() => []);
       const rfqSt = dashboard.rfqStats(req.tenant.id, y, buildMap);
       const value = kpis.compute({ orders, prevOrders, rfq: rfqSt, today: new Date() });
       kpiCache.set(key, { at: Date.now(), value });

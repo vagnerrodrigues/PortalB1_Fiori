@@ -66,6 +66,13 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
+// Diagnóstico de lentidão: rotas da API que levam mais de API_SLOW_MS (padrão 2 s) aparecem no log como "[api] lento"
+const API_SLOW_MS = Number(process.env.API_SLOW_MS || 2000);
+app.use('/api', (req, res, next) => {
+  const t = Date.now();
+  res.on('finish', () => { const ms = Date.now() - t; if (ms > API_SLOW_MS) console.log(`[api] lento: ${ms} ms ${req.method} ${req.originalUrl.split('?')[0]}`); });
+  next();
+});
 app.use('/api', requireAjax);
 app.use((req, res, next) => { req.mock = MOCK; next(); });
 

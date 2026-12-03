@@ -19,7 +19,16 @@ function orders() {
       }));
     return { docEntry: p.entry, docNum: p.docNum, cardCode: p.cardCode, cardName: p.cardName, docDate: String(p.docDate).slice(0, 10), dueDate: p.dueDate ? String(p.dueDate).slice(0, 10) : null,
       status: p.status === 'OPEN' ? 'O' : 'C', canceled: p.status === 'CANCELLED', bplId: null, updateDate: String(p.docDate).slice(0, 10), lines };
-  });
+  }).concat(staleOrder());
+}
+
+// Defeito proposital fixo: um pedido aberto e esquecido (entrega vencida há ~4 meses), independente da data de hoje.
+function staleOrder() {
+  const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  return [{ docEntry: 9001, docNum: 9001, cardCode: 'F0001', cardName: 'Metalúrgica Paulista Ltda', docDate: day(150), dueDate: day(120),
+    status: 'O', canceled: false, bplId: null, updateDate: day(150),
+    lines: [{ lineNum: 0, itemCode: 'MP-0001', itemName: 'Aço carbono chapa 2mm', quantity: 40, openQty: 25, price: 182.5, lineTotal: 7300, shipDate: day(120),
+      lineStatus: 'O', cfop: '1102', usage: '9', baseType: null, baseEntry: null, agreementNo: null }] }];
 }
 
 function vendors() {

@@ -31,7 +31,7 @@ const cap = (s) => `${s[0].toUpperCase()}${s.slice(1)}`;
 // ---------------------------------------------------------------------------
 const ABBR = { oq: 'o que', hj: 'hoje', pq: 'porque', vc: 'voce', vcs: 'voces', q: 'que', qto: 'quanto', qtos: 'quantos', qts: 'quantas',
   fornec: 'fornecedor', forn: 'fornecedor', ped: 'pedido', peds: 'pedidos', tb: 'tambem', tbm: 'tambem', blz: 'beleza', vlw: 'valeu', obg: 'obrigado',
-  obgd: 'obrigado', flw: 'falou', td: 'tudo', msm: 'mesmo', dps: 'depois', n: 'nao', ult: 'ultimo', mt: 'muito', bjs: 'beijos', tmj: 'valeu', eae: 'e ai', pfv: 'por favor', pf: 'por favor' };
+  obgd: 'obrigado', eh: 'e', ta: 'esta', to: 'estou', sou: 'sou', flw: 'falou', td: 'tudo', msm: 'mesmo', dps: 'depois', n: 'nao', ult: 'ultimo', mt: 'muito', bjs: 'beijos', tmj: 'valeu', eae: 'e ai', pfv: 'por favor', pf: 'por favor' };
 
 /** minúsculas, sem acento nem pontuação, abreviações expandidas */
 function norm(s) {
@@ -39,6 +39,10 @@ function norm(s) {
   t = t.replace(/\boq\s*ue\b/g, 'o que').replace(/(.)\1{2,}/g, '$1').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   return t.split(' ').map((w) => ABBR[w] || w).join(' ');
 }
+
+/** normalização sem abreviações (nomes de fornecedor: "VC" não pode virar "você") */
+const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const CHAT_WORDS = new Set(['voce', 'voces', 'beleza', 'tudo', 'bom', 'boa', 'dia', 'tarde', 'noite', 'obrigado', 'obrigada', 'valeu', 'falou', 'oi', 'ola', 'quem', 'como', 'esta', 'estou', 'sobre', 'seu', 'sua', 'meu', 'minha']);
 
 const VOCAB = ['fornecedor', 'fornecedores', 'principal', 'principais', 'maior', 'maiores', 'ranking', 'atrasado', 'atrasados', 'atrasada', 'atraso', 'vencido', 'vencidos',
   'pedido', 'pedidos', 'compra', 'compras', 'comprei', 'compramos', 'gastei', 'gastamos', 'gasto', 'gastos', 'quanto', 'quantos', 'aberto', 'abertos', 'pendente', 'pendentes',
@@ -285,9 +289,9 @@ function vendorsCount({ repo, today }) {
 function findVendor(vendors, n, raw) {
   const code = String(raw || '').match(/\bF\d{3,6}\b/i);
   if (code) { const v = vendors.find((x) => x.card_code.toUpperCase() === code[0].toUpperCase()); if (v) return { found: v }; }
-  const words = new Set(n.split(' '));
+  const words = new Set(n.split(' ').filter((t) => !CHAT_WORDS.has(t)));
   const scored = vendors.map((v) => {
-    const toks = norm(v.card_name).split(' ').filter((t) => t.length >= 4 && !STOP.has(t));
+    const toks = plain(v.card_name).split(' ').filter((t) => t.length >= 4 && !STOP.has(t) && !CHAT_WORDS.has(t));
     return { v, hit: toks.filter((t) => words.has(t)).length };
   }).filter((x) => x.hit > 0).sort((a, b) => b.hit - a.hit);
   if (!scored.length) return null;
@@ -392,6 +396,8 @@ const GREET = /^(oi+|ola+|opa|e ai|ei|hey|hello|hi|salve|fala|alo|bo[mn] dia|boa
 
 /** Intenção por conteúdo; cumprimento/conversa só entram quando nada de conteúdo casou. */
 function understand(n) {
+  if (/\bquem (e|eh) voce\b|\bo que (e|eh) voce\b|\bvoce (e|eh) (quem|o que|um)\b|\bo que voce (e|eh)\b|\bse apresent|\bquem (e|eh) (o )?beto\b|\bpara que voce serve\b|\bvoce e uma? (ia|robo|pessoa|humano)|\bseu nome\b|\bcomo (voce )?se chama\b/.test(n)) return 'who-bot';
+  if (/\bquem sou eu\b|\bquem (e|eh) eu\b|\bmeu (perfil|usuario|acesso|nome)\b|\bcomo (eu )?me chamo\b|\bque (eu )?sou\b|\bmeu papel\b/.test(n)) return 'who-me';
   if (/\bquantos fornecedores\b|\bnumero de fornecedores\b|\bfornecedores (ativos|cadastrados)\b/.test(n)) return 'vendors-count';
   if (/\b(principal|principais|maior|maiores|top|ranking|melhor|melhores)\b.*\bfornecedor|\bfornecedor\w*\b.*\b(principal|principais|maior|maiores|top|ranking|mais compr)|\b(para|pra) quem\b.*\bcompr|\bcom quem\b.*\bcompr|\bonde\b.*\b(mais )?compr|\bconcentracao\b/.test(n)) return 'top-vendors';
   if (/\b(maior|mais caro)\b.*\b(pedido|compra)|\b(pedido|compra)\b.*\b(maior|mais caro)/.test(n)) return 'biggest-order';
@@ -406,7 +412,7 @@ function understand(n) {
   if (/\b(ajuda|ajudar|o que (voce )?(sabe|faz|pode)|help|comandos|como funciona|o que (posso|da pra) perguntar|exemplos?)\b/.test(n)) return 'help';
   if (/\b(obrigad[oa]|valeu|brigad[oa]|thanks|agradec\w*)\b/.test(n)) return 'thanks';
   if (/\b(tchau|ate (mais|logo|amanha|a proxima)|falou|vou nessa|fui|era isso|so isso|encerrar)\b/.test(n)) return 'bye';
-  if (/^(oi |ola |bo[mn] dia |boa tarde |boa noite |e ai )?(beto )?(tudo (bem|bom|certo|joia)|como (voce )?(vai|esta)|beleza)( com voce)?$/.test(n)) return 'smalltalk';
+  if (/^(oi |ola |bo[mn] dia |boa tarde |boa noite |e ai )?(beto )?(opa |e ai |ei )?(tudo (bem|bom|certo|joia)|como (voce )?(vai|esta)|beleza|firmeza)( com voce)?$/.test(n)) return 'smalltalk';
   if (/^(ok|certo|entendi|show|legal|otimo|perfeito|massa|top|combinado|beleza|bacana|boa)( beto)?$/.test(n)) return 'ack';
   if (GREET.test(n) && n.split(' ').length <= 7) return 'greeting';
   return null;
@@ -415,7 +421,7 @@ function understand(n) {
 const DATA_INTENTS = new Set(['top-vendors', 'late-orders', 'open-orders', 'spend', 'vendor-detail', 'vendor-late', 'top-items', 'recent-orders', 'biggest-order', 'vendors-count']);
 const FOLLOW = new Set(['top-vendors', 'spend', 'top-items', 'biggest-order']);
 const PRON = /\b(dele|dela|deles|delas|desse|dessa|deste|desta|esse fornecedor|este fornecedor)\b/;
-const KNOWN = new Set([...DATA_INTENTS, 'briefing', 'recommendations', 'data-quality', 'help']);
+const KNOWN = new Set(['who-bot', 'who-me', ...DATA_INTENTS, 'briefing', 'recommendations', 'data-quality', 'help']);
 
 /**
  * Responde uma pergunta. `input` = { message?, intent?, ctx?: { firstName, hour, state } }.
@@ -429,7 +435,7 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
   const buyer = isBuyer(roles);
   const hasD = hasData(repo);
   const vendors = hasD && buyer ? repo.wh('SELECT card_code, card_name FROM wh_vendor WHERE tenant_id = ?') : [];
-  const protect = new Set(vendors.flatMap((v) => norm(v.card_name).split(' ')));
+  const protect = new Set(vendors.flatMap((v) => plain(v.card_name).split(' ')));
   const n = fix(norm(raw), protect);
   const st = ctx.state && typeof ctx.state === 'object' ? ctx.state : {};
   const lastVendor = typeof st.vendorCode === 'string' ? vendors.find((v) => v.card_code === st.vendorCode) : null;
@@ -444,7 +450,7 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
 
   let intent = understand(n);
   let vendor = null;
-  if (buyer && hasD && (!intent || ['late-orders', 'spend', 'recent-orders', 'open-orders', 'greeting'].includes(intent))) {
+  if (buyer && hasD && (!intent || ['late-orders', 'spend', 'recent-orders', 'open-orders'].includes(intent))) {
     vendor = findVendor(vendors, n, raw);
     if (!vendor && lastVendor && PRON.test(n)) vendor = { found: lastVendor };
     if (vendor) intent = intent === 'late-orders' ? 'vendor-late' : 'vendor-detail';
@@ -465,6 +471,11 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
   const nm = firstName(ctx);
   const sug = buyer ? SUGGEST_BUYER : SUGGEST_BASIC;
   switch (intent) {
+    case 'who-bot': return done(reply('who-bot', `Sou o **Beto**, o assistente de compras do portal. Eu leio os dados do SAP (somente leitura) e te aviso do que merece atenção: pedidos atrasados, fornecedores, gastos, itens e pendências de cadastro. Não executo nada no SAP: quem decide é você.${nm ? ` E você, ${nm}, já pode me perguntar:` : ' Experimente:'}`, { suggestions: sug }));
+    case 'who-me': {
+      const perfis = [roles.admin && 'administrador do Beto', roles.decider && 'aprovador', roles.buyer && 'comprador', roles.receiver && 'recebimento'].filter(Boolean);
+      return done(reply('who-me', `Você entrou como **${nm || 'usuário'}**${perfis.length ? `, com perfil de ${joinList(perfis)}` : ', com acesso básico ao Beto'}. ${isBuyer(roles) ? 'Pode me perguntar sobre fornecedores, pedidos e gastos.' : 'Posso mostrar as recomendações que dizem respeito a você.'}`, { suggestions: sug }));
+    }
     case 'help': return done(help(roles));
     case 'thanks': return done(reply('thanks', pick(rand, ['Por nada!', 'Disponha!', 'Sempre que precisar.']) + ' Quer ver mais alguma coisa?', { suggestions: sug }));
     case 'bye': return done(reply('bye', pick(rand, [`Até mais${nm ? `, ${nm}` : ''}! Quando precisar, é só chamar.`, 'Valeu! Qualquer coisa, estou por aqui.', 'Até logo! Eu continuo de olho nos pedidos.'])));

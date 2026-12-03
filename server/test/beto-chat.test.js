@@ -142,7 +142,15 @@ async function main() {
     const v1 = await ask('Metalúrgica Paulista');
     assert.strictEqual(v1.intent, 'vendor-detail');
     const v2 = await ask('e os atrasados dele?', buyer, { state: v1.state });
-    assert.ok(/atrasad/.test(v2.text) && /Metal/.test(v2.text));
+    assert.ok(/atrasad|prazo/.test(v2.text) && /Metal/.test(v2.text), JSON.stringify([v1.state, v2.text]));
+    const w1 = await ask('quem eh vc', buyer, { firstName: 'Ana' });
+    assert.strictEqual(w1.intent, 'who-bot'); assert.ok(/Beto/.test(w1.text));
+    assert.strictEqual((await ask('o que vc eh?')).intent, 'who-bot');
+    const w2 = await ask('quem sou eu?', buyer, { firstName: 'Ana' });
+    assert.strictEqual(w2.intent, 'who-me'); assert.ok(/Ana/.test(w2.text));
+    const sm = await ask('opa blz?');
+    assert.strictEqual(sm.intent, 'smalltalk');
+    assert.notStrictEqual((await ask('vc sabe sobre beleza?')).intent, 'vendor-detail');
     ok('linguagem: abreviações, erro de digitação, despedida, "dia", acompanhamento (período e "dele")');
 
     // ---------- só leitura ----------

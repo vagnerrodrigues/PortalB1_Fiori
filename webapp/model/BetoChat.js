@@ -29,7 +29,7 @@ sap.ui.define(["./api"], function (api) {
     this.started = false;
   }
 
-  BetoChat.prototype.reset = function () { this.msgs = []; this.busy = false; this.started = false; this.paint(); };
+  BetoChat.prototype.reset = function () { this.msgs = []; this.state = undefined; this.busy = false; this.started = false; this.paint(); };
 
   BetoChat.prototype.text = function (k, a) { return this.c.text(k, a); };
 
@@ -69,11 +69,12 @@ sap.ui.define(["./api"], function (api) {
   BetoChat.prototype._send = function (oBody) {
     var that = this;
     var oSession = this.c.getModel("session");
-    oBody.ctx = { firstName: String(oSession.getProperty("/user/userName") || "").split(" ")[0], hour: new Date().getHours() };
+    oBody.ctx = { firstName: String(oSession.getProperty("/user/userName") || "").split(" ")[0], hour: new Date().getHours(), state: this.state };
     this.busy = true;
     this.paint();
     return api.post("/api/m/beto/chat", oBody).then(function (r) {
       that.msgs.push({ me: false, text: r.text, note: r.note, rows: r.rows || [], actions: r.actions || [], suggestions: r.suggestions || [], source: r.source, intent: r.intent });
+      that.state = r.state;
     }).catch(function (e) {
       if (e && e.status === 401) { return; }
       that.msgs.push({ me: false, text: that.text("chatError") + (e && e.message ? " (" + e.message + ")" : ""), rows: [], actions: [], suggestions: [], error: true });

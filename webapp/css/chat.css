@@ -1,10 +1,19 @@
 /* =====================================================================
    Chat do Beto — painel lateral direito do shell
    ===================================================================== */
-.pbChat { flex: 0 0 0; width: 0; min-width: 0; height: 100%; overflow: hidden; background: #FFFFFF; border-left: 0 solid var(--pbLine, #E7E8F2);
-  transition: flex-basis 0.22s ease, width 0.22s ease; z-index: 18; }
-.pbChatOpen .pbChat { flex-basis: 26rem; width: 26rem; border-left-width: 1px; box-shadow: -8px 0 28px rgba(20, 18, 70, 0.06); }
-.pbChatInner { width: 26rem; height: 100%; display: flex; flex-direction: column; background: #F7F8FC; }
+.pbChat { position: fixed; right: 1.5rem; bottom: calc(var(--pbFabB, 1.5rem) + 4.25rem); width: 24rem; height: min(40rem, calc(100vh - 8rem)); z-index: 60;
+  border-radius: 1.125rem; overflow: hidden; background: #F7F8FC; border: 1px solid var(--pbLine, #E7E8F2); box-shadow: 0 18px 50px rgba(20, 18, 70, 0.28);
+  opacity: 0; transform: translateY(0.75rem) scale(0.97); transform-origin: bottom right; pointer-events: none; visibility: hidden; transition: opacity 0.18s, transform 0.18s, visibility 0s 0.18s; }
+.pbChatOpen .pbChat { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity 0.18s, transform 0.18s; }
+.pbChatWide .pbChat { width: min(42rem, calc(100vw - 3rem)); height: calc(100vh - 8rem); }
+.pbChatInner { width: 100%; height: 100%; display: flex; flex-direction: column; background: #F7F8FC; }
+.pbFab.sapMBtn { position: fixed; right: 1.5rem; bottom: var(--pbFabB, 1.5rem); z-index: 61; width: 3.5rem; height: 3.5rem; min-width: 3.5rem; padding: 0; }
+.pbFab.sapMBtn .sapMBtnInner { width: 3.5rem; height: 3.5rem; border-radius: 50% !important; border: 0 !important; box-shadow: 0 8px 24px rgba(20, 18, 70, 0.35);
+  background: linear-gradient(140deg, var(--pbNavy, #070070), color-mix(in srgb, var(--pbNavy, #070070) 55%, var(--pbAccent, #035DD0))) !important; color: #FFFFFF !important; }
+.pbFab.sapMBtn .sapMBtnIcon { color: #FFFFFF !important; font-size: 1.5rem; }
+.pbFab.sapMBtn:hover .sapMBtnInner { filter: brightness(1.12); }
+/* telas com rodapé fixo: sobe o botão para não cobrir os botões de ação */
+.pbShell:has(.sapMPageWithFooter:not(.sapMNavItemHidden)) { --pbFabB: 5rem; }
 
 .pbChatHead { flex: 0 0 3.75rem; height: 3.75rem; align-items: center; gap: 0.75rem; padding: 0 0.75rem 0 1.125rem; background: #FFFFFF; border-bottom: 1px solid var(--pbLine, #E7E8F2); box-sizing: border-box; }
 .pbChatLogo.sapMText { width: 2.25rem; height: 2.25rem; border-radius: 0.625rem; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
@@ -63,20 +72,11 @@
 .pbChatSend.sapMBtn .sapMBtnInner { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; border-radius: 0.75rem !important; }
 .pbChatFoot.sapMText { display: block; padding: 0 1rem 0.75rem; font-size: 0.6875rem; color: #8A8BA6 !important; text-align: center; background: #F7F8FC; }
 
-/* botão no cabeçalho */
-.pbTopChat.sapMBtn .sapMBtnInner { border-radius: 999px !important; border: 1px solid rgba(255, 255, 255, 0.28) !important; padding: 0 0.875rem !important; background: rgba(255, 255, 255, 0.1) !important; }
-.pbTopChat.sapMBtn:hover .sapMBtnInner { background: rgba(255, 255, 255, 0.2) !important; }
-.pbTopChat .sapMBtnText { font-weight: 700; }
-.pbChatOpen .pbTopChat.sapMBtn .sapMBtnInner { background: rgba(255, 255, 255, 0.24) !important; }
-
-/* celular: o chat cobre a tela inteira */
-.pbModePhone .pbChat { position: absolute; top: 0; right: 0; bottom: 0; flex: none; width: 100%; transform: translateX(100%); transition: transform 0.2s; border-left-width: 0; z-index: 30; }
-.pbModePhone.pbChatOpen .pbChat { transform: none; width: 100%; flex-basis: auto; }
-.pbModePhone .pbChatInner { width: 100%; }
-.pbModePhone .pbTopChat .sapMBtnText { display: none; }
-.pbNoShell .pbChat { display: none !important; }
+/* celular: folha em tela cheia */
+.pbModePhone .pbChat { right: 0; left: 0; top: 0; bottom: 0; width: 100%; height: 100%; border-radius: 0; border: 0; }
+.pbModePhone .pbChatWideBtn { display: none !important; }
+.pbModePhone.pbChatOpen .pbFab { display: none; }
+.pbNoShell .pbChat, .pbNoShell .pbFab { display: none !important; }
 
 .pbNote { margin-top: 0.625rem; padding-top: 0.625rem; border-top: 1px dashed #DADDF0; font-size: 0.8125rem; color: #3D3E5C; }
-/* com o chat aberto o cabeçalho fica apertado: some o subtítulo e o rótulo "Empresa" */
-@media (max-width: 1600px) { .pbChatOpen .pbTopTagline, .pbChatOpen .pbTopCaption { display: none !important; } }
 @container pbhome (max-width: 1100px) { .pbHeroImg { width: 30%; } .pbHeroText { max-width: 68%; } }

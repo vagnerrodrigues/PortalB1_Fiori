@@ -48,8 +48,11 @@ sap.ui.define([
   return BaseController.extend("portal.b1.controller.App", {
     onInit: function () {
       this.getView().addStyleClass(this.getOwnerComponent().getContentDensityClass());
-      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false }), "shell");
+      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false, chatOpen: false }), "shell");
       this._chat = new BetoChat(this);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && this.byId("shell") && this.byId("shell").hasStyleClass("pbChatOpen")) { this._setChat(false); }
+      }.bind(this));
       this.byId("chatBody").attachAfterRendering(function () { this._chat.paint(); }, this);
       // Saiu da sessão: a conversa não fica para o próximo usuário
       this.getModel("session").bindProperty("/loggedIn").attachChange(function () {
@@ -100,6 +103,7 @@ sap.ui.define([
     // ---------- Chat do Beto ----------
     _setChat: function (bOpen) {
       this.byId("shell").toggleStyleClass("pbChatOpen", bOpen);
+      this.getModel("shell").setProperty("/chatOpen", !!bOpen);
       if (bOpen) {
         if (this._range === "Phone") { this._setOpen(false); }
         this._chat.start();
@@ -108,6 +112,8 @@ sap.ui.define([
     },
 
     onChatToggle: function () { this._setChat(!this.byId("shell").hasStyleClass("pbChatOpen")); },
+
+    onChatWide: function () { this.byId("shell").toggleStyleClass("pbChatWide"); },
 
     closeChatIfOverlay: function () { if (this._range === "Phone") { this._setChat(false); } },
 

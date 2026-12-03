@@ -52,10 +52,6 @@
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
         </Button>
         <ToolbarSeparator class="pbTopSep" />
-        <Button id="chatBtn" icon="sap-icon://lightbulb" text="{= ${shell>/phone} ? '' : ${i18n>chatBtn} }" type="Transparent" press=".onChatToggle" class="pbTopBtn pbTopChat" tooltip="{i18n>chatOpen}"
-          visible="{shell>/chatAvailable}">
-          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
-        </Button>
         <Button id="bellBtn" icon="sap-icon://bell" type="Transparent" press=".onBell" class="pbTopBtn"
           tooltip="{= ${alerts>/total} ? ${i18n>shellAlerts} + ': ' + ${alerts>/total} : ${i18n>shellAlerts} }">
           <customData>
@@ -74,6 +70,7 @@
             <Title text="{i18n>chatTitle}" level="H2" />
             <Text text="{i18n>chatSub}" />
           </VBox>
+          <Button icon="sap-icon://resize-horizontal" type="Transparent" press=".onChatWide" tooltip="{i18n>chatWide}" class="pbChatClose pbChatWideBtn" />
           <Button icon="sap-icon://decline" type="Transparent" press=".onChatToggle" tooltip="{i18n>chatClose}" class="pbChatClose" />
         </HBox>
         <ScrollContainer id="chatScroll" vertical="true" horizontal="false" class="pbChatScroll">
@@ -86,5 +83,7 @@
         <Text text="{i18n>chatFoot}" class="pbChatFoot" />
       </VBox>
     </VBox>
+    <Button id="chatFab" icon="{= ${shell>/chatOpen} ? 'sap-icon://navigation-down-arrow' : 'sap-icon://lightbulb' }" type="Emphasized" press=".onChatToggle" class="pbFab"
+      tooltip="{= ${shell>/chatOpen} ? ${i18n>chatClose} : ${i18n>chatOpen} }" visible="{shell>/chatAvailable}" />
   </FlexBox>
 </mvc:View>

@@ -33,8 +33,16 @@ async function main() {
     assert.strictEqual(U(N('quanto gastei esse mês?')), 'spend');
     assert.strictEqual(U(N('pedidos em aberto')), 'open-orders');
     assert.strictEqual(U(N('tem algum CFOP faltando?')), 'data-quality');
-    assert.strictEqual(U(N('o que precisa da minha atenção hoje')), 'recommendations');
-    assert.strictEqual(U(N('bom dia')), null);
+    assert.strictEqual(U(N('quais as recomendações pendentes')), 'recommendations');
+    assert.strictEqual(U(N('bom dia')), 'greeting');
+    assert.strictEqual(U(N('oq ue tenho que ver hj ?')), 'briefing');
+    assert.strictEqual(U(N('dia')), 'greeting');
+    assert.strictEqual(U(N('vou nessa beto')), 'bye');
+    assert.strictEqual(U(N('vlw')), 'thanks');
+    assert.strictEqual(U(N('tudo bem?')), 'smalltalk');
+    assert.strictEqual(U(N('quais itens mais compro')), 'top-items');
+    assert.strictEqual(U(N('ultimos pedidos')), 'recent-orders');
+    assert.strictEqual(chat.fix(N('pedidos atrasadoss fornecedoer')), 'pedidos atrasados fornecedor');
     ok('entendimento por regras: fornecedor, atrasos, gasto, abertos, cadastro, atenção');
 
     const p = chat.periodOf(N('no mês passado'), new Date(2026, 11, 2));
@@ -118,6 +126,24 @@ async function main() {
     assert.ok(trail.length >= 8 && trail.every((e) => e.payload && e.payload.intent));
     assert.ok(repo.verifyAudit().ok);
     ok(`auditoria: ${trail.length} perguntas registradas, cadeia de hashes íntegra`);
+
+    // ---------- linguagem fluida ----------
+    const hj = await ask('oq ue tenho que ver hj ?', buyer, { firstName: 'Ana', hour: 9 });
+    assert.strictEqual(hj.intent, 'briefing');
+    const bye = await ask('vou nessa beto', buyer, { firstName: 'Ana' });
+    assert.strictEqual(bye.intent, 'bye');
+    assert.strictEqual((await ask('dia', buyer, { hour: 9 })).intent, 'briefing');
+    assert.strictEqual((await ask('vlw', buyer)).intent, 'thanks');
+    const t1 = await ask('quem é meu pricipal fornecedoer?');
+    assert.strictEqual(t1.intent, 'top-vendors');
+    const f1 = await ask('e no mês passado?', buyer, { state: t1.state });
+    assert.strictEqual(f1.intent, 'top-vendors');
+    assert.ok(/mês passado/.test(f1.text) || /Não encontrei/.test(f1.text));
+    const v1 = await ask('Metalúrgica Paulista');
+    assert.strictEqual(v1.intent, 'vendor-detail');
+    const v2 = await ask('e os atrasados dele?', buyer, { state: v1.state });
+    assert.ok(/atrasad/.test(v2.text) && /Metal/.test(v2.text));
+    ok('linguagem: abreviações, erro de digitação, despedida, "dia", acompanhamento (período e "dele")');
 
     // ---------- só leitura ----------
     const src = fs.readFileSync(path.join(__dirname, '..', 'modules', 'beto', 'chat.js'), 'utf8');

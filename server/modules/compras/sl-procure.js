@@ -268,6 +268,12 @@ async function createGoodsReceipt(tenant, ctx, user, p) {
     NumAtCard: p.numAtCard || undefined,
     Comments: String(p.comments || '').slice(0, 254) || undefined,
     AttachmentEntry: p.attachmentEntry || undefined,
+    // Sequência de NF (localização Brasil): -2 = Externo, com nº/série/modelo da NF do fornecedor
+    ...(p.nf ? {
+      SequenceCode: p.nf.sequenceCode, SequenceSerial: p.nf.serial,
+      ...(p.nf.series ? { SeriesString: String(p.nf.series) } : {}),
+      ...(p.nf.model ? { SequenceModel: String(p.nf.model) } : {})
+    } : {}),
     DocumentLines: p.lines.map((l) => ({
       BaseType: 22, BaseEntry: Number(p.poEntry), BaseLine: Number(l.lineNum),
       Quantity: Number(l.quantity),

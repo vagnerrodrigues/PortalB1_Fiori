@@ -21,7 +21,8 @@
       }
     },
     "defaults": {
-      "cfopEntrada": { "dentro": "1102", "fora": "2102", "padrao": "1102" }
+      "cfopEntrada": { "dentro": "1102", "fora": "2102", "padrao": "1102" },
+      "nfEntrada": { "sequenceCode": -2, "model": null, "series": null }
     },
     "bpLeadSeries": null,
     "reports": null,

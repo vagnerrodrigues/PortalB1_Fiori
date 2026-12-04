@@ -372,13 +372,22 @@ module.exports = {
         l.batch = pl.batch ? String(l.batch).trim() : null; l.cfop = String(pl.cfop || (() => { const c = (req.tenant.defaults || {}).cfopEntrada; if (!c || typeof c !== 'object') return c; if (!po.ufVendor || !po.ufBranch) return c.padrao; return po.ufVendor === po.ufBranch ? c.dentro : c.fora; })() || '').trim(); l.usage = pl.usage ?? (req.tenant.defaults || {}).usage ?? undefined; if (!l.cfop && !mock) errors.push(`${name}: pedido sem CFOP. Preencha a Utiliza\u00e7\u00e3o/CFOP na linha do pedido no SAP ou defina "cfopEntrada" no tenants.json`);
       });
       if (p.comments && String(p.comments).length > 254) errors.push('Observações: máximo 254 caracteres');
+      // Localização Brasil: o recebimento exige sequência de NF. Padrão: "Externo" (-2) com o nº/série da NF do fornecedor.
+      const nfCfg = (req.tenant.defaults || {}).nfEntrada;
+      let nf = null;
+      if (nfCfg !== false && !mock) {
+        const cfg = nfCfg && typeof nfCfg === 'object' ? nfCfg : {};
+        const m = /^\s*(\d{1,9})\s*(?:[-\/ ]\s*([A-Za-z0-9]{1,3}))?\s*$/.exec(String(p.numAtCard || '').replace(/^\s*(?:nf-?e?|n[º°o]\.?)\s*/i, ''));
+        if (!m) errors.push('Nº da nota fiscal: informe só o número da NF do fornecedor (até 9 dígitos), opcionalmente com a série. Ex.: 123456 ou 123456-1');
+        else nf = { sequenceCode: cfg.sequenceCode ?? -2, serial: Number(m[1]), series: m[2] || cfg.series || undefined, model: cfg.model || undefined };
+      }
       if (errors.length) return res.status(400).json({ error: errors.join('; '), errors });
       const att = attachments.parse(p.attachments);
       if (att.errors.length) return res.status(400).json({ error: att.errors.join('; ') });
       const attachmentEntry = await attachments.upload(req.tenant, req.session.ctx, att.files, mock);
       const result = await b1.createGoodsReceipt(req.tenant, req.session.ctx, req.session.user, {
         poEntry: po.entry, cardCode: po.cardCode, branch: po.branch, date: p.date, numAtCard: String(p.numAtCard || '').slice(0, 100),
-        comments: p.comments, attachmentEntry,
+        comments: p.comments, attachmentEntry, nf,
         lines: lines.map((l) => ({ lineNum: Number(l.lineNum), quantity: Number(l.quantity), warehouse: l.warehouse, batch: l.batch, expiry: l.expiry || undefined, cfop: l.cfop || undefined, usage: l.usage }))
       });
       audit(req, 'GR_CREATE', { ...result, poEntry: po.entry });

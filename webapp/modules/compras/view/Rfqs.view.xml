@@ -3,7 +3,7 @@
   <Page title="{i18n>rfqListTitle}" showNavButton="true" navButtonPress=".onNavBack">
     <subHeader>
       <OverflowToolbar>
-        <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>search}">
+        <SearchField id="search" liveChange=".onSearch" width="100%" placeholder="{i18n>search}">
           <layoutData><OverflowToolbarLayoutData shrinkable="true" minWidth="12rem" /></layoutData>
         </SearchField>
         <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh">
@@ -14,19 +14,62 @@
         </Button>
       </OverflowToolbar>
     </subHeader>
-    <List id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
-      <ObjectListItem title="{parts: [{value: 'rfqTitle'}, 'list>id'], formatter: '.formatter.txt'} · {list>title}" type="Navigation" press=".onOpen"
-        number="{list>answered}/{list>invited}" numberUnit="{i18n>rfqQuoted}">
-        <firstStatus>
-          <ObjectStatus text="{parts: [{value: 'rfqSt_'}, 'list>status'], formatter: '.formatter.prefixed'}"
-            state="{path: 'list>status', formatter: '.formatter.rfqState'}" />
-        </firstStatus>
-        <secondStatus>
-          <ObjectStatus text="{parts: [{value: 'rfqPendingSync'}, 'list>pendingSync'], formatter: '.formatter.txt'}" state="Warning" visible="{= ${list>pendingSync} > 0 }" />
-        </secondStatus>
-        <ObjectAttribute text="{i18n>rfqDeadline}: {path: 'list>deadline', formatter: '.formatter.date'} · {list>lines} {i18n>items}" />
-        <ObjectAttribute text="{parts: [{value: 'rfqFrom'}, 'list>createdBy'], formatter: '.formatter.txt'}" />
-      </ObjectListItem>
-    </List>
+    <IconTabBar id="tabs" selectedKey="{view>/tab}" select=".onTab" expandable="false" headerMode="Inline"
+      stretchContentHeight="false" class="sapUiResponsiveContentPadding">
+      <items>
+        <IconTabFilter key="todo" text="{i18n>rfqTodoTab}" count="{= ${view>/todoLoaded} ? ${todo>/}.length : '' }" icon="sap-icon://inbox">
+          <Table id="todo" items="{todo>/}" mode="MultiSelect" busy="{view>/todoBusy}" busyIndicatorDelay="0"
+            selectionChange=".onTodoSelect" noDataText="{i18n>rfqTodoEmpty}" growing="true" growingThreshold="50">
+            <headerToolbar>
+              <OverflowToolbar>
+                <Text text="{i18n>rfqTodoHint}" />
+                <ToolbarSpacer />
+                <Button text="{= ${view>/selCount} > 0 ? ${i18n>rfqFromThisPr} + ' (' + ${view>/selCount} + ')' : ${i18n>rfqFromThisPr} }"
+                  icon="sap-icon://compare" type="Emphasized" enabled="{= ${view>/selCount} > 0 }" press=".onTodoGenerate" />
+              </OverflowToolbar>
+            </headerToolbar>
+            <columns>
+              <Column width="11rem"><Text text="{i18n>kind_pr}" /></Column>
+              <Column><Text text="{i18n>requester}" /></Column>
+              <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>docDate}" /></Column>
+              <Column width="5rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>items}" /></Column>
+              <Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>requiredDate}" /></Column>
+              <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>rfqTodoItems}" /></Column>
+              <Column width="8rem" hAlign="End"><Text text="{i18n>rfqTodoAge}" /></Column>
+            </columns>
+            <items>
+              <ColumnListItem>
+                <VBox>
+                  <Link text="Nº {todo>prDocNum}" press=".onTodoOpen" />
+                  <ObjectStatus text="{i18n>rfqTodoPartial}" state="Information" visible="{= ${todo>inRfqLines} > 0 }" />
+                </VBox>
+                <Text text="{todo>requester}" />
+                <Text text="{path: 'todo>docDate', formatter: '.formatter.date'}" />
+                <Text text="{todo>lineCount}" />
+                <Text text="{path: 'todo>requiredDate', formatter: '.formatter.date'}" />
+                <Text text="{todo>itemsText}" maxLines="2" />
+                <ObjectStatus text="{todo>ageText}" state="{todo>ageState}" />
+              </ColumnListItem>
+            </items>
+          </Table>
+        </IconTabFilter>
+        <IconTabFilter key="rfqs" text="{i18n>rfqListTab}" count="{= ${list>/}.length }" icon="sap-icon://compare">
+          <List id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
+            <ObjectListItem title="{parts: [{value: 'rfqTitle'}, 'list>id'], formatter: '.formatter.txt'} · {list>title}" type="Navigation" press=".onOpen"
+              number="{list>answered}/{list>invited}" numberUnit="{i18n>rfqQuoted}">
+              <firstStatus>
+                <ObjectStatus text="{parts: [{value: 'rfqSt_'}, 'list>status'], formatter: '.formatter.prefixed'}"
+                  state="{path: 'list>status', formatter: '.formatter.rfqState'}" />
+              </firstStatus>
+              <secondStatus>
+                <ObjectStatus text="{parts: [{value: 'rfqPendingSync'}, 'list>pendingSync'], formatter: '.formatter.txt'}" state="Warning" visible="{= ${list>pendingSync} > 0 }" />
+              </secondStatus>
+              <ObjectAttribute text="{i18n>rfqDeadline}: {path: 'list>deadline', formatter: '.formatter.date'} · {list>lines} {i18n>items}" />
+              <ObjectAttribute text="{parts: [{value: 'rfqFrom'}, 'list>createdBy'], formatter: '.formatter.txt'}" />
+            </ObjectListItem>
+          </List>
+        </IconTabFilter>
+      </items>
+    </IconTabBar>
   </Page>
 </mvc:View>

@@ -25,19 +25,23 @@ sap.ui.define([
         this.getModel("md").setProperty("/branches", a);
         if (a.length === 1) { this.getModel("rfq").setProperty("/branch", String(a[0].id)); }
       }.bind(this)).catch(function () {});
-      if (oQuery.pr) { this._prefillFromRequest(Number(oQuery.pr)); }
+      if (oQuery.pr) {
+        this._prefillFromRequest(String(oQuery.pr).split(",").map(Number).filter(function (n) { return n > 0; }));
+      }
     },
 
-    /** Vindo da tela da solicitação: carrega as linhas em aberto dela (as que não estão em outra cotação ativa). */
-    _prefillFromRequest: function (nEntry) {
+    /** Vindo da solicitação ou da aba "A cotar": carrega as linhas em aberto (as que não estão em outra cotação ativa). */
+    _prefillFromRequest: function (aEntries) {
       var oModel = this.getModel("rfq");
+      if (!aEntries.length) { return; }
       this.busy(this.api.get("/api/m/compras/rfq/sources")).then(function (a) {
-        var aAll = (a || []).filter(function (l) { return Number(l.prEntry) === nEntry; });
+        var aAll = (a || []).filter(function (l) { return aEntries.indexOf(Number(l.prEntry)) >= 0; });
         var aFree = aAll.filter(function (l) { return !l.inRfq; });
         if (!aAll.length) { MessageBox.warning(this.text("rfqPrNoLines")); return; }
         if (!aFree.length) { MessageBox.information(this.text("rfqPrAllInRfq", [aAll[0].inRfq])); return; }
+        var aNums = aFree.map(function (l) { return l.prDocNum; }).filter(function (n, i, x) { return x.indexOf(n) === i; });
         oModel.setProperty("/lines", aFree.map(function (l) { return Object.assign({ manual: false }, l); }));
-        oModel.setProperty("/title", this.text("rfqPrTitle", [aFree[0].prDocNum]));
+        oModel.setProperty("/title", this.text(aNums.length > 1 ? "rfqPrTitleMany" : "rfqPrTitle", [aNums.join(", ")]).slice(0, 80));
         if (aFree[0].branch) { oModel.setProperty("/branch", String(aFree[0].branch)); }
         if (aFree.length < aAll.length) { this.toast(this.text("rfqPrSomeInRfq", [aAll.length - aFree.length])); }
       }.bind(this)).catch(function () {});

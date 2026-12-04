@@ -1,13 +1,17 @@
 <mvc:View controllerName="portal.b1.modules.compras.controller.Rfqs"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
   <Page title="{i18n>rfqListTitle}" showNavButton="true" navButtonPress=".onNavBack">
-    <headerContent>
-      <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh" />
-      <Button icon="sap-icon://add" text="{i18n>rfqNew}" type="Emphasized" press=".onNew" />
-    </headerContent>
     <subHeader>
       <OverflowToolbar>
-        <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>search}" />
+        <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>search}">
+          <layoutData><OverflowToolbarLayoutData shrinkable="true" minWidth="12rem" /></layoutData>
+        </SearchField>
+        <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
+        <Button icon="sap-icon://add" text="{i18n>rfqNew}" type="Emphasized" press=".onNew">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
       </OverflowToolbar>
     </subHeader>
     <List id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">

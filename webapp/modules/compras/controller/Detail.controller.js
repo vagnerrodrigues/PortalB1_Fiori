@@ -39,6 +39,8 @@ sap.ui.define([
         var oCompras = (this.getModel("session").getProperty("/modules") || []).filter(function (m) { return m.id === "compras"; })[0];
         this.getModel("view").setProperty("/canReceive", o.kind === "po" && o.source === "doc" && o.status === "OPEN" &&
           !!(oCompras && oCompras.receiver) && this.getModel("view").getProperty("/mode") !== "approve");
+        this.getModel("view").setProperty("/canQuote", o.kind === "pr" && o.source === "doc" && o.status === "OPEN" &&
+          o.docType !== "service" && !!(oCompras && oCompras.buyer) && this.getModel("view").getProperty("/mode") !== "approve");
         this.getModel("view").setProperty("/receiptText", this._receiptText(o));
         if (o.docType !== "service") { this.onLoadRelations(); }
       }.bind(this)).catch(function () {});
@@ -143,6 +145,11 @@ sap.ui.define([
       if (sKind === "ag") { this.getRouter().navTo("compras.contract", { no: sEntry }); return; }
       if (sKind === this._kind && sSource === this._source && String(sEntry) === String(this._entry)) { return; }
       this.navToDoc(sKind, sSource, sEntry);
+    },
+
+    /** Abre a Nova cotação online já com as linhas em aberto desta solicitação. */
+    onQuote: function () {
+      this.getRouter().navTo("compras.rfqNew", { query: { pr: String(this._entry) } });
     },
 
     onOpenGenerated: function () {

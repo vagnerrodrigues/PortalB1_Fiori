@@ -120,7 +120,7 @@
         },
         {
           "name": "compras.rfqNew",
-          "pattern": "compras/cotacoes/nova",
+          "pattern": "compras/cotacoes/nova:?query:",
           "target": "compras.rfqNew"
         },
         {

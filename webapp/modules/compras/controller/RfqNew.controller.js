@@ -15,14 +15,31 @@ sap.ui.define([
       this.getRouter().getRoute("compras.rfqNew").attachPatternMatched(this._onMatched, this);
     },
 
-    _onMatched: function () {
+    _onMatched: function (oEvent) {
       if (!this.routeOk()) { return; }
+      var oQuery = (oEvent && oEvent.getParameter("arguments")["?query"]) || {};
       var dDeadline = new Date(); dDeadline.setDate(dDeadline.getDate() + 3);
       this._defaultDate = new Date(); this._defaultDate.setDate(this._defaultDate.getDate() + 10);
       this.getModel("rfq").setData({ title: "", branch: "", deadline: this.isoDate(dDeadline), minDate: new Date(), message: "", lines: [], suppliers: [] });
       this.api.get("/api/m/compras/branches").then(function (a) {
         this.getModel("md").setProperty("/branches", a);
         if (a.length === 1) { this.getModel("rfq").setProperty("/branch", String(a[0].id)); }
+      }.bind(this)).catch(function () {});
+      if (oQuery.pr) { this._prefillFromRequest(Number(oQuery.pr)); }
+    },
+
+    /** Vindo da tela da solicitação: carrega as linhas em aberto dela (as que não estão em outra cotação ativa). */
+    _prefillFromRequest: function (nEntry) {
+      var oModel = this.getModel("rfq");
+      this.busy(this.api.get("/api/m/compras/rfq/sources")).then(function (a) {
+        var aAll = (a || []).filter(function (l) { return Number(l.prEntry) === nEntry; });
+        var aFree = aAll.filter(function (l) { return !l.inRfq; });
+        if (!aAll.length) { MessageBox.warning(this.text("rfqPrNoLines")); return; }
+        if (!aFree.length) { MessageBox.information(this.text("rfqPrAllInRfq", [aAll[0].inRfq])); return; }
+        oModel.setProperty("/lines", aFree.map(function (l) { return Object.assign({ manual: false }, l); }));
+        oModel.setProperty("/title", this.text("rfqPrTitle", [aFree[0].prDocNum]));
+        if (aFree[0].branch) { oModel.setProperty("/branch", String(aFree[0].branch)); }
+        if (aFree.length < aAll.length) { this.toast(this.text("rfqPrSomeInRfq", [aAll.length - aFree.length])); }
       }.bind(this)).catch(function () {});
     },
 

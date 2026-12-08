@@ -370,7 +370,7 @@ async function approvalsForDrafts(tenant, ctx, filterExtra, objs = [OBJ_PURCHASE
   else if (spec && spec.draft !== undefined) rows = await approvalsSql.byDraft(tenant, ctx, spec.draft);
   if (!rows) {
     const extra = String(filterExtra || '').replace(/^\s*and\s+/i, '');
-    rows = await sl.getAll(tenant, ctx.cookie, `/ApprovalRequests${extra ? `?$filter=${extra}` : ''}`, 1000);
+    rows = await ownerApprovals(tenant, ctx, extra, !!(spec && spec.owner !== undefined)); // um rascunho só: sempre lê na hora
   }
   const byDraft = new Map();
   // Depois de gerado o documento, o OWDD passa a IsDraft "N" e ObjectEntry = documento criado;
@@ -378,6 +378,29 @@ async function approvalsForDrafts(tenant, ctx, filterExtra, objs = [OBJ_PURCHASE
   rows.filter((a) => objs.includes(String(a.ObjectType)) && (a.DraftEntry !== null && a.DraftEntry !== undefined || isDraftFlag(a.IsDraft)))
     .forEach((a) => byDraft.set(draftKey(a), a));
   return byDraft;
+}
+
+// Sem SQL liberado (OWDD/WDD1), cada página do ApprovalRequests custa vários segundos no SL:
+// páginas maiores (menos idas e voltas) e cache curto por filtro, limpo quando algo é gravado.
+const APPR_PAGE = Number(process.env.SL_APPR_PAGE || 500);
+const ownerCache = new Map();
+const OWNER_TTL = 60000;
+async function ownerApprovals(tenant, ctx, extra, useCache = true) {
+  const key = `${tenant.id}|${extra}`;
+  const hit = useCache && ownerCache.get(key);
+  if (hit && Date.now() - hit.at < OWNER_TTL) return hit.p;
+  const filter = extra ? `&$filter=${extra}` : '';
+  const p = sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?${APPROVAL_SEL}${filter}`, 1000, APPR_PAGE)
+    .catch((e) => {
+      if (e.status === 401) throw e;
+      return sl.getAll(tenant, ctx.cookie, `/ApprovalRequests${extra ? `?$filter=${extra}` : ''}`, 1000, APPR_PAGE);
+    });
+  if (!useCache) return p;
+  ownerCache.set(key, { at: Date.now(), p });
+  p.then(() => { const h = ownerCache.get(key); if (h && h.p === p) h.at = Date.now(); },
+    () => { const h = ownerCache.get(key); if (h && h.p === p) ownerCache.delete(key); });
+  if (ownerCache.size > 500) ownerCache.clear();
+  return p;
 }
 
 async function listMyRequests(tenant, ctx, user, kind) {
@@ -520,8 +543,44 @@ const APPROVAL_SEL = '$select=Code,ObjectType,IsDraft,Status,CurrentStage,DraftE
 // Pendências por usuário: o contador da tela inicial e a lista de aprovações usam a mesma leitura (20 s de cache)
 const pendingCache = new Map();
 const PENDING_TTL = 20000;
-const clearPending = (tenant) => { for (const k of pendingCache.keys()) if (k.startsWith(`${tenant.id}:`)) pendingCache.delete(k); };
-const noAnyFilter = new Set(); // empresas cujo SL não aceita any() em ApprovalRequestLines
+
+// Sem SQL: o OData não filtra bem por aprovador, então lê as pendências da EMPRESA uma vez e filtra por usuário em memória.
+// Fresco por 2 min; até 15 min devolve o dado anterior na hora e atualiza por trás (stale-while-revalidate).
+const SHARED_FRESH = Number(process.env.APPR_CACHE_MS || 120000);
+const SHARED_MAX = 15 * 60000;
+const sharedPending = new Map(); // tenant.id -> { at, value, p }
+
+/** hard: descarta (decisão de aprovação); soft: marca como vencido e atualiza na próxima leitura. */
+const clearPending = (tenant, { hard = true } = {}) => {
+  for (const k of pendingCache.keys()) if (k.startsWith(`${tenant.id}:`)) pendingCache.delete(k);
+  for (const k of ownerCache.keys()) if (k.startsWith(`${tenant.id}|`)) ownerCache.delete(k);
+  const e = sharedPending.get(tenant.id);
+  if (e) { if (hard) sharedPending.delete(tenant.id); else e.stale = true; }
+};
+
+async function loadCompanyPending(tenant, ctx) {
+  try {
+    return await sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?${APPROVAL_SEL}&$filter=Status eq 'arsPending'`, 2000, APPR_PAGE);
+  } catch (e) { // versão do SL que não aceita $select nesses campos
+    if (e.status === 401) throw e;
+    return sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?$filter=Status eq 'arsPending'`, 2000, APPR_PAGE);
+  }
+}
+
+function companyPending(tenant, ctx) {
+  let e = sharedPending.get(tenant.id);
+  if (!e) { e = { at: 0, value: null, p: null, stale: false }; sharedPending.set(tenant.id, e); }
+  if (e.value && !e.stale && Date.now() - e.at < SHARED_FRESH) return Promise.resolve(e.value);
+  if (!e.p) {
+    const entry = e;
+    entry.p = loadCompanyPending(tenant, ctx)
+      .then((v) => { entry.value = v; entry.at = Date.now(); entry.stale = false; return v; })
+      .finally(() => { entry.p = null; });
+    entry.p.catch(() => {});
+  }
+  if (e.value && Date.now() - e.at < SHARED_MAX) return Promise.resolve(e.value);
+  return e.p;
+}
 
 async function pendingForUser(tenant, ctx, user) {
   const key = `${tenant.id}:${user.internalKey}`;
@@ -529,28 +588,21 @@ async function pendingForUser(tenant, ctx, user) {
   if (hit && Date.now() - hit.at < PENDING_TTL) return hit.value;
   const p = pendingForUserLoad(tenant, ctx, user);
   pendingCache.set(key, { at: Date.now(), value: p });
-  p.catch(() => pendingCache.delete(key));
+  p.then(() => { const h = pendingCache.get(key); if (h && h.value === p) h.at = Date.now(); }, () => pendingCache.delete(key));
   return p;
 }
 
 async function pendingForUserLoad(tenant, ctx, user) {
   // SQL já traz só os pedidos em que o usuário é aprovador da etapa atual (o OData traz os de todos)
   let rows = await approvalsSql.pendingFor(tenant, ctx, user.internalKey);
-  // OData: tenta filtrar no SL só os pedidos em que o usuário tem decisão pendente
-  if (!rows && !noAnyFilter.has(tenant.id)) {
+  if (!rows) {
     try {
-      rows = await sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?${APPROVAL_SEL}&$filter=Status eq 'arsPending' and ` +
-        `ApprovalRequestLines/any(l: l/UserID eq ${Number(user.internalKey)} and l/Status eq 'ardPending')`, 2000);
+      rows = await companyPending(tenant, ctx);
     } catch (e) {
-      if (e.status === 401) throw e;
-      noAnyFilter.add(tenant.id);
-      rows = null;
+      // a leitura compartilhada pode ter começado com a sessão de outro usuário: tenta com a própria
+      if (e.status !== 401) throw e;
+      rows = await loadCompanyPending(tenant, ctx);
     }
-  }
-  if (!rows) try {
-    rows = await sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?${APPROVAL_SEL}&$filter=Status eq 'arsPending'`, 2000);
-  } catch (_) { // versão do SL que não aceita $select nesses campos
-    rows = await sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?$filter=Status eq 'arsPending'`, 2000);
   }
   const isPR = (a) => ALL_OBJ.includes(String(a.ObjectType)) && isDraftFlag(a.IsDraft);
   // Linhas (WDD1) usam o enum de decisão "ardPending"; aceita também "ars*".
@@ -577,7 +629,7 @@ async function countMyRequests(tenant, ctx, user) {
   } else try {
     inApproval = await count(`/ApprovalRequests/$count?$filter=${flow} and ObjectType eq '${OBJ_PURCHASE_REQUEST}'`);
   } catch (_) {
-    const rows = await sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?$select=Code,ObjectType&$filter=${flow}`, 2000);
+    const rows = await sl.getAll(tenant, ctx.cookie, `/ApprovalRequests?$select=Code,ObjectType&$filter=${flow}`, 2000, APPR_PAGE);
     inApproval = rows.filter((a) => String(a.ObjectType) === OBJ_PURCHASE_REQUEST).length;
   }
   return open + inApproval;
@@ -622,6 +674,7 @@ async function decide(tenant, ctx, approvalCode, approve, remarks) {
   await sl.request(tenant, ctx.cookie, 'PATCH', `/ApprovalRequests(${Number(approvalCode)})`, {
     ApprovalRequestDecisions: [{ Status: approve ? 'ardApproved' : 'ardNotApproved', Remarks: remarks || '' }]
   });
+  clearPending(tenant);
   const a = await sl.request(tenant, ctx.cookie, 'GET', `/ApprovalRequests(${Number(approvalCode)})`);
   return mapApproval(a);
 }

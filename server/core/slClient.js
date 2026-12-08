@@ -38,6 +38,9 @@ function agentFor(lib, rejectUnauthorized) {
   return agents.get(key);
 }
 const SLOW_MS = Number(process.env.SL_SLOW_MS || 1500);
+/** Data e hora local (AAAA-MM-DD hh:mm:ss) para os logs de lentidão. */
+const stamp = () => { const d = new Date(); const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
 
 function rawRequest(tenant, method, path, { body, cookie, headers = {}, binary = false } = {}) {
   const base = tenant.serviceLayerUrl.replace(/\/$/, '');
@@ -70,7 +73,7 @@ function rawRequest(tenant, method, path, { body, cookie, headers = {}, binary =
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => {
         const ms = Date.now() - started;
-        if (ms > SLOW_MS) console.log(`[sl] lento: ${ms} ms ${method} ${path.split('?')[0]}`);
+        if (ms > SLOW_MS) console.log(`[${stamp()}] [sl] lento: ${ms} ms ${method} ${path.split('?')[0]}`);
         let buf = Buffer.concat(chunks);
         if (res.headers['content-encoding'] === 'gzip') {
           try { buf = zlib.gunzipSync(buf); } catch (e) { return reject(new SLError(502, 'NETWORK', `Resposta compactada inválida: ${e.message}`)); }
@@ -136,4 +139,4 @@ async function requestRaw(tenant, cookie, method, path, { body, contentType, bin
   return res.body;
 }
 
-module.exports = { login, logout, request, requestRaw, getAll, SLError };
+module.exports = { login, logout, request, requestRaw, getAll, SLError, stamp };

@@ -70,7 +70,7 @@ app.use((req, res, next) => {
 const API_SLOW_MS = Number(process.env.API_SLOW_MS || 2000);
 app.use('/api', (req, res, next) => {
   const t = Date.now();
-  res.on('finish', () => { const ms = Date.now() - t; if (ms > API_SLOW_MS) console.log(`[api] lento: ${ms} ms ${req.method} ${req.originalUrl.split('?')[0]}`); });
+  res.on('finish', () => { const ms = Date.now() - t; if (ms > API_SLOW_MS) console.log(`[${require('./core/slClient').stamp()}] [api] lento: ${ms} ms ${req.method} ${req.originalUrl.split('?')[0]}`); });
   next();
 });
 app.use('/api', requireAjax);

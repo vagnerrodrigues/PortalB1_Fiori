@@ -82,7 +82,8 @@ sap.ui.define([
       aCounted.reduce(function (p, m) {
         return p.then(function () {
           return that.api.get("/api/m/" + m.id + "/counters").then(function (o) {
-            Object.keys(o || {}).forEach(function (k) { that._counts[m.id + "." + k] = o[k]; });
+            that._applyCounts(m.id, o);
+            if (o && o._pending) { that._recount(m.id, 1); }
           }).catch(function () {});
         });
       }, Promise.resolve()).then(function () {
@@ -90,6 +91,25 @@ sap.ui.define([
         that._buildAlerts();
         if (bBuyer) { that._loadDash(false); } else { that._home().setProperty("/alertsBusy", false); }
       });
+    },
+
+    _applyCounts: function (sModule, o) {
+      var that = this;
+      Object.keys(o || {}).forEach(function (k) { if (k.charAt(0) !== "_") { that._counts[sModule + "." + k] = o[k]; } });
+    },
+
+    /** Contador que o servidor ainda estava calculando (ex.: aprovações): busca de novo em segundo plano. */
+    _recount: function (sModule, nTry) {
+      var that = this;
+      clearTimeout(this._recountTimer);
+      this._recountTimer = setTimeout(function () {
+        that.api.get("/api/m/" + sModule + "/counters").then(function (o) {
+          that._applyCounts(sModule, o);
+          that._buildTiles();
+          that._buildAlerts();
+          if (o && o._pending && nTry < 8) { that._recount(sModule, nTry + 1); }
+        }).catch(function () {});
+      }, nTry < 3 ? 3000 : 8000);
     },
 
     /** Imagem da faixa de boas-vindas: "heroImage" da marca (branding.json); sem imagem, só o fundo. */

@@ -176,7 +176,8 @@ npm test                # testes ponta a ponta (mock)
 - Busca de itens: consulta direta ao SAP. O catálogo em memória (`ITEM_CACHE=1`) fica desligado por padrão: o Service Layer atende as chamadas de uma mesma sessão em fila, e carregar o catálogo travava as outras telas do usuário.
 - As linhas abertas das solicitações (cotação) vêm de uma única consulta SQLQueries (`PB_PR_OPEN_LINES`).
 - Aprovações (contador, lista de pendentes, histórico) leem OWDD/WDD1 via SQLQueries (`PB_APPR_*`), filtrando pelo aprovador. O objeto `ApprovalRequests` do SL levou 9,6 s numa chamada no B1 10.0 testado. Se o SL recusar essas tabelas, o log mostra `SQL de aprovações indisponível` e o portal volta ao OData: libere `OWDD` e `WDD1` no `b1s_sqltable.conf`.
-- Chamadas ao SL acima de 1,5 s (`SL_SLOW_MS`) aparecem em `logs\service.log` como `[sl] lento: … ms`; rotas do portal acima de 2 s (`API_SLOW_MS`) aparecem como `[api] lento: … ms`.
+- Chamadas ao SL acima de 1,5 s (`SL_SLOW_MS`) aparecem no log (`logs\portal.out.log` quando instalado pelo `atualizar.ps1`; `logs\service.log` no serviço NSSM) como `[data hora] [sl] lento: … ms`; rotas do portal acima de 2 s (`API_SLOW_MS`) aparecem como `[data hora] [api] lento: … ms`. Resumo por rota (quantidade, média, p95, máximo): `deploy\windows\diagnostico-lentidao.ps1` (opção `-Desde 2026-12-09`).
+- Sem OWDD/WDD1 liberadas no `b1s_sqltable.conf`, as aprovações pendentes são lidas uma vez por empresa (páginas de 500, cache de 2 min com atualização em segundo plano; `APPR_CACHE_MS`, `SL_APPR_PAGE`), e o tile de aprovações da tela inicial chega assim que fica pronto, sem segurar os demais.
 - Pedidos do ano (painel inicial e Indicadores) usam um cache compartilhado por empresa (10 min; ano anterior 6 h), com atualização em segundo plano e leituras simultâneas unificadas. Buscas de itens e fornecedores ficam em cache por 2 min.
 
 ## Adicionar um módulo novo

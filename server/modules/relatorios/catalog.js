@@ -17,7 +17,7 @@ function rng(seed) { let s = seed; return () => (s = (s * 9301 + 49297) % 233280
 const iso = (d) => d.toISOString().slice(0, 10);
 const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
 
-const CUSTOMERS = [['C0001', 'Alfa Indústria e Comércio Ltda'], ['C0002', 'Beta Distribuidora S.A.'], ['C0003', 'Gama Serviços Ltda'], ['C0004', 'Delta Alimentos Ltda'], ['C0005', 'Ômega Engenharia Ltda']];
+const CUSTOMERS = [['C0001', 'PrimeOne Indústria e Comércio Ltda'], ['C0002', 'Beta Distribuidora S.A.'], ['C0003', 'Gama Serviços Ltda'], ['C0004', 'Delta Alimentos Ltda'], ['C0005', 'Ômega Engenharia Ltda']];
 const VENDORS = [['F0001', 'Metalúrgica Paulista Ltda'], ['F0002', 'EPI Brasil Distribuidora Ltda'], ['F0003', 'TechStore Informática Ltda'], ['F0004', 'Transportadora Rápida Ltda']];
 const ITEMS = [['MP-0001', 'Aço carbono chapa 2mm'], ['MP-0002', 'Parafuso sextavado M8'], ['MC-0100', 'Luva de segurança nitrílica'], ['TI-0500', 'Notebook 14" i5 16GB'], ['ES-0010', 'Papel A4 75g (resma)']];
 

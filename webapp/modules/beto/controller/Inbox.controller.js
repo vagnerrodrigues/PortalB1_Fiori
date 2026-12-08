@@ -19,18 +19,24 @@ sap.ui.define([
   ObjectStatus, MessageToast) {
   "use strict";
 
-  var SEV = { alta: ["Alta", "Error"], media: ["Média", "Warning"], baixa: ["Baixa", "Information"] };
-  var ST = { PENDENTE: ["Pendente", "Warning"], ACEITA: ["Aceita", "Success"], REJEITADA: ["Rejeitada", "None"], ADIADA: ["Adiada", "Information"],
-    RESOLVIDA: ["Resolvida", "Success"], EXPIRADA: ["Expirada", "None"] };
+  var oB = null; // textos (i18n), definido no onInit
+  var T = function (k, a) { return oB ? oB.getText(k, a) : k; };
+  var LOC = { pt: "pt-BR", en: "en-US", es: "es-ES" }[window.__pbLang] || "pt-BR";
+  var SEV = { alta: ["btSevHigh", "Error"], media: ["btSevMedium", "Warning"], baixa: ["btSevLow", "Information"] };
+  var ST = { PENDENTE: ["btStPending", "Warning"], ACEITA: ["btStAccepted", "Success"], REJEITADA: ["btStRejected", "None"], ADIADA: ["btStSnoozed", "Information"],
+    RESOLVIDA: ["btStResolved", "Success"], EXPIRADA: ["btStExpired", "None"] };
+  var sevText = function (k) { return SEV[k] ? T(SEV[k][0]) : k; };
+  var stText = function (k) { return ST[k] ? T(ST[k][0]) : k; };
   // Rótulos dos valores das evidências (as skills gravam em chaves técnicas)
-  var LABEL = { dueDate: ["Entrega", "date"], daysLate: ["Dias de atraso"], total: ["Total", "money"], price: ["Preço", "money"], openValue: ["Em aberto", "money"],
-    openLines: ["Linhas abertas"], cardName: ["Fornecedor"],
-    avgPrice: ["Preço médio", "money"], quantity: ["Quantidade"], openQty: ["Em aberto"], itemName: ["Item"] };
-  var dt = function (s) { return s ? new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "–"; };
+  var LABEL = { dueDate: ["btLblDue", "date"], daysLate: ["btLblDaysLate"], total: ["btLblTotal", "money"], price: ["btLblPrice", "money"], openValue: ["btLblOpen", "money"],
+    openLines: ["btLblOpenLines"], cardName: ["btLblVendor"],
+    avgPrice: ["btLblAvgPrice", "money"], quantity: ["btLblQty"], openQty: ["btLblOpen"], itemName: ["btLblItem"] };
+  var dt = function (s) { return s ? new Date(s).toLocaleString(LOC, { dateStyle: "short", timeStyle: "short" }) : "–"; };
 
   /** BETO — caixa de recomendações (etapa 1). O Beto recomenda; a pessoa decide; as telas do portal executam. */
   return BaseController.extend("portal.b1.modules.beto.controller.Inbox", {
     onInit: function () {
+      oB = this.getOwnerComponent().getModel("i18n").getResourceBundle();
       this.setModel(new JSONModel({ status: "PENDENTE", recs: [], runs: [], skills: [], roles: {}, health: {}, conn: { userName: "", password: "", tables: [] }, wh: [] }), "beto");
       this.getRouter().getRoute("beto.inbox").attachPatternMatched(this._load, this);
     },
@@ -54,32 +60,32 @@ sap.ui.define([
           var sev = SEV[r.severity] || [r.severity, "None"];
           var s = ST[r.status] || [r.status, "None"];
           return Object.assign({}, r, {
-            severityText: sev[0], severityState: sev[1], statusText: s[0], statusState: s[1],
+            severityText: sevText(r.severity), severityState: sev[1], statusText: stText(r.status), statusState: s[1],
             impactText: r.impactBRL ? fmt.money(r.impactBRL) : "",
-            meta: r.evidenceCount + " documento(s) · " + r.skill + " · " + dt(r.createdAt) + (r.snoozeUntil ? " · adiada até " + fmt.date(r.snoozeUntil) : "")
+            meta: T("btMetaDocs", [r.evidenceCount]) + " · " + r.skill + " · " + dt(r.createdAt) + (r.snoozeUntil ? " · " + T("btSnoozedUntil", [fmt.date(r.snoozeUntil)]) : "")
           });
         }));
         m.setProperty("/health", a[1]);
         var conn = (a[1].sap && a[1].sap.connection) || {};
         m.setProperty("/conn/userName", m.getProperty("/conn/userName") || conn.userName || "manager");
         m.setProperty("/conn/configured", !!conn.configured);
-        m.setProperty("/conn/info", conn.configured ? "Usuário " + conn.userName + " · salvo por " + (conn.updatedBy || "?") + " em " + dt(conn.updatedAt) : "Não configurada");
+        m.setProperty("/conn/info", conn.configured ? T("btConnInfo", [conn.userName, conn.updatedBy || "?", dt(conn.updatedAt)]) : T("btConnNotSet"));
         m.setProperty("/conn/tables", ((conn.lastTest && conn.lastTest.tables) || []).map(function (x) {
-          return { tables: x.tables, how: x.sql ? "SQL (rápido)" : x.odata ? "OData (mais lento; libere no b1s_sqltable.conf)" : "Sem acesso", state: x.sql ? "Success" : x.odata ? "Warning" : "Error" };
+          return { tables: x.tables, how: x.sql ? T("btHowSql") : x.odata ? T("btHowOData") : T("btHowNone"), state: x.sql ? "Success" : x.odata ? "Warning" : "Error" };
         }));
-        m.setProperty("/conn/testText", conn.lastTest ? (conn.lastTest.ok ? "Último teste OK em " : "Último teste FALHOU em ") + dt(conn.lastTest.at) + (conn.lastTest.error ? " · " + conn.lastTest.error : "") : "");
-        var NAMES = { po: "Pedidos de compra (linhas)", vendor: "Fornecedores", item: "Itens de compra" };
+        m.setProperty("/conn/testText", conn.lastTest ? T(conn.lastTest.ok ? "btLastTestOk" : "btLastTestFail", [dt(conn.lastTest.at)]) + (conn.lastTest.error ? " · " + conn.lastTest.error : "") : "");
+        var NAMES = { po: T("btWhPo"), vendor: T("btWhVendor"), item: T("btWhItem") };
         m.setProperty("/wh", ((a[1].sap && a[1].sap.warehouse) || []).map(function (w) {
-          return { name: NAMES[w.entity] || w.entity, total: w.total, rows: w.rows, mode: w.mode === "sql" ? "SQL" : w.mode === "odata" ? "OData" : w.mode === "demo" ? "Demonstração" : "–",
+          return { name: NAMES[w.entity] || w.entity, total: w.total, rows: w.rows, mode: w.mode === "sql" ? "SQL" : w.mode === "odata" ? "OData" : w.mode === "demo" ? T("btDemo") : "–",
             last: dt(w.lastRun), ms: w.ms, ok: w.ok, error: w.error || "", watermark: w.watermark ? fmt.date(w.watermark) : "–" };
         }));
         this._poll(a[1].running);
-        m.setProperty("/lastRunText", a[1].lastRun ? dt(a[1].lastRun.endedAt || a[1].lastRun.startedAt) + " · " + a[1].lastRun.status : "Nunca executado");
+        m.setProperty("/lastRunText", a[1].lastRun ? dt(a[1].lastRun.endedAt || a[1].lastRun.startedAt) + " · " + a[1].lastRun.status : T("btNeverRun"));
         m.setProperty("/runs", a[2].map(function (r) {
           return Object.assign({}, r, { startedText: dt(r.startedAt), stepsText: r.steps.map(function (s) { return s.step + " (" + s.rows + ", " + s.ms + " ms" + (s.error ? ", " + s.error : "") + ")"; }).join(" · ") });
         }));
         m.setProperty("/skills", a[3].map(function (s) {
-          return Object.assign({}, s, { meta: (s.financialImpact ? "Impacto financeiro · " : "") + "Público: " + s.audience + (s.mockOnly ? " · somente demonstração" : "") });
+          return Object.assign({}, s, { meta: (s.financialImpact ? T("btFinImpact") + " · " : "") + T("btAudience", [s.audience]) + (s.mockOnly ? " · " + T("btDemoOnly") : "") });
         }));
       }.bind(this)).catch(function () {});
     },
@@ -93,8 +99,8 @@ sap.ui.define([
     /** Execução/sincronização: no SAP real roda em segundo plano (202) e a tela acompanha. */
     _start: function (url) {
       this.busy(this.api.post(url, {})).then(function (r) {
-        if (r.status === "EXECUTANDO") { MessageToast.show("Em execução. A tela atualiza sozinha."); this._load(); return; }
-        MessageToast.show(r.status === "CONCLUIDO" ? (r.findings || 0) + " achado(s), " + (r.newRecs || 0) + " recomendação(ões) nova(s)" : "Concluído com avisos: " + (r.errors || []).join("; "));
+        if (r.status === "EXECUTANDO") { MessageToast.show(T("btRunning")); this._load(); return; }
+        MessageToast.show(r.status === "CONCLUIDO" ? T("btRunDone", [r.findings || 0, r.newRecs || 0]) : T("btRunWarn", [(r.errors || []).join("; ")]));
         this._load();
       }.bind(this)).catch(function () {});
     },
@@ -108,14 +114,14 @@ sap.ui.define([
       var m = this._m();
       this.busy(this.api.put("/api/m/beto/connection", { userName: m.getProperty("/conn/userName"), password: m.getProperty("/conn/password") })).then(function (c) {
         m.setProperty("/conn/password", "");
-        MessageToast.show(c.test && c.test.ok ? "Conexão salva e testada" : "Conexão salva, mas há tabelas sem acesso");
+        MessageToast.show(T(c.test && c.test.ok ? "btConnSaved" : "btConnSavedWarn"));
         this._load();
       }.bind(this)).catch(function () {});
     },
 
     onTestConn: function () {
       this.busy(this.api.post("/api/m/beto/connection/test", {})).then(function (t) {
-        MessageToast.show(t.ok ? "Conexão OK" : "Falhou: " + (t.error || "tabelas sem acesso"));
+        MessageToast.show(t.ok ? T("btConnOk") : T("btConnFail", [t.error || T("btNoTables")]));
         this._load();
       }.bind(this)).catch(function () {});
     },
@@ -135,19 +141,19 @@ sap.ui.define([
       var fmt = this.formatter;
       var canDecide = this._m().getProperty("/roles/decider") && (r.status === "PENDENTE" || r.status === "ADIADA");
       var ev = new Table({ growing: true, growingThreshold: 20, columns: [
-        new Column({ header: new Text({ text: "Documento" }) }), new Column({ header: new Text({ text: "Parceiro" }) }),
-        new Column({ header: new Text({ text: "Detalhes" }), minScreenWidth: "Tablet", demandPopin: true })
+        new Column({ header: new Text({ text: T("btColDoc") }) }), new Column({ header: new Text({ text: T("btColPartner") }) }),
+        new Column({ header: new Text({ text: T("btColDetails") }), minScreenWidth: "Tablet", demandPopin: true })
       ] });
       r.evidence.forEach(function (e) {
         var v = e.values || {};
         ev.addItem(new ColumnListItem({ cells: [
-          new Text({ text: e.kind === "vendor" ? "Fornecedor" : e.kind === "item" ? "Item " + e.itemCode
-            : "Pedido nº " + (e.docNum || e.docEntry) + (e.lineNum != null ? " / linha " + (e.lineNum + 1) : "") + (e.itemCode ? " · " + e.itemCode : "") }),
+          new Text({ text: e.kind === "vendor" ? T("btLblVendor") : e.kind === "item" ? T("btEvItem", [e.itemCode])
+            : T("btEvOrder", [e.docNum || e.docEntry]) + (e.lineNum != null ? " / " + T("btEvLine", [e.lineNum + 1]) : "") + (e.itemCode ? " · " + e.itemCode : "") }),
           new Text({ text: [e.cardCode, v.cardName].filter(Boolean).join(" - ") }),
           new Text({ text: Object.keys(v).filter(function (k) { return k !== "cardName" && v[k] != null && v[k] !== ""; }).map(function (k) {
             var l = LABEL[k] || [k];
             var val = l[1] === "money" ? fmt.money(v[k]) : l[1] === "date" ? fmt.date(v[k]) : v[k];
-            return l[0] + ": " + val;
+            return (LABEL[k] ? T(l[0]) : l[0]) + ": " + val;
           }).join(" · ") })
         ] }));
       });
@@ -156,20 +162,20 @@ sap.ui.define([
         title: r.title, contentWidth: "52rem", resizable: true, draggable: true,
         content: [new VBox({ items: [
           new HBox({ wrap: "Wrap", items: [
-            new ObjectStatus({ text: (SEV[r.severity] || [r.severity])[0], state: (SEV[r.severity] || [0, "None"])[1], inverted: true }).addStyleClass("sapUiTinyMarginEnd"),
-            new ObjectStatus({ text: (ST[r.status] || [r.status])[0], state: (ST[r.status] || [0, "None"])[1] }).addStyleClass("sapUiTinyMarginEnd"),
-            new Text({ text: r.impactBRL ? "Impacto: " + fmt.money(r.impactBRL) : "" })
+            new ObjectStatus({ text: sevText(r.severity), state: (SEV[r.severity] || [0, "None"])[1], inverted: true }).addStyleClass("sapUiTinyMarginEnd"),
+            new ObjectStatus({ text: stText(r.status), state: (ST[r.status] || [0, "None"])[1] }).addStyleClass("sapUiTinyMarginEnd"),
+            new Text({ text: r.impactBRL ? T("btImpact", [fmt.money(r.impactBRL)]) : "" })
           ] }),
           new Text({ text: r.explanation }).addStyleClass("sapUiSmallMarginTop"),
-          new Text({ text: "Skill " + r.skill + " v" + (r.finding && r.finding.skillVersion) + " · visto pela 1ª vez em " + dt(r.finding && r.finding.firstSeen) + " · última análise " + dt(r.finding && r.finding.lastSeen) }).addStyleClass("pbMuted pbSmall sapUiTinyMarginTop"),
-          new Title({ text: "Evidências (" + r.evidenceCount + ")", level: "H3" }).addStyleClass("sapUiSmallMarginTop"), ev,
-          new Title({ text: "Histórico", level: "H3" }).addStyleClass("sapUiSmallMarginTop"), hist
+          new Text({ text: T("btSkillMeta", [r.skill, r.finding && r.finding.skillVersion, dt(r.finding && r.finding.firstSeen), dt(r.finding && r.finding.lastSeen)]) }).addStyleClass("pbMuted pbSmall sapUiTinyMarginTop"),
+          new Title({ text: T("btEvidence", [r.evidenceCount]), level: "H3" }).addStyleClass("sapUiSmallMarginTop"), ev,
+          new Title({ text: T("btHistory"), level: "H3" }).addStyleClass("sapUiSmallMarginTop"), hist
         ] }).addStyleClass("sapUiSmallMargin")],
         buttons: (canDecide ? [
-          new Button({ text: "Aceitar e abrir", type: "Emphasized", press: function () { this._decide(dlg, r, "ACEITA"); }.bind(this) }),
-          new Button({ text: "Adiar", press: function () { this._ask(dlg, r, "ADIADA"); }.bind(this) }),
-          new Button({ text: "Rejeitar", type: "Reject", press: function () { this._ask(dlg, r, "REJEITADA"); }.bind(this) })
-        ] : []).concat([new Button({ text: "Fechar", press: function () { dlg.close(); } })]),
+          new Button({ text: T("btAcceptOpen"), type: "Emphasized", press: function () { this._decide(dlg, r, "ACEITA"); }.bind(this) }),
+          new Button({ text: T("btSnooze"), press: function () { this._ask(dlg, r, "ADIADA"); }.bind(this) }),
+          new Button({ text: T("btReject"), type: "Reject", press: function () { this._ask(dlg, r, "REJEITADA"); }.bind(this) })
+        ] : []).concat([new Button({ text: T("btClose"), press: function () { dlg.close(); } })]),
         afterClose: function () { dlg.destroy(); }
       });
       this.getView().addDependent(dlg);
@@ -177,16 +183,16 @@ sap.ui.define([
     },
 
     _ask: function (parent, r, decision) {
-      var reason = new TextArea({ width: "100%", rows: 3, maxLength: 500, placeholder: "Motivo (obrigatório)" });
-      var until = new DatePicker({ width: "100%", valueFormat: "yyyy-MM-dd", displayFormat: "dd/MM/yyyy", minDate: new Date(Date.now() + 864e5), visible: decision === "ADIADA" });
+      var reason = new TextArea({ width: "100%", rows: 3, maxLength: 500, placeholder: T("btReasonPh") });
+      var until = new DatePicker({ width: "100%", valueFormat: "yyyy-MM-dd", minDate: new Date(Date.now() + 864e5), visible: decision === "ADIADA" });
       var ask = new Dialog({
-        title: decision === "ADIADA" ? "Adiar recomendação" : "Rejeitar recomendação", contentWidth: "26rem",
-        content: [new VBox({ items: [new Label({ text: "Motivo", required: true, labelFor: reason }), reason,
-          new Label({ text: "Adiar até", required: true, labelFor: until, visible: decision === "ADIADA" }), until] }).addStyleClass("sapUiSmallMargin")],
-        beginButton: new Button({ text: "Confirmar", type: "Emphasized", press: function () {
+        title: T(decision === "ADIADA" ? "btSnoozeTitle" : "btRejectTitle"), contentWidth: "26rem",
+        content: [new VBox({ items: [new Label({ text: T("btReason"), required: true, labelFor: reason }), reason,
+          new Label({ text: T("btSnoozeUntil"), required: true, labelFor: until, visible: decision === "ADIADA" }), until] }).addStyleClass("sapUiSmallMargin")],
+        beginButton: new Button({ text: T("btConfirm"), type: "Emphasized", press: function () {
           this._decide(parent, r, decision, reason.getValue(), until.getValue(), ask);
         }.bind(this) }),
-        endButton: new Button({ text: "Cancelar", press: function () { ask.close(); } }),
+        endButton: new Button({ text: T("btCancel"), press: function () { ask.close(); } }),
         afterClose: function () { ask.destroy(); }
       });
       this.getView().addDependent(ask);
@@ -197,10 +203,10 @@ sap.ui.define([
       this.busy(this.api.post("/api/m/beto/recommendations/" + r.id + "/decision", { decision: decision, reason: reason, snoozeUntil: snoozeUntil })).then(function (out) {
         if (ask) { ask.close(); }
         dlg.close();
-        MessageToast.show("Decisão registrada: " + (ST[out.status] || [out.status])[0]);
+        MessageToast.show(T("btDecided", [stText(out.status)]));
         // Aceitar: o Beto não executa nada; abre a tela existente para a pessoa agir
         if (out.action && out.action.route) { this.getRouter().navTo(out.action.route, out.action.params || {}); return; }
-        if (out.action && out.action.label) { MessageToast.show("Próximo passo: " + out.action.label); }
+        if (out.action && out.action.label) { MessageToast.show(T("btNextStep", [out.action.label])); }
         this._load();
       }.bind(this)).catch(function () {});
     }

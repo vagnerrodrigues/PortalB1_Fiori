@@ -151,6 +151,29 @@ Só aparece para **superusuário do B1** (ou para quem estiver em `moduleAccess.
 - No Microsoft 365, a conta remetente precisa ter o *SMTP AUTH* habilitado. No Gmail, é preciso usar uma *senha de app*.
 - No modo demo (mock), os e-mails não saem: eles ficam em `logs/outbox/*.html`.
 
+## Idiomas (português, inglês e espanhol)
+
+O portal segue o **idioma do cadastro do usuário no SAP B1** (*Gestão > Definição > Geral > Usuários*, campo Idioma; `OUSR.Language`). Não há escolha de idioma no portal: para mudar, altere no SAP e entre de novo.
+
+| Idioma no SAP | Portal |
+|---|---|
+| Português / Português (Brasil) | Português |
+| English (todas as variantes) | Inglês |
+| Español (todas as variantes) | Espanhol |
+| Qualquer outro | `defaultLanguage` do `tenants.json` (`pt`, `en` ou `es`); sem ele, português |
+
+Como funciona:
+- **Login:** o núcleo lê `Users(<InternalKey>)?$select=LanguageCode` no Service Layer. Se a versão do SL não expuser o campo, o login segue no idioma padrão (nunca falha por isso).
+- **Interface (SAPUI5):** textos em `webapp/i18n/i18n_<pt|en|es>.properties`. O servidor grava o cookie `pb_lang` no login e o `index.html` carrega o SAPUI5 já no idioma (datas, números e meses no formato do idioma). Antes do primeiro login vale o idioma do navegador.
+- **Mensagens do servidor** (validações, erros do SAP traduzidos, menus, relatórios, indicadores, achados do Beto): o código continua em português e a tradução acontece na saída da API, por dicionário (`server/i18n/messages.js`). Mensagem sem tradução sai em português.
+- **Página da cotação (fornecedor):** o fornecedor não é usuário do SAP, então vale o idioma do navegador dele.
+- **Moeda:** continua R$ (BRL) em todos os idiomas. CSV de relatórios: `;` e vírgula decimal em pt/es; `,` e ponto decimal em en.
+- **Ainda em português:** e-mails de notificação e convite de cotação, e as respostas da conversa com o Beto (chat).
+
+**Texto novo?** Na interface, crie a chave nos 4 arquivos `i18n*.properties`. No servidor, inclua a frase em `server/i18n/messages.js`. O teste `server/test/i18n.test.js` (no `npm test`) falha se faltar chave ou se os placeholders `{0}` não baterem.
+
+**Demo:** `buyer` (inglês) e `compras` (espanhol), senha 1234.
+
 ## Rodar a demo (sem SAP)
 
 ```bash

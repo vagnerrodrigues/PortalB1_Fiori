@@ -7,7 +7,7 @@ sap.ui.define([], function () {
     return fetch(sUrl, {
       method: sMethod,
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-Requested-With": "XMLHttpRequest", "X-Portal-Lang": window.__pbLang || "pt" },
       body: oBody !== undefined ? JSON.stringify(oBody) : undefined
     }).then(function (oRes) {
       return oRes.json().catch(function () { return {}; }).then(function (oJson) {

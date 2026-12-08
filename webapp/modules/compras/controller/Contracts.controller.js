@@ -31,7 +31,7 @@ sap.ui.define([
       oView.setProperty("/sort", sKey);
       oView.setProperty("/dir", bDesc ? "Descending" : "Ascending");
       var fnNum = function (a, b) { return (Number(a) || 0) - (Number(b) || 0); };
-      var fnText = function (a, b) { return String(a || "").localeCompare(String(b || ""), "pt-BR"); };
+      var fnText = function (a, b) { return String(a || "").localeCompare(String(b || ""), window.__pbLang || "pt"); };
       this.byId("list").getBinding("items").sort(new Sorter(sKey, bDesc, false,
         sKey === "plannedAmount" || sKey === "consumption" || sKey === "agreementNo" ? fnNum : fnText));
     },

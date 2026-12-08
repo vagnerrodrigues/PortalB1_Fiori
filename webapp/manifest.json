@@ -7,7 +7,9 @@
       "bundleUrl": "i18n/i18n.properties",
       "supportedLocales": [
         "",
-        "pt"
+        "pt",
+        "en",
+        "es"
       ],
       "fallbackLocale": ""
     },
@@ -53,7 +55,9 @@
           "bundleName": "portal.b1.i18n.i18n",
           "supportedLocales": [
             "",
-            "pt"
+            "pt",
+            "en",
+            "es"
           ],
           "fallbackLocale": ""
         }

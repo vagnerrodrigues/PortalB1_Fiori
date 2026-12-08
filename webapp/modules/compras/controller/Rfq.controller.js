@@ -111,7 +111,7 @@ sap.ui.define([
             new Button({ text: this.text("rfqCompare"), icon: "sap-icon://compare", type: "Transparent", visible: l.offers.some(function (x) { return x.quoted; }),
               press: this._openCompare.bind(this, l.key) }).addStyleClass("pbMapCompare")
           ] }),
-          new ObjectNumber({ number: String(l.quantity).replace(".", ","), unit: l.uom })
+          new ObjectNumber({ number: String(l.quantity).replace(".", window.__pbLang === "en" ? "." : ","), unit: l.uom })
         ];
         aSup.forEach(function (s) {
           var of = l.offers.filter(function (x) { return x.cardCode === s.cardCode; })[0];
@@ -165,7 +165,7 @@ sap.ui.define([
     _critInfo: function () {
       var o = this.getModel("rfq").getData();
       var c = o.map && o.map.byCriterion && o.map.byCriterion[this.getModel("view").getProperty("/criterion")];
-      this.getModel("view").setProperty("/critInfo", c ? this.text("rfqCritInfo", [this.formatter.money(c.total), c.avgDays === null ? "–" : String(c.avgDays).replace(".", ","), c.vendors]) : "");
+      this.getModel("view").setProperty("/critInfo", c ? this.text("rfqCritInfo", [this.formatter.money(c.total), c.avgDays === null ? "–" : String(c.avgDays).replace(".", window.__pbLang === "en" ? "." : ","), c.vendors]) : "");
     },
 
     /** Escolhe, em todos os itens, o fornecedor recomendado pelo critério ativo. */
@@ -204,12 +204,12 @@ sap.ui.define([
             ] }),
             new VBox({ alignItems: "End", items: [
               new ObjectNumber({ number: fmt.money(of.total), emphasized: true, state: i === 0 ? "Success" : "None" }).addStyleClass("pbKpiValue"),
-              new Text({ text: this.text("rfqScore", [String(of.score).replace(".", ",")]) })
+              new Text({ text: this.text("rfqScore", [String(of.score).replace(".", window.__pbLang === "en" ? "." : ",")]) })
             ] })
           ] }),
           new HBox({ wrap: "Wrap", items: [
             this._fact(this.text("orderPrice"), fmt.money(of.unitPrice)),
-            this._fact(this.text("quantity"), String(l.quantity).replace(".", ",") + " " + (l.uom || "")),
+            this._fact(this.text("quantity"), String(l.quantity).replace(".", window.__pbLang === "en" ? "." : ",") + " " + (l.uom || "")),
             this._fact(this.text("shipDate"), of.deliveryDate ? fmt.date(of.deliveryDate) : "–"),
             this._fact(this.text("rfqLead"), of.leadDays === null ? "–" : this.text("rfqDays", [of.leadDays]))
           ] }).addStyleClass("sapUiSmallMarginTop"),

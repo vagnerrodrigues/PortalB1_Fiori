@@ -10,7 +10,9 @@ sap.ui.define([
 ], function (BaseController, JSONModel, ResponsivePopover, Select, Label, Button, VBox, Item) {
   "use strict";
 
-  var MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  var LOC0 = { pt: "pt-BR", en: "en-US", es: "es-ES" }[window.__pbLang] || "pt-BR";
+  var MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return new Date(2000, i, 1).toLocaleString(LOC0, { month: "short" }).replace(".", ""); });
+  var DEC = window.__pbLang === "en" ? "." : ","; // separador decimal do idioma
 
   // Ações rápidas, na ordem do produto. Só aparecem as liberadas ao usuário; se faltarem, completa com outros tiles.
   var QUICK = [
@@ -22,7 +24,8 @@ sap.ui.define([
     { tile: "parceiros.search", titleKey: "actPartners", subKey: "actPartnersSub", icon: "sap-icon://supplier" }
   ];
 
-  var int = function (n) { return Number(n || 0).toLocaleString("pt-BR"); };
+  var LOC = { pt: "pt-BR", en: "en-US", es: "es-ES" }[window.__pbLang] || "pt-BR";
+  var int = function (n) { return Number(n || 0).toLocaleString(LOC); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); };
 
   return BaseController.extend("portal.b1.controller.Home", {
@@ -62,7 +65,7 @@ sap.ui.define([
         hello: this.text("homeHello", [sFirst]),
         heroImg: this._heroImg(),
         subtitle: this.text("homeSubtitle", [oSession.getProperty("/tenant/name"),
-          new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })]),
+          new Date().toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })]),
         buyer: bBuyer,
         year: String(this._year),
         years: [cur - 2, cur - 1, cur].map(function (n) { return { key: String(n) }; }),
@@ -228,15 +231,15 @@ sap.ui.define([
     _delta: function (cur, prev) {
       if (!prev) { return { text: "", state: "None", icon: "" }; }
       var pct = ((cur - prev) / prev) * 100;
-      var s = (Math.round(Math.abs(pct) * 10) / 10).toFixed(1).replace(".", ",") + "%";
+      var s = (Math.round(Math.abs(pct) * 10) / 10).toFixed(1).replace(".", DEC) + "%";
       return { text: s, state: pct >= 0 ? "Success" : "Error", icon: pct >= 0 ? "sap-icon://arrow-top" : "sap-icon://arrow-bottom" };
     },
 
     /** Valor curto para o resumo do gráfico: R$ 51,29 mi / R$ 230,5 mil. */
     _compact: function (v) {
       var n = Number(v || 0);
-      if (Math.abs(n) >= 1e6) { return "R$ " + (n / 1e6).toFixed(2).replace(".", ",") + " mi"; }
-      if (Math.abs(n) >= 1e4) { return "R$ " + (n / 1e3).toFixed(1).replace(".", ",") + " mil"; }
+      if (Math.abs(n) >= 1e6) { return this.text("homeShortMi", [(n / 1e6).toFixed(2).replace(".", DEC)]); }
+      if (Math.abs(n) >= 1e4) { return this.text("homeShortK", [(n / 1e3).toFixed(1).replace(".", DEC)]); }
       return this.formatter.money(n);
     },
 
@@ -278,7 +281,7 @@ sap.ui.define([
 
       o.saving = d.rfq.savingPct === null ? "–" : fmt.money(d.rfq.saving);
       o.savingSub = d.rfq.savingPct === null ? this.text("dashSavingNone")
-        : this.text(d.rfq.savingPct >= 0 ? "dashSavingPct" : "dashSavingAbove", [String(Math.abs(d.rfq.savingPct)).replace(".", ",")]);
+        : this.text(d.rfq.savingPct >= 0 ? "dashSavingPct" : "dashSavingAbove", [String(Math.abs(d.rfq.savingPct)).replace(".", DEC)]);
       o.rfqText = this.text("dashRfq", [d.rfq.count, d.rfq.open, d.rfq.responseRate === null ? "–" : d.rfq.responseRate]);
 
       o.hasContracts = !!d.agreements;

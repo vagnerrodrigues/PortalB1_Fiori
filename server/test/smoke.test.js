@@ -94,7 +94,7 @@ async function main() {
     // ---------- Controle de acesso por módulo ----------
     const me = await call('GET', '/api/me', null, rc);
     assert.deepStrictEqual(me.json.modules.map((m) => m.id), ['compras', 'despesas', 'relatorios']);
-    assert.strictEqual((await call('GET', '/api/m/parceiros?q=alfa', null, rc)).status, 403);
+    assert.strictEqual((await call('GET', '/api/m/parceiros?q=primeone', null, rc)).status, 403);
     ok('requisitante vê Compras + Despesas + Relatórios; Parceiros bloqueado (403)');
 
     const com = (await call('POST', '/api/login', { tenantId: 'demo', userName: 'comercial', password: '1234' })).cookie;
@@ -108,7 +108,7 @@ async function main() {
     ok('superusuário vê todos os módulos (inclui Beto e Configurações)');
 
     // ---------- Parceiros ----------
-    const bps = await call('GET', '/api/m/parceiros?q=alfa', null, com);
+    const bps = await call('GET', '/api/m/parceiros?q=primeone', null, com);
     assert.strictEqual(bps.json[0].cardCode, 'C0001');
     const byDoc = await call('GET', '/api/m/parceiros?q=11222333000181', null, com);
     assert.strictEqual(byDoc.json[0].cardCode, 'C0001');
@@ -126,7 +126,7 @@ async function main() {
     assert.strictEqual(badDoc.status, 400);
     ok('CNPJ com dígito inválido rejeitado');
 
-    const dup = await call('POST', '/api/m/parceiros', { taxId: '11222333000181', name: 'Alfa de novo' }, com);
+    const dup = await call('POST', '/api/m/parceiros', { taxId: '11222333000181', name: 'PrimeOne de novo' }, com);
     assert.strictEqual(dup.status, 409);
     ok('duplicidade por CNPJ bloqueada (409)');
 

@@ -11,7 +11,7 @@ const bp = (cardCode, cardName, tradeName, type, taxId, city, state, phone, emai
 });
 
 const db = [
-  bp('C0001', 'Alfa Indústria e Comércio Ltda', 'Alfa', 'customer', '11.222.333/0001-81', 'São Paulo', 'SP', '(11) 3333-1000', 'compras@alfa.com.br', 18450.9),
+  bp('C0001', 'PrimeOne Indústria e Comércio Ltda', 'PrimeOne', 'customer', '11.222.333/0001-81', 'São Paulo', 'SP', '(11) 3333-1000', 'compras@primeone.com.br', 18450.9),
   bp('C0002', 'Beta Distribuidora S.A.', 'Beta Distribuição', 'customer', '45.287.913/0001-79', 'Campinas', 'SP', '(19) 3222-2000', 'financeiro@beta.com.br', 7230),
   bp('C0003', 'Gama Serviços Ltda', 'Gama', 'customer', '07.365.489/0001-44', 'Curitiba', 'PR', '(41) 3111-3000', 'contato@gama.com.br', 0),
   bp('F0001', 'Metalúrgica Paulista Ltda', 'Metalpa', 'supplier', '99.887.766/0001-05', 'Guarulhos', 'SP', '(11) 2444-4000', 'vendas@metalpa.com.br', -12500),

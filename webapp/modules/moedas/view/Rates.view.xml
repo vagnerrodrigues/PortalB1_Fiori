@@ -1,0 +1,135 @@
+<mvc:View controllerName="portal.b1.modules.moedas.controller.Rates"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.ui.layout.form" xmlns:core="sap.ui.core">
+  <Page title="{i18n>moTitle}" showNavButton="true" navButtonPress=".onNavBack">
+    <headerContent>
+      <Button text="{i18n>moRunNow}" icon="sap-icon://synchronize" type="Emphasized" press=".onRun" visible="{mo>/admin}" enabled="{= !${mo>/running} }" />
+    </headerContent>
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <Text text="{i18n>moIntro}" class="sapUiSmallMarginBottom" />
+        <MessageStrip text="{mo>/statusText}" type="{mo>/statusType}" showIcon="true" class="sapUiSmallMarginBottom" />
+        <MessageStrip text="{i18n>moNoCredential}" type="Warning" showIcon="true" visible="{= ${mo>/admin} &amp;&amp; !${mo>/config/credential} &amp;&amp; !${session>/mock} }" class="sapUiSmallMarginBottom" />
+
+        <IconTabBar id="moTabs" expandable="false" headerMode="Inline" class="sapUiNoContentPadding" select=".onTab">
+          <items>
+            <IconTabFilter key="preview" text="{i18n>moTabPreview}" icon="sap-icon://currency">
+              <Table items="{mo>/preview}" noDataText="{mo>/previewEmpty}" busy="{mo>/previewBusy}" busyIndicatorDelay="0">
+                <headerToolbar>
+                  <OverflowToolbar>
+                    <Title text="{i18n>moPreviewTitle}" level="H3" />
+                    <ToolbarSpacer />
+                    <Button icon="sap-icon://refresh" text="{i18n>refresh}" press=".onPreview" />
+                  </OverflowToolbar>
+                </headerToolbar>
+                <columns>
+                  <Column><Text text="{i18n>moDate}" /></Column>
+                  <Column><Text text="{i18n>moCurrency}" /></Column>
+                  <Column hAlign="End"><Text text="{i18n>moRate}" /></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>moRef}" /></Column>
+                  <Column><Text text="{i18n>moStatus}" /></Column>
+                </columns>
+                <items>
+                  <ColumnListItem>
+                    <Text text="{mo>dateText}" />
+                    <Text text="{mo>currency}" />
+                    <ObjectNumber number="{mo>rateText}" emphasized="{= !${mo>filled} }" />
+                    <Text text="{mo>refText}" />
+                    <ObjectStatus text="{mo>statusText}" state="{mo>state}" />
+                  </ColumnListItem>
+                </items>
+              </Table>
+            </IconTabFilter>
+
+            <IconTabFilter key="history" text="{i18n>moTabHistory}" icon="sap-icon://history">
+              <Table items="{mo>/history}" noDataText="{i18n>moNoHistory}" growing="true" growingThreshold="30">
+                <columns>
+                  <Column><Text text="{i18n>moDate}" /></Column>
+                  <Column><Text text="{i18n>moCurrency}" /></Column>
+                  <Column hAlign="End"><Text text="{i18n>moRate}" /></Column>
+                  <Column><Text text="{i18n>moStatus}" /></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>moPrevious}" /></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>moRunAt}" /></Column>
+                </columns>
+                <items>
+                  <ColumnListItem>
+                    <Text text="{mo>dateText}" />
+                    <Text text="{mo>currency}" />
+                    <ObjectNumber number="{mo>rateText}" />
+                    <ObjectStatus text="{mo>statusText}" state="{mo>state}" tooltip="{mo>error}" />
+                    <Text text="{mo>previousText}" />
+                    <Text text="{mo>runText}" />
+                  </ColumnListItem>
+                </items>
+              </Table>
+            </IconTabFilter>
+
+            <IconTabFilter key="config" text="{i18n>moTabConfig}" icon="sap-icon://action-settings" visible="{mo>/admin}">
+              <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" columnsL="1" columnsM="1">
+                <f:content>
+                  <core:Title text="{i18n>moCfgSchedule}" />
+                  <Label text="{i18n>moCfgEnabled}" />
+                  <Switch state="{mo>/form/enabled}" customTextOn=" " customTextOff=" " />
+                  <Label text="{i18n>moCfgTime}" />
+                  <TimePicker value="{mo>/form/time}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem" />
+                  <Label text="{i18n>moCfgUntil}" />
+                  <TimePicker value="{mo>/form/until}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem" />
+                  <Label text="{i18n>moCfgMode}" />
+                  <Select selectedKey="{mo>/form/mode}" width="26rem">
+                    <core:Item key="same" text="{i18n>moModeSame}" />
+                    <core:Item key="next" text="{i18n>moModeNext}" />
+                  </Select>
+                  <Label text="{i18n>moCfgRateType}" />
+                  <SegmentedButton selectedKey="{mo>/form/rateType}">
+                    <items>
+                      <SegmentedButtonItem key="venda" text="{i18n>moSell}" />
+                      <SegmentedButtonItem key="compra" text="{i18n>moBuy}" />
+                    </items>
+                  </SegmentedButton>
+                  <Label text="{i18n>moCfgFill}" />
+                  <Switch state="{mo>/form/fillGaps}" customTextOn=" " customTextOff=" " />
+                  <Label text="{i18n>moCfgOverwrite}" />
+                  <Switch state="{mo>/form/overwrite}" customTextOn=" " customTextOff=" " />
+
+                  <core:Title text="{i18n>moCfgCurrencies}" />
+                  <Label text="{i18n>moCfgCurrencies}" />
+                  <VBox>
+                    <Table items="{mo>/form/currencies}" width="26rem">
+                      <columns>
+                        <Column><Text text="{i18n>moCfgBcb}" /></Column>
+                        <Column><Text text="{i18n>moCfgSap}" /></Column>
+                        <Column width="3rem" />
+                      </columns>
+                      <items>
+                        <ColumnListItem>
+                          <Select selectedKey="{mo>bcb}" items="{path: 'mo>/supported', templateShareable: false}">
+                            <core:Item key="{mo>}" text="{mo>}" />
+                          </Select>
+                          <Input value="{mo>sap}" maxLength="3" />
+                          <Button icon="sap-icon://decline" type="Transparent" press=".onRemoveCurrency" tooltip="{i18n>moRemove}" />
+                        </ColumnListItem>
+                      </items>
+                    </Table>
+                    <Button text="{i18n>moAddCurrency}" icon="sap-icon://add" type="Transparent" press=".onAddCurrency" />
+                  </VBox>
+
+                  <core:Title text="{i18n>moCfgUser}" />
+                  <Label text="{i18n>moCfgUserName}" />
+                  <Input value="{mo>/form/userName}" width="18rem" />
+                  <Label text="{i18n>moCfgPassword}" />
+                  <Input value="{mo>/form/password}" type="Password" width="18rem" placeholder="{= ${mo>/config/credential} ? ${i18n>moPasswordKeep} : '' }" />
+                  <Label text="" />
+                  <Text text="{i18n>moCfgUserHint}" class="pbMuted pbSmall" />
+                </f:content>
+              </f:SimpleForm>
+              <OverflowToolbar style="Clear" class="sapUiSmallMarginTop">
+                <ToolbarSpacer />
+                <Button text="{i18n>moTest}" icon="sap-icon://connected" press=".onTest" />
+                <Button text="{i18n>admSave}" type="Emphasized" press=".onSave" />
+              </OverflowToolbar>
+            </IconTabFilter>
+          </items>
+        </IconTabBar>
+      </VBox>
+    </content>
+  </Page>
+</mvc:View>

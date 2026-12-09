@@ -18,6 +18,7 @@ SAPUI5 (webapp/)  →  Núcleo Node (server/)  →  Service Layer B1  →  HANA 
 | **Parceiros de negócio** | Consulta de clientes/fornecedores/leads (nome, código ou CNPJ/CPF), detalhe com endereços e contatos, cadastro de Lead com consulta à Receita e bloqueio de duplicidade | BusinessPartners (OCRD), BPFiscalTaxIDCollection (CRD7), BPAddresses (CRD1), ContactEmployees (OCPR) |
 | **Despesas** | Prestação de contas/reembolso: data, categoria, descrição, valor, centro de custo e comprovantes. Vai como solicitação de compra de **serviço**, com conta contábil por categoria, pelo mesmo procedimento de autorização de Compras | PurchaseRequests (DocType dDocument_Service), Attachments2 |
 | **Relatórios** | Catálogo com filtros, totais e exportação CSV (Excel pt-BR). Relatórios extras por cliente via JSON, sem programar | SQLQueries (consulta registrada no B1, só SELECT) |
+| **Moedas** (opt-in) | Busca a PTAX do Banco Central todo dia e grava a taxa de câmbio no SAP (USD e outras moedas) | SBOBobService_SetCurrencyRate / GetCurrencyRate (ORTT), Currencies (OCRN) |
 
 Relatórios padrão: contas a receber em aberto, contas a pagar em aberto, vendas por cliente, compras por fornecedor, solicitações em aberto, estoque por depósito.
 
@@ -98,6 +99,18 @@ Módulo `beto` (`server/modules/beto`, tela *Beto* no menu). Arquitetura complet
   Quem vê o módulo segue `departments`/`users`. **deciders** aceitam, rejeitam ou adiam (com motivo obrigatório para rejeitar/adiar). **admins** executam manualmente e configuram skills e agenda. O superusuário do B1 é sempre admin.
 - **Agenda:** desligada por padrão. Liga por empresa com `PUT /api/m/beto/schedule { enabled, time: "06:00" }`. `BETO_SCHEDULER=0` desliga o agendador no processo.
 - **API:** `/api/m/beto/` `health`, `me`, `counters`, `recommendations[/:id[/decision]]`, `runs`, `skills[/:id]`, `schedule`, `audit`, `connection[/test]`, `warehouse`, `sync`.
+
+## Moedas — câmbio PTAX no SAP
+
+Opt-in: inclua `"moedas"` em `tenants.json > modules`. Ver a tela: quem tem acesso ao módulo (`moduleAccess.moedas`). Configurar e executar: superusuário do B1 ou `moduleAccess.moedas.admins.users`.
+
+- **Fonte:** API pública PTAX do Banco Central (`olinda.bcb.gov.br`), boletim de **fechamento**, cotação de **venda** (ou compra). O servidor do portal precisa de saída HTTPS para esse endereço.
+- **Gravação:** `SBOBobService_SetCurrencyRate` com um usuário do SAP próprio para isso (Moedas › Configuração; senha cifrada como as demais).
+- **Taxa de cada dia:** *PTAX do próprio dia* (padrão; sai por volta das 13h, então a agenda começa às 13:30) ou *PTAX do dia útil anterior* (D+1, a taxa já existe desde 0h).
+- **Fins de semana e feriados:** repete a última PTAX publicada (desligável). Dia útil sem PTAX até o horário limite (padrão 18:00) é tratado como feriado.
+- **Taxa já lançada à mão no SAP:** mantida e marcada como "Mantida", a menos que *Sobrescrever* esteja ligado.
+- **Recuperação:** cada execução confere os últimos 7 dias; dias com o portal fora do ar são preenchidos na execução seguinte.
+- **Agenda:** a partir do horário, roda até concluir o dia, com nova tentativa a cada 30 min. `MOEDAS_SCHEDULER=0` desliga. Histórico em `data/moedas/<empresa>/`; execução manual registrada no `audit.log`.
 
 ## Assistente de IA (MCP)
 

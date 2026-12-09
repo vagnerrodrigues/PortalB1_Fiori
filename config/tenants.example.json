@@ -10,6 +10,7 @@
       "despesas",
       "parceiros",
       "relatorios",
+      "moedas",
       "ia"
     ],
     "moduleAccess": {

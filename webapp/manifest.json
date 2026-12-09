@@ -224,6 +224,11 @@
           "target": "beto.inbox"
         },
         {
+          "name": "moedas.rates",
+          "pattern": "moedas",
+          "target": "moedas.rates"
+        },
+        {
           "name": "ia.connect",
           "pattern": "assistente-ia",
           "target": "ia.connect"
@@ -378,6 +383,11 @@
         "beto.inbox": {
           "id": "betoInbox",
           "name": "modules.beto.view.Inbox",
+          "level": 2
+        },
+        "moedas.rates": {
+          "id": "moedasRates",
+          "name": "modules.moedas.view.Rates",
           "level": 2
         }
       }

@@ -27,7 +27,7 @@ const { wrap, requireAjax, requireAuth, errorHandler } = require('./core/http');
 const MOCK = process.env.MOCK === '1';
 
 // ---------- Módulos registrados ----------
-const registry = ['compras', 'despesas', 'parceiros', 'relatorios', 'ia', 'beto', 'admin'].map((id) => require(`./modules/${id}`));
+const registry = ['compras', 'despesas', 'parceiros', 'relatorios', 'moedas', 'ia', 'beto', 'admin'].map((id) => require(`./modules/${id}`));
 
 // ---------- Empresas (multi-tenant) ----------
 function loadTenants() {
@@ -42,7 +42,7 @@ function loadTenants() {
       // comprador (depto 4) vê as telas de comprador de Compras (cotação, ofertas, pedidos, contratos)
       // almoxarife (depto 5) só vê Compras > Recebimento de mercadorias (+ solicitação e aprovações)
       moduleAccess: { compras: { departments: [1, 2, 4, 5], buyers: { departments: [4] }, receivers: { departments: [5] } }, parceiros: { departments: [2, 3] },
-        beto: { departments: [2, 4], deciders: { departments: [4] } } } // Beto: comprador decide; aprovador (superusuário) administra
+        beto: { departments: [2, 4], deciders: { departments: [4] } }, moedas: { departments: [4] } } // Beto: comprador decide; aprovador (superusuário) administra
     }];
   }
   const file = process.env.TENANTS_FILE || path.join(__dirname, '..', 'config', 'tenants.json');

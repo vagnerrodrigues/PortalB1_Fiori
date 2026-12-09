@@ -104,7 +104,7 @@ async function main() {
     ok('comercial vê Despesas + Parceiros + Relatórios; Compras bloqueado (403)');
 
     const meA = await call('GET', '/api/me', null, apr);
-    assert.deepStrictEqual(meA.json.modules.map((m) => m.id), ['compras', 'despesas', 'parceiros', 'relatorios', 'beto', 'admin']);
+    assert.deepStrictEqual(meA.json.modules.map((m) => m.id), ['compras', 'despesas', 'parceiros', 'relatorios', 'moedas', 'beto', 'admin']);
     ok('superusuário vê todos os módulos (inclui Beto e Configurações)');
 
     // ---------- Parceiros ----------

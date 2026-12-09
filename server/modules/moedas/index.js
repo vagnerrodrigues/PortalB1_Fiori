@@ -1,28 +1,30 @@
 'use strict';
 /**
  * Módulo "Moedas": câmbio PTAX do Banco Central gravado no SAP B1 todos os dias.
- * Opt-in: a empresa lista "moedas" em tenants.json -> modules (sempre ligado no modo demonstração).
- * Ver a tela: quem tem acesso ao módulo. Configurar e executar: superusuário do B1 ou moduleAccess.moedas.admins.users.
+ * Disponível em todas as empresas para administradores: superusuário do B1 ou tenants.json > moduleAccess.moedas.users.
+ * Só grava no SAP depois de configurado (usuário + atualização automática) ou com "Atualizar agora".
  */
 const express = require('express');
 const engine = require('./engine');
 const scheduler = require('./scheduler');
 
 const isAdmin = (req) => !!req.session.user.superuser ||
-  (((req.tenant.moduleAccess || {}).moedas || {}).admins || {}).users?.includes(req.session.user.userCode) || false;
+  (((req.tenant.moduleAccess || {}).moedas || {}).users || []).includes(req.session.user.userCode);
 
 module.exports = {
   id: 'moedas',
   title: 'Moedas',
   description: 'Câmbio PTAX do Banco Central atualizado no SAP',
-  enabledWhen: (tenant) => tenant.serviceLayerUrl === 'mock://' || (Array.isArray(tenant.modules) && tenant.modules.includes('moedas')),
+  // Vem ligado em todas as empresas, visível só para administradores (superusuário do B1 ou moduleAccess.moedas.users).
+  // Nada é gravado no SAP até alguém configurar o usuário e ligar a atualização automática (ou clicar em Atualizar agora).
+  adminOnly: true,
   tiles: [
     { id: 'rates', title: 'Moedas', subtitle: 'Câmbio PTAX do Banco Central', icon: 'sap-icon://currency', route: 'moedas.rates' }
   ],
 
   createRouter({ mock, wrap, audit, tenants = [] }) {
     const r = express.Router();
-    scheduler.start({ tenants, mock, isEnabled: (t) => module.exports.enabledWhen(t) });
+    scheduler.start({ tenants, mock, isEnabled: () => true });
     const adminOnly = (req, res, next) => (isAdmin(req) ? next() : res.status(403).json({ error: 'Só administradores podem alterar ou executar a atualização de moedas' }));
 
     r.get('/status', wrap(async (req, res) => {

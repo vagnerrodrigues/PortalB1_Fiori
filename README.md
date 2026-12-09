@@ -18,7 +18,7 @@ SAPUI5 (webapp/)  →  Núcleo Node (server/)  →  Service Layer B1  →  HANA 
 | **Parceiros de negócio** | Consulta de clientes/fornecedores/leads (nome, código ou CNPJ/CPF), detalhe com endereços e contatos, cadastro de Lead com consulta à Receita e bloqueio de duplicidade | BusinessPartners (OCRD), BPFiscalTaxIDCollection (CRD7), BPAddresses (CRD1), ContactEmployees (OCPR) |
 | **Despesas** | Prestação de contas/reembolso: data, categoria, descrição, valor, centro de custo e comprovantes. Vai como solicitação de compra de **serviço**, com conta contábil por categoria, pelo mesmo procedimento de autorização de Compras | PurchaseRequests (DocType dDocument_Service), Attachments2 |
 | **Relatórios** | Catálogo com filtros, totais e exportação CSV (Excel pt-BR). Relatórios extras por cliente via JSON, sem programar | SQLQueries (consulta registrada no B1, só SELECT) |
-| **Moedas** (opt-in) | Busca a PTAX do Banco Central todo dia e grava a taxa de câmbio no SAP (USD e outras moedas) | SBOBobService_SetCurrencyRate / GetCurrencyRate (ORTT), Currencies (OCRN) |
+| **Moedas** (administradores) | Busca a PTAX do Banco Central todo dia e grava a taxa de câmbio no SAP (USD e outras moedas) | SBOBobService_SetCurrencyRate / GetCurrencyRate (ORTT), Currencies (OCRN) |
 
 Relatórios padrão: contas a receber em aberto, contas a pagar em aberto, vendas por cliente, compras por fornecedor, solicitações em aberto, estoque por depósito.
 
@@ -102,7 +102,7 @@ Módulo `beto` (`server/modules/beto`, tela *Beto* no menu). Arquitetura complet
 
 ## Moedas — câmbio PTAX no SAP
 
-Opt-in: inclua `"moedas"` em `tenants.json > modules`. Ver a tela: quem tem acesso ao módulo (`moduleAccess.moedas`). Configurar e executar: superusuário do B1 ou `moduleAccess.moedas.admins.users`.
+Vem em todas as empresas, visível só para administradores: superusuário do B1 ou usuários listados em `tenants.json > moduleAccess.moedas.users`. Nada é gravado no SAP até configurar o usuário e ligar a atualização automática (ou clicar em *Atualizar agora*).
 
 - **Fonte:** API pública PTAX do Banco Central (`olinda.bcb.gov.br`), boletim de **fechamento**, cotação de **venda** (ou compra). O servidor do portal precisa de saída HTTPS para esse endereço.
 - **Gravação:** `SBOBobService_SetCurrencyRate` com um usuário do SAP próprio para isso (Moedas › Configuração; senha cifrada como as demais).

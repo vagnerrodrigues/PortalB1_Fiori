@@ -41,7 +41,8 @@ const VENDORS = [
 
 const db = {
   pr: [], pq: [], po: [], gr: [], drafts: [], approvals: [], agreements: [],
-  seq: { pr: 100, pq: 300, po: 700, gr: 900, draft: 500, appr: 1, agr: 10 }
+  seq: { pr: 100, pq: 300, po: 700, gr: 900, draft: 500, appr: 1, agr: 10 },
+  flags: { noAttachmentFolder: false }
 };
 // Controle de lote / série na demonstração
 const BATCH_ITEMS = ['ES-0010', 'MP-0001'];
@@ -231,9 +232,24 @@ async function openRequestLines() {
   return out.sort((a, b) => b.prEntry - a.prEntry);
 }
 
+// Simula a pasta de anexos do SAP não configurada (mensagem 131-102): copiar de solicitação com anexo falha
+const ATTACH_ERR = 'The attachments folder is not defined, or it has been changed or removed. [Message 131-102]';
+function checkAttachmentFolder(lines) {
+  if (!db.flags.noAttachmentFolder) return;
+  const hit = lines.some((l) => {
+    const e = l.prEntry || (l.baseKind === 'pr' && l.baseEntry);
+    const pr = e && db.pr.find((d) => d.entry === Number(e));
+    return pr && pr.attachmentEntry;
+  });
+  if (hit) throw new SLError(400, -131102, ATTACH_ERR);
+}
+
 async function createQuotation(_t, _c, p) {
+  if (!p.unlinked) checkAttachmentFolder(p.lines);
   const user = { userCode: 'portal', userName: 'Portal', internalKey: 0 };
   const lines = p.lines.map((l) => {
+    if (p.unlinked) return { itemCode: l.itemCode, quantity: l.quantity, unitPrice: 0, requiredDate: l.requiredDate, warehouse: l.warehouse, costCenter: l.costCenter,
+      freeText: l.prEntry ? `Solic. ${l.prDocNum || l.prEntry}` : l.freeText };
     if (!l.prEntry) return { ...l, unitPrice: 0 };
     const pr = db.pr.find((d) => d.entry === Number(l.prEntry));
     const src = pr && pr.lines[Number(l.prLine)];
@@ -273,6 +289,7 @@ async function cancelDoc(_t, _c, kind, entry) {
 }
 
 async function createPurchaseOrder(_t, _c, user, p) {
+  checkAttachmentFolder(p.lines);
   const lines = p.lines.map((l) => (l.baseEntry ? { ...l, baseType: l.baseKind || 'pq' } : l));
   return create('po', user, { ...p, lines, requiredDate: p.dueDate });
 }

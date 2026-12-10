@@ -440,6 +440,7 @@ sap.ui.define([
         this._order.close();
         var sMsg = r.source === "draft" ? this.text(r.mode === "merged" ? "consOrderPendingMerged" : "consOrderPending", [r.entry])
           : this.text(r.mode === "merged" ? "consOrderDoneMerged" : "consOrderDone", [r.docNum, r.docLines, r.requests.length]);
+        if (r.unlinked && r.mode === "linked") { sMsg += "\n\n" + this.text("consOrderUnlinked"); }
         if (r.closeErrors && r.closeErrors.length) { sMsg += "\n\n" + this.text("consCloseErrors") + "\n" + r.closeErrors.join("\n"); }
         MessageBox[r.closeErrors && r.closeErrors.length ? "warning" : "success"](sMsg, {
           actions: [this.text("consOpenOrder"), MessageBox.Action.CLOSE],

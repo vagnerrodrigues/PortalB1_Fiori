@@ -402,4 +402,8 @@ module.exports = {
   '{0} (solicitação {1}): em linha única por item, peça a quantidade em aberto inteira ({2} de {3})': { en: '{0} (request {1}): in one line per item, order the whole open quantity ({2} of {3})', es: '{0} (solicitud {1}): en una línea por artículo, pida toda la cantidad abierta ({2} de {3})' },
   '{0} (solicitação {1}) já está no pedido em aprovação (rascunho {2})': { en: '{0} (request {1}) is already in an order awaiting approval (draft {2})', es: '{0} (solicitud {1}) ya está en un pedido en aprobación (borrador {2})' },
   'Solicitação {0}: não foi possível baixar no SAP ({1}). Encerre a linha manualmente.': { en: 'Request {0}: could not be closed in SAP ({1}). Close the line manually.', es: 'Solicitud {0}: no se pudo cerrar en SAP ({1}). Cierre la línea manualmente.' },
+  '{0}: contrato {1} não está vigente': { en: '{0}: agreement {1} is not active', es: '{0}: el contrato {1} no está vigente' },
+  '{0}: o contrato {1} é de outro fornecedor ({2})': { en: '{0}: agreement {1} belongs to another supplier ({2})', es: '{0}: el contrato {1} es de otro proveedor ({2})' },
+  '{0}: item fora do contrato {1}': { en: '{0}: item not in agreement {1}', es: '{0}: artículo fuera del contrato {1}' },
+  '{0}: o contrato {1} tem saldo de {2} e o pedido usa {3}': { en: '{0}: agreement {1} has a balance of {2} and the order uses {3}', es: '{0}: el contrato {1} tiene saldo de {2} y el pedido usa {3}' },
 };

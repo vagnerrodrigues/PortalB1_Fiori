@@ -77,6 +77,8 @@ Ações:
 - **Cotar com fornecedores:** abre a nova cotação online com as linhas escolhidas e os fornecedores que já venderam os itens. Itens iguais de solicitações diferentes aparecem somados para o fornecedor.
 - **Gerar pedido consolidado:** um Pedido de compra no SAP com uma linha por linha de solicitação (`BaseType 1470000113 / BaseEntry / BaseLine`) e o preço negociado pelo comprador (`UnitPrice`). As solicitações são baixadas pelo próprio B1 e a aprovação segue o procedimento de autorização. Linha que já está numa cotação online ativa não vai para pedido direto (o pedido sai pela cotação).
 
+**Contrato guarda-chuva no pedido consolidado:** ao escolher o fornecedor, o portal procura os contratos vigentes dele. Item coberto vem marcado *Consumir contrato N (saldo X)*: a linha leva `AgreementNo`/`AgreementRowNumber` (junto com o vínculo da solicitação) e o preço do contrato. O servidor confere contrato vigente, mesmo fornecedor, item no contrato e saldo para a quantidade somada do item. Contrato sem saldo suficiente aparece como aviso e o item vai sem contrato.
+
 **Como as linhas vão para o pedido** (`tenants.json → defaults.consolidation.lineMode`):
 
 | Modo | No pedido do SAP | Baixa das solicitações | Centro de custo |

@@ -434,13 +434,17 @@ module.exports = {
       const v = consolidation.validateOrder({ ...p, mode }, open);
       v.lines.filter((l) => l.inRfq).forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está na cotação nº ${l.inRfq}: gere o pedido pela cotação`));
       v.lines.filter((l) => l.inOrder).forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está no pedido em aprovação (rascunho ${l.inOrder})`));
+      if (!v.errors.length && v.lines.some((l) => l.agreementNo)) {
+        const ags = await b1.listAgreements(req.tenant, req.session.ctx, { activeOnly: true });
+        v.errors.push(...consolidation.applyAgreements(v.lines, ags, String(p.cardCode)));
+      }
       if (v.errors.length) return res.status(400).json({ error: v.errors.join('; '), errors: v.errors });
       const nums = [...new Set(v.lines.map((l) => l.prDocNum))].sort((a, b) => a - b);
       const comments = (String(p.comments || '').trim() || `Pedido consolidado (Portal) - Solicitações ${nums.join(', ')}`).slice(0, 254);
       const docLines = mode === 'merged'
         ? consolidation.mergeLines(v.lines, p.dueDate).map(({ sources, ...l }) => l)
         : v.lines.map((l) => ({ baseKind: 'pr', baseEntry: l.prEntry, baseLine: l.prLine, quantity: l.quantity, unitPrice: l.unitPrice,
-          shipDate: l.shipDate || p.dueDate }));
+          shipDate: l.shipDate || p.dueDate, agreementNo: l.agreementNo || undefined, agreementLine: l.agreementNo ? l.agreementLine : undefined }));
       const result = await b1.createPurchaseOrder(req.tenant, req.session.ctx, req.session.user, {
         cardCode: String(p.cardCode), branch: v.branch, dueDate: p.dueDate, numAtCard: String(p.numAtCard || '').slice(0, 100) || undefined,
         comments, lines: docLines
@@ -454,7 +458,8 @@ module.exports = {
       } else if (mode === 'merged') {
         closeErrors = await closeSources(req, sources);
       }
-      audit(req, 'PO_CONSOLIDATE', { ...result, mode, cardCode: p.cardCode, requests: nums, lines: v.lines.length, docLines: docLines.length, closeErrors });
+      const agreements = [...new Set(v.lines.map((l) => l.agreementNo).filter(Boolean))];
+      audit(req, 'PO_CONSOLIDATE', { ...result, mode, agreements, cardCode: p.cardCode, requests: nums, lines: v.lines.length, docLines: docLines.length, closeErrors });
       if (result.source === 'draft') notify.approvalRequested(req, b1, result.entry);
       res.status(201).json({ ...result, mode, requests: nums, lines: v.lines.length, docLines: docLines.length, closeErrors });
     }));

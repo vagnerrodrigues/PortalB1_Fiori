@@ -4,7 +4,7 @@
     <content>
       <HBox class="sapUiSmallMarginBeginEnd sapUiSmallMarginTop" visible="{= ${ord>/lineMode} === 'choose' }" alignItems="Center" wrap="Wrap">
         <Label text="{i18n>consModeLabel}" class="sapUiSmallMarginEnd" />
-        <SegmentedButton selectedKey="{ord>/mode}">
+        <SegmentedButton selectedKey="{ord>/mode}" width="20rem">
           <items>
             <SegmentedButtonItem key="linked" text="{i18n>consModeLinked}" icon="sap-icon://chain-link" />
             <SegmentedButtonItem key="merged" text="{i18n>consModeMerged}" icon="sap-icon://combine" />
@@ -44,11 +44,14 @@
             <VBox>
               <ObjectIdentifier title="{ord>itemName}" text="{ord>itemCode}" />
               <Text text="{ord>originText}" class="pbConsMuted" />
+              <CheckBox selected="{ord>useAgreement}" visible="{= !!${ord>agreement} }" select=".onUseAgreement"
+                text="{ord>agreementText}" enabled="{= !!${ord>agreement} &amp;&amp; ${ord>agreement/covers} }" />
+              <ObjectStatus text="{ord>agreementWarn}" state="Warning" visible="{= !!${ord>agreementWarn} }" />
             </VBox>
             <ObjectNumber number="{path: 'ord>quantity', formatter: '.fmtQty'}" unit="{ord>uom}" />
             <VBox alignItems="End">
               <Input value="{path: 'ord>unitPrice', type: 'Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 4}}" textAlign="End"
-                change=".onOrderRecalc" valueState="{= ${ord>unitPrice} > 0 ? 'None' : 'Warning' }" />
+                change=".onOrderRecalc" valueState="{= ${ord>unitPrice} > 0 ? 'None' : 'Warning' }" editable="{= !${ord>useAgreement} }" />
               <Text text="{ord>priceHint}" visible="{= !!${ord>priceHint} }" class="pbConsMuted" />
             </VBox>
             <ObjectNumber number="{path: 'ord>total', formatter: '.formatter.money'}" />

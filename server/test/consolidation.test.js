@@ -75,6 +75,14 @@ function unit() {
   assert.deepStrictEqual(merged.map((l) => [l.itemCode, l.quantity, l.warehouse, l.costCenter || null, l.freeText, l.sources.length]),
     [['A', 150, '01', null, 'Solic. 1001, 1002', 2], ['A', 100, '02', 'ADM', 'Solic. 1007', 1]]);
   ok('linha única por item: soma as solicitações, separa por depósito, centro de custo só se for o mesmo, origem no texto da linha');
+
+  const ags = [{ agreementNo: 77, cardCode: 'V2', cardName: 'Vend 2', lines: [{ lineNum: 0, itemCode: 'B', openQty: 12, unitPrice: 4.5 }] }];
+  const lb = () => [{ ...open[3], quantity: 10, unitPrice: 9, agreementNo: 77, agreementLine: null }, { ...open[4], quantity: 5, unitPrice: 9, agreementNo: 77, agreementLine: null }];
+  assert.ok(cons.applyAgreements(lb(), ags, 'V2').some((e) => /saldo de 12 e o pedido usa 15/.test(e)), 'saldo do contrato somado por item');
+  assert.ok(cons.applyAgreements(lb(), ags, 'V9').some((e) => /outro fornecedor/.test(e)));
+  const okLines = lb().slice(0, 1);
+  assert.deepStrictEqual([cons.applyAgreements(okLines, ags, 'V2'), okLines[0].unitPrice, okLines[0].agreementLine], [[], 4.5, 0]);
+  ok('contrato no pedido consolidado: do mesmo fornecedor, com o item e saldo para a soma; preço passa a ser o do contrato');
 }
 
 async function api() {
@@ -124,6 +132,22 @@ async function api() {
       lines: [{ prEntry: g.lines[0].prEntry, prLine: g.lines[0].prLine }] }, buy);
     assert.strictEqual(again.status, 400);
     ok('pedido consolidado: 1 pedido, 3 linhas com vínculo à solicitação, preço do comprador, solicitações baixadas');
+
+    // Consumindo contrato guarda-chuva (demo: contrato da EPI Brasil com o item MC-0101)
+    const gc = after.groups.find((x) => x.itemCode === 'MC-0101');
+    assert.ok(gc.agreement && gc.suggestion === 'agreement');
+    const agBefore = (await call('GET', `/api/m/compras/agreements/${gc.agreement.agreementNo}`, null, buy)).json.lines.find((l) => l.itemCode === 'MC-0101');
+    const wrongVendor = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0001', dueDate: day(10),
+      lines: gc.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, unitPrice: 1, agreementNo: gc.agreement.agreementNo })) }, buy);
+    assert.ok(wrongVendor.status === 400 && /outro fornecedor/.test(wrongVendor.json.error));
+    const withAg = await call('POST', '/api/m/compras/consolidation/order', { cardCode: gc.agreement.cardCode, dueDate: day(10),
+      lines: gc.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, unitPrice: 99, agreementNo: gc.agreement.agreementNo })) }, buy);
+    assert.strictEqual(withAg.status, 201, JSON.stringify(withAg.json));
+    const poAg = (await call('GET', `/api/m/compras/docs/po/${withAg.json.source}/${withAg.json.entry}`, null, buy)).json;
+    assert.ok(poAg.lines.every((l) => l.agreementNo === gc.agreement.agreementNo && l.unitPrice === gc.agreement.unitPrice && l.baseType === 'pr'));
+    const agAfter = (await call('GET', `/api/m/compras/agreements/${gc.agreement.agreementNo}`, null, buy)).json.lines.find((l) => l.itemCode === 'MC-0101');
+    assert.strictEqual(agAfter.usedQty - agBefore.usedQty, gc.quantity);
+    ok(`pedido consolidado consumindo o contrato ${gc.agreement.agreementNo}: vínculo com solicitação e contrato, preço do contrato, saldo consumido`);
 
     // Linha única por item (tenant demo: lineMode "choose")
     assert.strictEqual(after.options.lineMode, 'choose');
@@ -205,7 +229,12 @@ function slShape() {
       const body = calls.find((c) => c.p === '/PurchaseOrders').body;
       assert.deepStrictEqual(body.DocumentLines[0], { BaseType: 1470000113, BaseEntry: 40, BaseLine: 1, Quantity: 5, ShipDate: undefined, UnitPrice: 9.9 });
       assert.strictEqual(body.DocumentLines[1].BaseEntry, 41);
-      ok('Service Layer: um pedido com linhas copiadas de várias solicitações (BaseType 1470000113) e preço informado');
+      calls.length = 0;
+      await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20',
+        lines: [{ baseKind: 'pr', baseEntry: 42, baseLine: 0, quantity: 3, unitPrice: 4.5, agreementNo: 77, agreementLine: 1 }] });
+      assert.deepStrictEqual(calls.find((c) => c.p === '/PurchaseOrders').body.DocumentLines[0],
+        { BaseType: 1470000113, BaseEntry: 42, BaseLine: 0, Quantity: 3, ShipDate: undefined, UnitPrice: 4.5, AgreementNo: 77, AgreementRowNumber: 1 });
+      ok('Service Layer: um pedido com linhas copiadas de várias solicitações (BaseType 1470000113), preço informado e contrato (AgreementNo)');
 
       await proc.closeRequestLines({ id: 't' }, {}, 40, [0, 1], { all: true });
       await proc.closeRequestLines({ id: 't' }, {}, 41, [2]);

@@ -245,7 +245,9 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
       BaseType: Number(KINDS[l.baseKind || 'pq'].obj), BaseEntry: Number(l.baseEntry), BaseLine: Number(l.baseLine),
       Quantity: l.quantity ? Number(l.quantity) : undefined, ShipDate: l.shipDate || undefined,
       // Da solicitação (mesa de consolidação) o preço vem do comprador; da oferta, vale o preço da oferta
-      ...(l.baseKind === 'pr' && l.unitPrice !== undefined && l.unitPrice !== null && l.unitPrice !== '' ? { UnitPrice: Number(l.unitPrice) } : {})
+      ...(l.baseKind === 'pr' && l.unitPrice !== undefined && l.unitPrice !== null && l.unitPrice !== '' ? { UnitPrice: Number(l.unitPrice) } : {}),
+      // Pedido consolidado consumindo contrato guarda-chuva: vínculo com a solicitação + com o contrato
+      ...(l.agreementNo ? { AgreementNo: Number(l.agreementNo), AgreementRowNumber: l.agreementLine !== undefined && l.agreementLine !== null ? Number(l.agreementLine) : undefined } : {})
     } : {
       ItemCode: l.itemCode,
       Quantity: Number(l.quantity),

@@ -329,6 +329,7 @@ sap.ui.define([
         }.bind(this))
       });
       this.onOrderRecalc();
+      this._loadOrderAgreements(oBest ? oBest.cardCode : "");
       var p = this._order ? Promise.resolve(this._order) : this.loadFragment({ name: "portal.b1.modules.compras.view.fragments.ConsolidationOrder" })
         .then(function (dlg) { this._order = dlg; return dlg; }.bind(this));
       p.then(function (dlg) { dlg.open(); });
@@ -352,6 +353,41 @@ sap.ui.define([
       return ((this.getModel("cons").getProperty("/options") || {}).lineMode) || "linked";
     },
 
+    /** Contratos vigentes do fornecedor do pedido: item coberto vem marcado para consumir o contrato (preço do contrato). */
+    _loadOrderAgreements: function (sCard) {
+      var oOrd = this.getModel("ord");
+      var aItems = oOrd.getProperty("/items") || [];
+      aItems.forEach(function (it) { it.agreement = null; it.useAgreement = false; it.agreementText = ""; it.agreementWarn = ""; });
+      oOrd.refresh();
+      if (!sCard) { return; }
+      this.api.get("/api/m/compras/agreements?active=1&cardCode=" + encodeURIComponent(sCard)).then(function (a) {
+        if (oOrd.getProperty("/cardCode") !== sCard) { return; }
+        aItems.forEach(function (it) {
+          var hit = null;
+          (a || []).forEach(function (ag) {
+            (ag.lines || []).forEach(function (l) {
+              if (l.itemCode === it.itemCode && l.openQty > 0 && (!hit || l.openQty > hit.openQty)) {
+                hit = { no: ag.agreementNo, line: l.lineNum, price: l.unitPrice, openQty: l.openQty, covers: l.openQty >= it.quantity - 1e-9 };
+              }
+            });
+          });
+          if (!hit) { return; }
+          it.agreement = hit;
+          it.agreementText = this.text("consUseAgreement", [hit.no, qty(hit.openQty)]);
+          it.agreementWarn = hit.covers ? "" : this.text("consAgreementShort", [hit.no, qty(hit.openQty)]);
+          it.useAgreement = hit.covers;
+          if (it.useAgreement && hit.price) { it.unitPrice = hit.price; }
+        }.bind(this));
+        this.onOrderRecalc();
+      }.bind(this)).catch(function () {});
+    },
+
+    onUseAgreement: function (oEvent) {
+      var it = oEvent.getSource().getBindingContext("ord").getObject();
+      if (it.useAgreement && it.agreement && it.agreement.price) { it.unitPrice = it.agreement.price; }
+      this.onOrderRecalc();
+    },
+
     onVendorSuggest: function (oEvent) {
       this.suggest("/api/m/compras/vendors?q=" + encodeURIComponent(oEvent.getParameter("suggestValue")), this.getModel("md"), "/vendorSuggest");
     },
@@ -367,9 +403,10 @@ sap.ui.define([
       // Troca de fornecedor: reaplica o preço conhecido desse fornecedor (contrato ou último pedido)
       oOrd.getProperty("/items").forEach(function (it) { it.unitPrice = this._priceFor(it.group, v.cardCode); }.bind(this));
       this.onOrderRecalc();
+      this._loadOrderAgreements(v.cardCode);
     },
 
-    onVendorTyped: function () { this.getModel("ord").setProperty("/cardCode", ""); },
+    onVendorTyped: function () { this.getModel("ord").setProperty("/cardCode", ""); this._loadOrderAgreements(""); },
 
     onOrderRecalc: function () {
       var oOrd = this.getModel("ord");
@@ -394,7 +431,9 @@ sap.ui.define([
       };
       d.items.forEach(function (it) {
         it.lines.forEach(function (l) {
-          oPayload.lines.push({ prEntry: l.prEntry, prLine: l.prLine, quantity: l.quantity, unitPrice: Number(it.unitPrice) });
+          oPayload.lines.push({ prEntry: l.prEntry, prLine: l.prLine, quantity: l.quantity, unitPrice: Number(it.unitPrice),
+            agreementNo: it.useAgreement && it.agreement ? it.agreement.no : undefined,
+            agreementLine: it.useAgreement && it.agreement ? it.agreement.line : undefined });
         });
       });
       this.busy(this.api.post("/api/m/compras/consolidation/order", oPayload)).then(function (r) {

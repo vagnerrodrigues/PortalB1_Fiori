@@ -228,7 +228,9 @@ function validateOrder(p, openLines, today = iso(new Date())) {
     else if (qty > o.quantity + 1e-9) e.push(`${o.itemName || o.itemCode}: pedindo ${qty}, mas a solicitação ${o.prDocNum} só tem ${o.quantity} em aberto`);
     if (x.unitPrice !== undefined && x.unitPrice !== null && x.unitPrice !== '' && !(Number(x.unitPrice) >= 0)) e.push(`Linha ${i + 1}: preço inválido`);
     if (x.shipDate && (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.shipDate)) || isNaN(Date.parse(x.shipDate)))) e.push(`Linha ${i + 1}: data de entrega inválida`);
-    lines.push({ ...o, quantity: qty, unitPrice: x.unitPrice === '' || x.unitPrice === undefined ? null : x.unitPrice, shipDate: x.shipDate || null });
+    if (x.agreementNo !== undefined && x.agreementNo !== null && x.agreementNo !== '' && !/^\d+$/.test(String(x.agreementNo))) e.push(`Linha ${i + 1}: contrato inválido`);
+    lines.push({ ...o, quantity: qty, unitPrice: x.unitPrice === '' || x.unitPrice === undefined ? null : x.unitPrice, shipDate: x.shipDate || null,
+      agreementNo: x.agreementNo ? Number(x.agreementNo) : null, agreementLine: x.agreementNo && x.agreementLine !== undefined && x.agreementLine !== null ? Number(x.agreementLine) : null });
   });
   if (p.mode === 'merged') {
     // Linha única: a solicitação é baixada inteira pelo portal, então não dá para atender só parte da linha
@@ -243,13 +245,37 @@ function validateOrder(p, openLines, today = iso(new Date())) {
 }
 
 /**
+ * Consumo de contrato guarda-chuva no pedido consolidado: o contrato precisa estar ativo, ser do fornecedor do
+ * pedido, ter o item e saldo para a quantidade somada do item. O preço da linha passa a ser o do contrato.
+ * Devolve os erros; ajusta agreementLine/unitPrice nas linhas válidas.
+ */
+function applyAgreements(lines, agreements, cardCode) {
+  const e = [];
+  const used = new Map();
+  lines.filter((l) => l.agreementNo).forEach((l) => {
+    const ag = (agreements || []).find((a) => Number(a.agreementNo) === Number(l.agreementNo));
+    const name = l.itemName || l.itemCode;
+    if (!ag) { e.push(`${name}: contrato ${l.agreementNo} não está vigente`); return; }
+    if (ag.cardCode !== cardCode) { e.push(`${name}: o contrato ${l.agreementNo} é de outro fornecedor (${ag.cardName || ag.cardCode})`); return; }
+    const al = (ag.lines || []).find((x) => x.itemCode === l.itemCode && (l.agreementLine === null || Number(x.lineNum) === Number(l.agreementLine)));
+    if (!al) { e.push(`${name}: item fora do contrato ${l.agreementNo}`); return; }
+    const k = `${ag.agreementNo}:${al.lineNum}`;
+    used.set(k, (used.get(k) || 0) + Number(l.quantity));
+    if (used.get(k) > Number(al.openQty) + 1e-9) e.push(`${name}: o contrato ${l.agreementNo} tem saldo de ${al.openQty} e o pedido usa ${round4(used.get(k))}`);
+    l.agreementLine = Number(al.lineNum);
+    if (al.unitPrice !== null && al.unitPrice !== undefined) l.unitPrice = Number(al.unitPrice);
+  });
+  return [...new Set(e)];
+}
+
+/**
  * Linhas do pedido em "linha única por item": junta por item + depósito (o recebimento entra num depósito só por linha).
  * Centro de custo só vai quando é o mesmo em todas as solicitações do grupo. As solicitações de origem vão no texto da linha.
  */
 function mergeLines(lines, dueDate) {
   const groups = new Map();
   lines.forEach((l) => {
-    const k = `${l.itemCode}|${l.warehouse || ''}`;
+    const k = `${l.itemCode}|${l.warehouse || ''}|${l.agreementNo || ''}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(l);
   });
@@ -263,9 +289,10 @@ function mergeLines(lines, dueDate) {
       warehouse: ls[0].warehouse || undefined, costCenter: ccs.length === 1 && ccs[0] ? ccs[0] : undefined,
       shipDate: dueDate,
       freeText: `Solic. ${nums.join(', ')}`.slice(0, 100),
+      agreementNo: ls[0].agreementNo || undefined, agreementLine: ls[0].agreementNo ? ls[0].agreementLine : undefined,
       sources: ls.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, prDocNum: l.prDocNum }))
     };
   });
 }
 
-module.exports = { build, validateOrder, mergeLines, priceStats, agreementFor, DEFAULTS, LINE_MODES };
+module.exports = { build, validateOrder, applyAgreements, mergeLines, priceStats, agreementFor, DEFAULTS, LINE_MODES };

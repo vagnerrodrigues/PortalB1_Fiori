@@ -92,7 +92,8 @@ function loginRateLimit(req, res, next) {
 function describe(tenant, user) {
   return {
     user,
-    tenant: { id: tenant.id, name: tenant.name },
+    // environment: rótulo opcional do ambiente no cabeçalho (tenants.json, ex.: "Homologação"); vazio = produção
+    tenant: { id: tenant.id, name: tenant.name, environment: typeof tenant.environment === 'string' ? tenant.environment.slice(0, 24) : '' },
     branding: branding.forTenant(tenant),
     mock: MOCK,
     modules: access.modulesForUser(tenant, user, registry)

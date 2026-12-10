@@ -1,23 +1,22 @@
 <mvc:View controllerName="portal.b1.controller.App"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:tnt="sap.tnt" xmlns:core="sap.ui.core" displayBlock="true">
   <!--
-    Shell do portal: menu lateral de altura total (logo, navegação, ajuda) + cabeçalho global.
+    Shell do portal: menu lateral (marca, navegação agrupada, ajuda) + cabeçalho global claro.
     As telas continuam em <App id="app">. Na tela de login o shell some (classe pbNoShell).
+    Os itens do menu são montados no controller (_buildNav), em grupos, a partir dos módulos liberados ao usuário.
   -->
   <FlexBox id="shell" renderType="Bare" class="pbShell">
     <VBox id="aside" renderType="Bare" class="pbAside">
       <HBox renderType="Bare" class="pbBrand">
         <Image src="{= ${brand>/logoOnDark} || ${brand>/logo} }" class="pbBrandLogo" decorative="false" alt="{brand>/company}" press=".onHome" visible="{shell>/navExpanded}" />
         <Button icon="{= ${shell>/navExpanded} ? 'sap-icon://navigation-left-arrow' : 'sap-icon://navigation-right-arrow' }"
-          tooltip="{= ${shell>/navExpanded} ? ${i18n>shellCollapse} : ${i18n>shellExpand} }" press=".onToggleSide" class="pbCollapseBtn" />
+          tooltip="{= ${shell>/navExpanded} ? ${i18n>shellCollapse} : ${i18n>shellExpand} }" press=".onToggleSide" class="pbCollapseBtn"
+          ariaLabelledBy="sideNav" />
       </HBox>
-      <tnt:SideNavigation id="sideNav" class="pbSideNav" itemSelect=".onNavSelect" selectedKey="{shell>/selectedKey}" expanded="{shell>/navExpanded}">
+      <tnt:SideNavigation id="sideNav" class="pbSideNav" itemSelect=".onNavSelect" selectedKey="{shell>/selectedKey}" expanded="{shell>/navExpanded}"
+        ariaLabel="{i18n>shellMenu}">
         <tnt:item>
-          <tnt:NavigationList id="navList" items="{shell>/nav}">
-            <tnt:NavigationListItem key="{shell>key}" text="{shell>text}" icon="{shell>icon}" items="{path: 'shell>children', templateShareable: false}" expanded="false">
-              <tnt:NavigationListItem key="{shell>key}" text="{shell>text}" />
-            </tnt:NavigationListItem>
-          </tnt:NavigationList>
+          <tnt:NavigationList id="navList" />
         </tnt:item>
       </tnt:SideNavigation>
       <VBox renderType="Bare" class="pbHelp" visible="{= !!${brand>/supportUrl} &amp;&amp; ${shell>/navExpanded} }">
@@ -33,29 +32,28 @@
     </VBox>
     <Button class="pbScrim" press=".onToggleSide" tooltip="{i18n>shellMenu}" visible="{shell>/overlay}" />
     <VBox id="main" renderType="Bare" class="pbMain">
-      <OverflowToolbar class="pbTopbar" design="Transparent">
-        <Button icon="sap-icon://menu2" type="Transparent" press=".onToggleSide" tooltip="{i18n>shellMenu}" class="pbTopBtn">
+      <OverflowToolbar class="pbTopbar" design="Transparent" ariaLabelledBy="topTitle">
+        <Button icon="sap-icon://menu2" type="Transparent" press=".onToggleSide" tooltip="{i18n>shellMenu}" class="pbTopBtn" visible="{shell>/phone}">
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
         </Button>
-        <VBox class="pbTopTitle" renderType="Bare">
-          <Title text="{brand>/productName}" level="H1" wrapping="false" />
-          <Text text="{brand>/tagline}" wrapping="false" class="pbTopTagline" />
+        <Title id="topTitle" text="{brand>/productName}" level="H1" wrapping="false" class="pbTopProduct">
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="true" /></layoutData>
-        </VBox>
+        </Title>
+        <Text text="{session>/tenant/environment}" class="pbEnv" visible="{= !!${session>/tenant/environment} }" tooltip="{i18n>shellEnvHint}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Text>
+        <Text text="{i18n>shellDemo}" class="pbEnv pbEnvDemo" visible="{= !!${session>/mock} &amp;&amp; !${session>/tenant/environment} }" tooltip="{i18n>shellDemoHint}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Text>
         <ToolbarSpacer />
-        <VBox class="pbTopCompany" renderType="Bare" tooltip="{i18n>shellCompanyHint}">
-          <Text text="{i18n>company}" class="pbTopCaption" />
-          <Text text="{session>/tenant/name}" class="pbTopStrong" wrapping="false" />
-          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
-        </VBox>
-        <ToolbarSeparator class="pbTopSep" />
-        <Avatar initials="{path: 'session>/user/userName', formatter: '.initials'}" displaySize="XS" backgroundColor="Accent6" press=".onUserMenu" class="pbTopAvatar" tooltip="{i18n>shellProfile}">
-          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
-        </Avatar>
-        <Button id="userBtn" type="Transparent" text="{session>/user/userName}" icon="sap-icon://slim-arrow-down" iconFirst="false" press=".onUserMenu" class="pbTopUser" tooltip="{i18n>shellProfile}">
-          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
-        </Button>
-        <ToolbarSeparator class="pbTopSep" />
+        <HBox renderType="Bare" class="pbTopCompany" tooltip="{i18n>shellCompanyHint}">
+          <core:Icon src="sap-icon://building" class="pbTopCompanyIcon" decorative="true" />
+          <VBox renderType="Bare">
+            <Text text="{i18n>company}" class="pbTopCaption" />
+            <Text text="{session>/tenant/name}" class="pbTopStrong" wrapping="false" />
+          </VBox>
+          <layoutData><OverflowToolbarLayoutData priority="Low" /></layoutData>
+        </HBox>
         <Button id="bellBtn" icon="sap-icon://bell" type="Transparent" press=".onBell" class="pbTopBtn"
           tooltip="{= ${alerts>/total} ? ${i18n>shellAlerts} + ': ' + ${alerts>/total} : ${i18n>shellAlerts} }">
           <customData>
@@ -63,8 +61,20 @@
           </customData>
           <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
         </Button>
+        <Button icon="sap-icon://action-settings" type="Transparent" press=".onSettings" class="pbTopBtn" tooltip="{i18n>navSettings}"
+          visible="{shell>/isAdmin}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
+        <ToolbarSeparator class="pbTopSep" />
+        <Button id="userBtn" type="Transparent" press=".onUserMenu" class="pbTopUser" tooltip="{i18n>shellProfile}"
+          text="{session>/user/userName}" icon="sap-icon://slim-arrow-down" iconFirst="false">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
+        <Avatar initials="{path: 'session>/user/userName', formatter: '.initials'}" displaySize="XS" backgroundColor="Accent6" press=".onUserMenu" class="pbTopAvatar" tooltip="{i18n>shellProfile}">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Avatar>
       </OverflowToolbar>
-      <App id="app" class="pbPages" />
+      <App id="app" class="pbPages" autoFocus="false" />
     </VBox>
     <VBox id="chat" renderType="Bare" class="pbChat" visible="{shell>/chatAvailable}">
       <VBox renderType="Bare" class="pbChatInner">

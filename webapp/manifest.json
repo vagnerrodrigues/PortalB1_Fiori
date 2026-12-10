@@ -76,6 +76,15 @@
         },
         {
           "uri": "css/kpi.css"
+        },
+        {
+          "uri": "css/shell.css"
+        },
+        {
+          "uri": "css/home.css"
+        },
+        {
+          "uri": "css/tokens.css"
         }
       ]
     },

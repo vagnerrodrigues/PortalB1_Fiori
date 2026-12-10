@@ -244,6 +244,9 @@ function slShape() {
     if (p.startsWith('/Drafts?')) return { value: [] };
     if (method === 'POST' && p === '/PurchaseOrders') return { DocEntry: 70, DocNum: 9070 };
     if (method === 'POST' && p === '/PurchaseQuotations') return { DocEntry: 12, DocNum: 5012 };
+    if (method === 'GET' && p.startsWith('/PurchaseRequests(40)')) {
+      return { DocumentLines: [{ LineNum: 2, ItemCode: 'A1', Quantity: 5, TaxCode: 'C01', Usage: 9, CSTforCBS: '010', CSTforIBS: '010', CBSClassification: '000001', FreeText: null, DocumentLinesBinAllocations: [] }] };
+    }
     if (/\/List$/.test(p.split('?')[0])) throw new sl.SLError(400, -1, "Table 'OPOR' not accessible");
     if (p.startsWith('/SQLQueries(')) throw new sl.SLError(404, -1, 'not found');
     return {};
@@ -285,7 +288,15 @@ function slShape() {
         lines: [{ prEntry: 40, prDocNum: 1040, prLine: 2, itemCode: 'A1', quantity: 5, warehouse: '01' }] });
       const pqL = calls.find((c) => c.p === '/PurchaseQuotations').body.DocumentLines[0];
       assert.deepStrictEqual([pqL.BaseType, pqL.ItemCode, pqL.Quantity, pqL.WarehouseCode, pqL.FreeText], [undefined, 'A1', 5, '01', 'Solic. 1040']);
-      ok('Service Layer: oferta sem vínculo de base (fallback do 131-102) leva o item e a solicitação no texto da linha');
+      assert.deepStrictEqual([pqL.CSTforCBS, pqL.CSTforIBS, pqL.CBSClassification, pqL.TaxCode, pqL.Usage], ['010', '010', '000001', 'C01', 9]);
+      ok('Service Layer: oferta sem vínculo de base (fallback do 131-102) leva o item, a solicitação no texto e os campos fiscais da solicitação (CST CBS/IBS)');
+
+      calls.length = 0;
+      await proc.createPurchaseOrder({ id: 't', defaults: { lineDefaults: { CSTforCBS: '000', CSTforIBS: '000' } } }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20',
+        lines: [{ itemCode: 'A1', quantity: 5, unitPrice: 2, taxFrom: { prEntry: 40, prLine: 2 } }, { itemCode: 'B9', quantity: 1, unitPrice: 3 }] });
+      const poLs = calls.find((c) => c.p === '/PurchaseOrders').body.DocumentLines;
+      assert.deepStrictEqual([poLs[0].CSTforCBS, poLs[0].TaxCode, poLs[1].CSTforCBS, poLs[1].CSTforIBS, poLs[1].TaxCode], ['010', 'C01', '000', '000', undefined]);
+      ok('pedido sem base: campos fiscais da solicitação de origem; sem origem, os padrões da empresa (defaults.lineDefaults)');
 
       const h = await proc.itemPriceHistory({ id: 't' }, {}, { since: '2026-01-01' });
       assert.deepStrictEqual([h.mode, h.rows.length, h.rows[0].price, h.rows[0].date], ['odata', 1, 3.5, '2026-11-03']);

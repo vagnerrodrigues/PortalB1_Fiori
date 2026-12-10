@@ -405,7 +405,7 @@ module.exports = {
       const nums = [...new Set(v.lines.map((l) => l.prDocNum))].sort((a, b) => a - b);
       const comments = (String(p.comments || '').trim() || `Pedido consolidado (Portal) - Solicitações ${nums.join(', ')}`).slice(0, 254);
       const docLines = mode === 'merged'
-        ? consolidation.mergeLines(v.lines, p.dueDate).map(({ sources, ...l }) => l)
+        ? consolidation.mergeLines(v.lines, p.dueDate).map(({ sources, ...l }) => ({ ...l, taxFrom: sources[0] }))
         : v.lines.map((l) => ({ baseKind: 'pr', baseEntry: l.prEntry, baseLine: l.prLine, quantity: l.quantity, unitPrice: l.unitPrice,
           shipDate: l.shipDate || p.dueDate, agreementNo: l.agreementNo || undefined, agreementLine: l.agreementNo ? l.agreementLine : undefined }));
       const head = { cardCode: String(p.cardCode), branch: v.branch, dueDate: p.dueDate, numAtCard: String(p.numAtCard || '').slice(0, 100) || undefined, comments };
@@ -422,7 +422,8 @@ module.exports = {
         result = await b1.createPurchaseOrder(req.tenant, req.session.ctx, req.session.user, { ...head, lines: v.lines.map((l) => ({
           itemCode: l.itemCode, quantity: l.quantity, unitPrice: l.unitPrice ?? undefined, shipDate: l.shipDate || p.dueDate,
           warehouse: l.warehouse || undefined, costCenter: l.costCenter || undefined, freeText: `Solic. ${l.prDocNum}`,
-          agreementNo: l.agreementNo || undefined, agreementLine: l.agreementNo ? l.agreementLine : undefined })) });
+          agreementNo: l.agreementNo || undefined, agreementLine: l.agreementNo ? l.agreementLine : undefined,
+          taxFrom: { prEntry: l.prEntry, prLine: l.prLine } })) });
       }
       // Sem vínculo de base, o portal baixa as solicitações (já, ou quando o rascunho for aprovado e gerado)
       const sources = v.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, prDocNum: l.prDocNum }));

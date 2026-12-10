@@ -160,6 +160,42 @@ async function itemPriceHistory(tenant, ctx, { since } = {}) {
   return { mode: 'odata', rows };
 }
 
+// ---------- Campos fiscais de linhas criadas sem vínculo de base ----------
+/**
+ * Linha criada sem copiar da solicitação (pasta de anexos inacessível, linha única por item) não herda os campos
+ * fiscais da solicitação, e o SAP preenche padrões que podem não existir (ex.: reforma tributária, CST de CBS "00").
+ * Copia da linha da solicitação de origem os campos fiscais (CST/CBS/IBS, código de imposto, utilização, CFOP)
+ * e completa com `tenants.json → defaults.lineDefaults` (nomes de campo do Service Layer).
+ */
+const TAX_FIELD = /^(TaxCode|Usage|CFOPCode|CSTCode)$|^CST|CBS|IBS|ClassTrib/i;
+async function prTaxFields(tenant, ctx, refs) {
+  const out = new Map();
+  const entries = [...new Set(refs.filter((r) => r && r.prEntry).map((r) => Number(r.prEntry)))];
+  for (const e of entries) {
+    try {
+      const d = await sl.request(tenant, ctx.cookie, 'GET', `/PurchaseRequests(${e})?$select=DocumentLines`);
+      (d.DocumentLines || []).forEach((l) => {
+        const f = {};
+        Object.entries(l).forEach(([k, v]) => {
+          if (TAX_FIELD.test(k) && v !== null && v !== undefined && v !== '' && typeof v !== 'object') f[k] = v;
+        });
+        out.set(`${e}:${l.LineNum}`, f);
+      });
+    } catch (err) {
+      if (err.status === 401) throw err;
+      console.warn(`[compras] campos fiscais da solicitação ${e} não lidos: ${err.message}`);
+    }
+  }
+  return out;
+}
+/** Linha sem base: padrões da empresa < campos fiscais da solicitação < campos da linha. */
+function withTax(tenant, taxMap, ref, line) {
+  const defaults = ((tenant && tenant.defaults) || {}).lineDefaults || {};
+  const fromPr = ref && ref.prEntry ? taxMap.get(`${Number(ref.prEntry)}:${Number(ref.prLine)}`) || {} : {};
+  const clean = Object.fromEntries(Object.entries(line).filter(([, v]) => v !== undefined));
+  return { ...defaults, ...fromPr, ...clean };
+}
+
 // ---------- Oferta de compra (cotação) ----------
 /**
  * Cria a Oferta de compra de um fornecedor. Linhas vindas de solicitação usam BaseType/BaseEntry/BaseLine
@@ -172,6 +208,7 @@ async function createQuotation(tenant, ctx, p) {
     WarehouseCode: l.warehouse || undefined, CostingCode: l.costCenter || undefined,
     FreeText: (l.prEntry ? [`Solic. ${l.prDocNum || l.prEntry}`, l.freeText].filter(Boolean).join(' - ') : l.freeText || '').slice(0, 100) || undefined
   });
+  const taxMap = p.unlinked ? await prTaxFields(tenant, ctx, p.lines) : new Map();
   const body = {
     CardCode: p.cardCode,
     DocDate: today(),
@@ -180,7 +217,7 @@ async function createQuotation(tenant, ctx, p) {
     BPL_IDAssignedToInvoice: p.branch ? Number(p.branch) : undefined,
     Series: series,
     Comments: String(p.comments || '').slice(0, 254) || undefined,
-    DocumentLines: p.lines.map((l) => (p.unlinked ? plain(l) : l.prEntry ? {
+    DocumentLines: p.lines.map((l) => (p.unlinked ? withTax(tenant, taxMap, l, plain(l)) : l.prEntry ? {
       BaseType: Number(KINDS.pr.obj), BaseEntry: Number(l.prEntry), BaseLine: Number(l.prLine),
       Quantity: Number(l.quantity), UnitPrice: 0, RequiredDate: l.requiredDate || undefined
     } : {
@@ -238,6 +275,7 @@ async function closeRequestLines(tenant, ctx, prEntry, lineNums, { all = false }
  */
 async function createPurchaseOrder(tenant, ctx, user, p) {
   const series = p.branch ? await base.seriesForBranch(tenant, ctx, Number(p.branch), 'po') : undefined;
+  const taxMap = await prTaxFields(tenant, ctx, p.lines.filter((l) => !l.baseEntry).map((l) => l.taxFrom));
   const body = {
     CardCode: p.cardCode,
     DocDate: today(),
@@ -254,7 +292,7 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
       ...(l.baseKind === 'pr' && l.unitPrice !== undefined && l.unitPrice !== null && l.unitPrice !== '' ? { UnitPrice: Number(l.unitPrice) } : {}),
       // Pedido consolidado consumindo contrato guarda-chuva: vínculo com a solicitação + com o contrato
       ...(l.agreementNo ? { AgreementNo: Number(l.agreementNo), AgreementRowNumber: l.agreementLine !== undefined && l.agreementLine !== null ? Number(l.agreementLine) : undefined } : {})
-    } : {
+    } : withTax(tenant, taxMap, l.taxFrom, {
       ItemCode: l.itemCode,
       Quantity: Number(l.quantity),
       UnitPrice: l.unitPrice !== undefined && l.unitPrice !== null && l.unitPrice !== '' ? Number(l.unitPrice) : undefined,
@@ -264,7 +302,7 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
       FreeText: l.freeText || undefined,
       AgreementNo: l.agreementNo ? Number(l.agreementNo) : undefined,
       AgreementRowNumber: l.agreementNo && l.agreementLine !== undefined && l.agreementLine !== null ? Number(l.agreementLine) : undefined
-    }))
+    })))
   };
   return base.createDocument(tenant, ctx, 'po', body, (d) => d.CardCode === p.cardCode);
 }

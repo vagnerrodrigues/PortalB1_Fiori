@@ -79,6 +79,8 @@ Ações:
 
 **Pasta de anexos do SAP inacessível (mensagem 131-102):** quando a solicitação tem anexo e o Service Layer não alcança a pasta de anexos (*Configurações gerais › Caminho*), copiar da solicitação falha. O portal então gera a oferta de compra (cotação online) e o pedido consolidado **sem vínculo de base**, com a solicitação de origem no texto da linha (`Solic. 123`), e ele mesmo encerra as solicitações quando o pedido sai (ou reserva até o rascunho em aprovação virar pedido). A correção definitiva é configurar a pasta de anexos acessível ao servidor do Service Layer.
 
+Linhas criadas sem vínculo de base copiam da linha da solicitação de origem os campos fiscais (código de imposto, utilização, CFOP e os da reforma tributária: CST de CBS/IBS, classificação). Se a solicitação não tiver esses campos, valem os padrões da empresa em `tenants.json → defaults.lineDefaults`, com os nomes de campo do Service Layer, por exemplo `"lineDefaults": { "CSTforCBS": "000", "CSTforIBS": "000" }`. Sem isso, o SAP usa o próprio padrão, que pode não existir na tabela (erro `[DocumentLines.CSTforCBS] Linked value 00 does not exist`).
+
 **Contrato guarda-chuva no pedido consolidado:** ao escolher o fornecedor, o portal procura os contratos vigentes dele. Item coberto vem marcado *Consumir contrato N (saldo X)*: a linha leva `AgreementNo`/`AgreementRowNumber` (junto com o vínculo da solicitação) e o preço do contrato. O servidor confere contrato vigente, mesmo fornecedor, item no contrato e saldo para a quantidade somada do item. Contrato sem saldo suficiente aparece como aviso e o item vai sem contrato.
 
 **Como as linhas vão para o pedido** (`tenants.json → defaults.consolidation.lineMode`):

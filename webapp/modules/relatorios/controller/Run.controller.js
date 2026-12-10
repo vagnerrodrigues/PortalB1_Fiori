@@ -16,7 +16,7 @@ sap.ui.define([
   var oMoney = NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2, groupingEnabled: true });
   var oNumber = NumberFormat.getFloatInstance({ maxFractionDigits: 3, groupingEnabled: true });
   var oDateIn = DateFormat.getDateInstance({ pattern: "yyyy-MM-dd" });
-  var oDateOut = DateFormat.getDateInstance({ pattern: "dd/MM/yyyy" });
+  var oDateOut = DateFormat.getDateInstance({ style: "short" }); // formato do idioma do usuário
 
   function iso(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function defaultValue(s) {
@@ -66,7 +66,7 @@ sap.ui.define([
       }
       oRep.params.forEach(function (p) {
         var oField = p.type === "date"
-          ? new DatePicker({ value: "{run>/params/" + p.name + "}", valueFormat: "yyyy-MM-dd", displayFormat: "dd/MM/yyyy", width: "11rem" })
+          ? new DatePicker({ value: "{run>/params/" + p.name + "}", valueFormat: "yyyy-MM-dd", displayFormat: "short", width: "11rem" })
           : new Input({ value: "{run>/params/" + p.name + "}", width: "14rem", submit: this.onRun.bind(this) });
         oBox.addItem(new VBox({ items: [new Label({ text: p.label, labelFor: oField }), oField] }).addStyleClass("sapUiSmallMarginEnd"));
       }.bind(this));
@@ -122,24 +122,25 @@ sap.ui.define([
       oTable.bindItems({ path: "run>/rows", template: new ColumnListItem({ cells: aCells }), templateShareable: false });
     },
 
-    // CSV no padrão do Excel pt-BR: separador ";", decimal ",", UTF-8 com BOM
+    // CSV no padrão do Excel do idioma: pt/es = separador ";" e decimal ","; en = separador "," e decimal "."; UTF-8 com BOM
     onExport: function () {
+      var bEn = window.__pbLang === "en", SEP = bEn ? "," : ";";
       var oModel = this.getModel("run");
       var aCols = oModel.getProperty("/columns");
       var aRows = oModel.getProperty("/rows");
       var esc = function (v) {
         var s = v === null || v === undefined ? "" : String(v);
-        return /[";\n]/.test(s) ? "\"" + s.replace(/"/g, "\"\"") + "\"" : s;
+        return (s.indexOf("\"") >= 0 || s.indexOf("\n") >= 0 || s.indexOf(SEP) >= 0) ? "\"" + s.replace(/"/g, "\"\"") + "\"" : s;
       };
       var cell = function (v, t) {
         if (v === null || v === undefined) { return ""; }
-        if (t === "money" || t === "number") { return String(v).replace(".", ","); }
+        if (t === "money" || t === "number") { return bEn ? String(v) : String(v).replace(".", ","); }
         if (t === "date") { return fmt(v, "date"); }
         return v;
       };
-      var aLines = [aCols.map(function (c) { return esc(c.label); }).join(";")];
+      var aLines = [aCols.map(function (c) { return esc(c.label); }).join(SEP)];
       aRows.forEach(function (r) {
-        aLines.push(aCols.map(function (c, i) { return esc(cell(r["c" + i], c.type)); }).join(";"));
+        aLines.push(aCols.map(function (c, i) { return esc(cell(r["c" + i], c.type)); }).join(SEP));
       });
       var oBlob = new Blob(["﻿" + aLines.join("\r\n")], { type: "text/csv;charset=utf-8" });
       var a = document.createElement("a");

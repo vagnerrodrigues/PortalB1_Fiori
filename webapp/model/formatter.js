@@ -123,7 +123,7 @@ sap.ui.define([
       return n > 100 ? ValueState.Error : n >= 80 ? ValueState.Warning : ValueState.Success;
     },
     pct: function (v) {
-      return v === null || v === undefined ? "" : String(Math.round(Number(v) * 10) / 10).replace(".", ",") + "%";
+      return v === null || v === undefined ? "" : String(Math.round(Number(v) * 10) / 10).replace(".", window.__pbLang === "en" ? "." : ",") + "%";
     },
     pctValue: function (v) { return Math.min(Number(v) || 0, 100); },
     period: function (a, b) {

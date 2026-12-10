@@ -16,7 +16,7 @@
               <Label text="" />
               <Text text="{i18n>admPortalUrlHint}" />
               <Label text="{i18n>admAiEnabled}" />
-              <Switch state="{cfg>/general/aiEnabled}" customTextOn="Sim" customTextOff="Não" />
+              <Switch state="{cfg>/general/aiEnabled}" customTextOn="{i18n>switchYes}" customTextOff="{i18n>switchNo}" />
               <Label text="" />
               <Text text="{i18n>admAiHint}" />
             </f:SimpleForm>
@@ -26,7 +26,7 @@
           <IconTabFilter key="email" text="{i18n>admEmail}" icon="sap-icon://email">
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="3" columnsL="1" columnsM="1">
               <Label text="{i18n>admEmailEnabled}" />
-              <Switch state="{cfg>/email/enabled}" customTextOn="Sim" customTextOff="Não" />
+              <Switch state="{cfg>/email/enabled}" customTextOn="{i18n>switchYes}" customTextOff="{i18n>switchNo}" />
               <Label text="{i18n>admPreset}" />
               <HBox wrap="Wrap">
                 <Button text="Microsoft 365 / Outlook" press=".onPreset('o365')" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />

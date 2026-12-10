@@ -61,6 +61,15 @@ sap.ui.define([
     },
 
     setSession: function (oData) {
+      // Idioma do cadastro do usuário no SAP diferente do carregado: recarrega já no idioma certo
+      // (o servidor gravou o cookie pb_lang na resposta; sem cookie, segue no idioma atual)
+      var sLang = oData.user && oData.user.language;
+      if (sLang && sLang !== window.__pbLang && new RegExp("(?:^|;\\s*)pb_lang=" + sLang + "(?:;|$)").test(document.cookie)) {
+        // saindo do login: recarrega já na tela inicial (replaceState não dispara o roteador)
+        if (/^#\/?login/.test(window.location.hash)) { window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/"); }
+        window.location.reload();
+        return;
+      }
       this.setBranding(oData.branding);
       this.getModel("session").setData({
         loggedIn: true, user: oData.user, tenant: oData.tenant, modules: oData.modules || [], mock: !!oData.mock

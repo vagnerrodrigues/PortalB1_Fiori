@@ -31,7 +31,7 @@
         </columns>
         <items>
           <ColumnListItem>
-            <DatePicker value="{exp>date}" valueFormat="yyyy-MM-dd" displayFormat="dd/MM/yyyy" maxDate="{exp>/maxDate}" />
+            <DatePicker value="{exp>date}" valueFormat="yyyy-MM-dd" displayFormat="short" maxDate="{exp>/maxDate}" />
             <Select selectedKey="{exp>category}" items="{path: 'cfg>/categories', templateShareable: true}" width="100%" forceSelection="false">
               <core:Item key="{cfg>code}" text="{cfg>name}" />
             </Select>

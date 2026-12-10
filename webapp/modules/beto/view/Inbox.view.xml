@@ -118,7 +118,7 @@
                       <Text text="{beto>description}" class="pbMuted pbSmall" />
                       <Text text="{beto>meta}" class="pbMuted pbSmall" />
                     </VBox>
-                    <Switch state="{beto>enabled}" enabled="{beto>/roles/admin}" change=".onSkillToggle" customTextOn="Sim" customTextOff="Não" />
+                    <Switch state="{beto>enabled}" enabled="{beto>/roles/admin}" change=".onSkillToggle" customTextOn="{i18n>switchYes}" customTextOff="{i18n>switchNo}" />
                   </HBox>
                 </CustomListItem>
               </List>

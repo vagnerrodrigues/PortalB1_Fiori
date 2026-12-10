@@ -252,6 +252,7 @@ function createService({ b1, tenantById }) {
     const lines = p.lines.map((l, key) => ({
       key,
       prEntry: l.prEntry ? Number(l.prEntry) : null, prDocNum: l.prDocNum || null, prLine: l.prEntry ? Number(l.prLine) : null,
+      requester: l.prEntry ? String(l.requester || '').slice(0, 60) : '',
       itemCode: l.itemCode, itemName: l.itemName || l.itemCode, uom: l.uom || '', quantity: Number(l.quantity),
       requiredDate: isDate(l.requiredDate) ? l.requiredDate : (p.requiredDate || null),
       warehouse: l.warehouse || '', costCenter: l.costCenter || '', freeText: String(l.freeText || '').slice(0, 100)

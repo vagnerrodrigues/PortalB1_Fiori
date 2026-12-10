@@ -108,6 +108,10 @@ sap.ui.define([
         var aCells = [
           new VBox({ items: [
             new ObjectIdentifier({ title: l.itemName || l.itemCode, text: l.itemCode + (l.requiredDate ? " · " + fmt.date(l.requiredDate) : "") }),
+            // De qual solicitação veio a linha (clique abre a solicitação)
+            new ObjectStatus({ visible: !!l.prEntry, icon: "sap-icon://my-sales-order", active: true, state: "Information",
+              text: l.prEntry ? this.text(l.requester ? "rfqLinePrBy" : "rfqLinePr", [l.prDocNum || l.prEntry, l.requester || ""]) : "",
+              press: this.navToDoc.bind(this, "pr", "doc", l.prEntry, null, false) }),
             new Button({ text: this.text("rfqCompare"), icon: "sap-icon://compare", type: "Transparent", visible: l.offers.some(function (x) { return x.quoted; }),
               press: this._openCompare.bind(this, l.key) }).addStyleClass("pbMapCompare")
           ] }),

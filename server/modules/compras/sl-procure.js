@@ -167,6 +167,11 @@ async function itemPriceHistory(tenant, ctx, { since } = {}) {
  */
 async function createQuotation(tenant, ctx, p) {
   const series = p.branch ? await base.seriesForBranch(tenant, ctx, Number(p.branch), 'pq') : undefined;
+  const plain = (l) => ({
+    ItemCode: l.itemCode, Quantity: Number(l.quantity), UnitPrice: 0, RequiredDate: l.requiredDate || p.requiredDate,
+    WarehouseCode: l.warehouse || undefined, CostingCode: l.costCenter || undefined,
+    FreeText: (l.prEntry ? [`Solic. ${l.prDocNum || l.prEntry}`, l.freeText].filter(Boolean).join(' - ') : l.freeText || '').slice(0, 100) || undefined
+  });
   const body = {
     CardCode: p.cardCode,
     DocDate: today(),
@@ -175,7 +180,7 @@ async function createQuotation(tenant, ctx, p) {
     BPL_IDAssignedToInvoice: p.branch ? Number(p.branch) : undefined,
     Series: series,
     Comments: String(p.comments || '').slice(0, 254) || undefined,
-    DocumentLines: p.lines.map((l) => (l.prEntry ? {
+    DocumentLines: p.lines.map((l) => (p.unlinked ? plain(l) : l.prEntry ? {
       BaseType: Number(KINDS.pr.obj), BaseEntry: Number(l.prEntry), BaseLine: Number(l.prLine),
       Quantity: Number(l.quantity), UnitPrice: 0, RequiredDate: l.requiredDate || undefined
     } : {
@@ -183,6 +188,7 @@ async function createQuotation(tenant, ctx, p) {
       WarehouseCode: l.warehouse || undefined, CostingCode: l.costCenter || undefined, FreeText: l.freeText || undefined
     }))
   };
+  // p.unlinked: sem vínculo com a solicitação (pasta de anexos do SAP inacessível, 131-102); origem no texto da linha
   return base.createDocument(tenant, ctx, 'pq', body, (d) => d.CardCode === p.cardCode);
 }
 

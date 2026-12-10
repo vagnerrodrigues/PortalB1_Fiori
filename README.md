@@ -77,6 +77,8 @@ Ações:
 - **Cotar com fornecedores:** abre a nova cotação online com as linhas escolhidas e os fornecedores que já venderam os itens. Itens iguais de solicitações diferentes aparecem somados para o fornecedor.
 - **Gerar pedido consolidado:** um Pedido de compra no SAP com uma linha por linha de solicitação (`BaseType 1470000113 / BaseEntry / BaseLine`) e o preço negociado pelo comprador (`UnitPrice`). As solicitações são baixadas pelo próprio B1 e a aprovação segue o procedimento de autorização. Linha que já está numa cotação online ativa não vai para pedido direto (o pedido sai pela cotação).
 
+**Pasta de anexos do SAP inacessível (mensagem 131-102):** quando a solicitação tem anexo e o Service Layer não alcança a pasta de anexos (*Configurações gerais › Caminho*), copiar da solicitação falha. O portal então gera a oferta de compra (cotação online) e o pedido consolidado **sem vínculo de base**, com a solicitação de origem no texto da linha (`Solic. 123`), e ele mesmo encerra as solicitações quando o pedido sai (ou reserva até o rascunho em aprovação virar pedido). A correção definitiva é configurar a pasta de anexos acessível ao servidor do Service Layer.
+
 **Contrato guarda-chuva no pedido consolidado:** ao escolher o fornecedor, o portal procura os contratos vigentes dele. Item coberto vem marcado *Consumir contrato N (saldo X)*: a linha leva `AgreementNo`/`AgreementRowNumber` (junto com o vínculo da solicitação) e o preço do contrato. O servidor confere contrato vigente, mesmo fornecedor, item no contrato e saldo para a quantidade somada do item. Contrato sem saldo suficiente aparece como aviso e o item vai sem contrato.
 
 **Como as linhas vão para o pedido** (`tenants.json → defaults.consolidation.lineMode`):

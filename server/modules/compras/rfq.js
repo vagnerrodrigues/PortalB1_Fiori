@@ -19,6 +19,7 @@ const store = require('../../core/store');
 const mailer = require('../../core/mailer');
 const settings = require('../../core/settings');
 const { SLError } = require('../../core/slClient');
+const prClosure = require('./prClosure');
 
 const COLL = 'rfq';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -195,6 +196,7 @@ function validateAnswer(rfq, a) {
 }
 
 function createService({ b1, tenantById }) {
+  const closure = prClosure.createClosure(b1);
   const load = (tenant, id) => {
     const r = /^\d+$/.test(String(id)) ? store.get(COLL, tenant.id, id) : null;
     if (!r) { const e = new Error('Cotação não encontrada'); e.status = 404; throw e; }
@@ -282,12 +284,21 @@ function createService({ b1, tenantById }) {
       const v = await b1.vendorContact(req.tenant, req.session.ctx, cardCode);
       s.cardName = v.cardName;
       s.email = emailOverride || v.email || '';
-      const r = await b1.createQuotation(req.tenant, req.session.ctx, {
-        cardCode, branch: rfq.branch, requiredDate: rfq.requiredDate, validUntil: rfq.deadline,
-        comments: `Cotação online nº ${rfq.id} (Portal)${rfq.title ? ` - ${rfq.title}` : ''}`,
-        lines: rfq.lines
-      });
-      s.pq = { source: r.source, entry: r.entry, docNum: r.docNum };
+      const q = { cardCode, branch: rfq.branch, requiredDate: rfq.requiredDate, validUntil: rfq.deadline,
+        comments: `Cotação online nº ${rfq.id} (Portal)${rfq.title ? ` - ${rfq.title}` : ''}`, lines: rfq.lines };
+      let r;
+      let unlinked = false;
+      try {
+        r = await b1.createQuotation(req.tenant, req.session.ctx, q);
+      } catch (e) {
+        // Pasta de anexos do SAP inacessível (131-102): copiar a solicitação anexada falha. Cria a oferta sem vínculo
+        // de base (origem no texto da linha) e o portal baixa as solicitações quando o pedido sair.
+        if (!rfq.lines.some((l) => l.prEntry) || !prClosure.isAttachmentFolderError(e)) throw e;
+        console.warn(`[compras] oferta de compra sem vínculo com a solicitação (pasta de anexos do SAP): ${e.message}`);
+        unlinked = true;
+        r = await b1.createQuotation(req.tenant, req.session.ctx, { ...q, unlinked: true });
+      }
+      s.pq = { source: r.source, entry: r.entry, docNum: r.docNum, unlinked };
       rfq.lines.forEach((l, i) => { s.lineMap[l.key] = i; }); // LineNum da oferta = ordem das linhas
     } catch (e) {
       s.status = 'ERROR';
@@ -449,6 +460,14 @@ function createService({ b1, tenantById }) {
     }
     const created = orders.filter((o) => !o.error);
     if (!created.length) throw bad(`Nenhum pedido foi gerado: ${orders.map((o) => `${o.cardName}: ${o.error}`).join('; ')}`);
+    // Oferta criada sem vínculo com a solicitação (pasta de anexos do SAP): o portal baixa as solicitações atendidas
+    for (const o of created) {
+      const rows = byVendor.get(o.cardCode);
+      if (!rows[0].s.pq.unlinked) continue;
+      const sources = rows.filter((x) => x.l.prEntry).map((x) => ({ prEntry: x.l.prEntry, prLine: x.l.prLine, prDocNum: x.l.prDocNum }));
+      if (!sources.length) continue;
+      o.closeErrors = await closure.settle(req.tenant, req.session.ctx, o, sources, { rfq: rfq.id });
+    }
 
     if (closeLosers) {
       for (const s of rfq.suppliers) {
@@ -468,10 +487,11 @@ function createService({ b1, tenantById }) {
   /** Linhas de solicitações em aberto + em qual cotação aberta cada uma já está. */
   async function sources(req, branch) {
     const lines = await b1.openRequestLines(req.tenant, req.session.ctx, { branch });
+    const reservedLines = prClosure.reserved(req.tenant);
     const used = new Map();
     store.list(COLL, req.tenant.id).filter((r) => ['OPEN', 'CLOSED'].includes(r.status))
       .forEach((r) => r.lines.forEach((l) => { if (l.prEntry) used.set(`${l.prEntry}:${l.prLine}`, r.id); }));
-    return lines.map((l) => ({ ...l, inRfq: used.get(`${l.prEntry}:${l.prLine}`) || null }));
+    return lines.map((l) => ({ ...l, inRfq: used.get(`${l.prEntry}:${l.prLine}`) || null, inOrder: reservedLines.get(`${l.prEntry}:${l.prLine}`) || null }));
   }
 
   // ---------- público (fornecedor) ----------

@@ -163,24 +163,24 @@ async function itemPriceHistory(tenant, ctx, { since } = {}) {
 // ---------- Campos fiscais de linhas criadas sem vínculo de base ----------
 /**
  * Linha criada sem copiar da solicitação (pasta de anexos inacessível, linha única por item) não herda os campos
- * fiscais da solicitação, e o SAP preenche padrões que podem não existir (ex.: reforma tributária, CST de CBS "00").
- * Copia da linha da solicitação de origem os campos fiscais (CST/CBS/IBS, código de imposto, utilização, CFOP)
- * e completa com `tenants.json → defaults.lineDefaults` (nomes de campo do Service Layer).
+ * fiscais, e o SAP preenche padrões que podem não existir (reforma tributária: CST de CBS "00").
+ * Ordem (o de baixo ganha):
+ *   1. linha da solicitação de origem: código de imposto, utilização, CFOP e CST/CBS/IBS;
+ *   2. último pedido de compra do item (já aceito pelo SAP): CST/CBS/IBS/classificação; sem o item, o pedido mais recente;
+ *   3. tenants.json → defaults.lineDefaults (nomes de campo do Service Layer), definido pelo administrador.
  */
 const TAX_FIELD = /^(TaxCode|Usage|CFOPCode|CSTCode)$|^CST|CBS|IBS|ClassTrib/i;
+const REFORM_FIELD = /^CST.*(CBS|IBS)|CBS|IBS|ClassTrib/i;
+const pick = (line, re) => Object.fromEntries(Object.entries(line || {})
+  .filter(([k, v]) => re.test(k) && v !== null && v !== undefined && v !== '' && typeof v !== 'object'));
+
 async function prTaxFields(tenant, ctx, refs) {
   const out = new Map();
   const entries = [...new Set(refs.filter((r) => r && r.prEntry).map((r) => Number(r.prEntry)))];
   for (const e of entries) {
     try {
       const d = await sl.request(tenant, ctx.cookie, 'GET', `/PurchaseRequests(${e})?$select=DocumentLines`);
-      (d.DocumentLines || []).forEach((l) => {
-        const f = {};
-        Object.entries(l).forEach(([k, v]) => {
-          if (TAX_FIELD.test(k) && v !== null && v !== undefined && v !== '' && typeof v !== 'object') f[k] = v;
-        });
-        out.set(`${e}:${l.LineNum}`, f);
-      });
+      (d.DocumentLines || []).forEach((l) => out.set(`${e}:${l.LineNum}`, pick(l, TAX_FIELD)));
     } catch (err) {
       if (err.status === 401) throw err;
       console.warn(`[compras] campos fiscais da solicitação ${e} não lidos: ${err.message}`);
@@ -188,12 +188,39 @@ async function prTaxFields(tenant, ctx, refs) {
   }
   return out;
 }
-/** Linha sem base: padrões da empresa < campos fiscais da solicitação < campos da linha. */
-function withTax(tenant, taxMap, ref, line) {
+
+/** Campos da reforma tributária do último pedido de compra aceito: por item, e o mais recente como reserva. */
+async function lastPoReformFields(tenant, ctx) {
+  try {
+    const docs = await sl.getAll(tenant, ctx.cookie,
+      "/PurchaseOrders?$select=DocEntry,DocumentLines&$filter=Cancelled eq 'tNO'&$orderby=DocEntry desc", 30, 10);
+    const byItem = new Map();
+    let any = null;
+    docs.forEach((d) => (d.DocumentLines || []).forEach((l) => {
+      const f = pick(l, REFORM_FIELD);
+      if (!Object.keys(f).length) return;
+      if (!any) any = f;
+      if (l.ItemCode && !byItem.has(l.ItemCode)) byItem.set(l.ItemCode, f);
+    }));
+    return { byItem, any: any || {} };
+  } catch (err) {
+    if (err.status === 401) throw err;
+    console.warn(`[compras] campos fiscais do último pedido não lidos: ${err.message}`);
+    return { byItem: new Map(), any: {} };
+  }
+}
+
+async function taxContext(tenant, ctx, refs) {
+  return { pr: await prTaxFields(tenant, ctx, refs), po: await lastPoReformFields(tenant, ctx) };
+}
+
+/** Linha sem base: solicitação < último pedido do item < padrões da empresa; campos da linha sempre valem. */
+function withTax(tenant, tc, ref, line) {
   const defaults = ((tenant && tenant.defaults) || {}).lineDefaults || {};
-  const fromPr = ref && ref.prEntry ? taxMap.get(`${Number(ref.prEntry)}:${Number(ref.prLine)}`) || {} : {};
+  const fromPr = ref && ref.prEntry ? tc.pr.get(`${Number(ref.prEntry)}:${Number(ref.prLine)}`) || {} : {};
+  const fromPo = tc.po.byItem.get(line.ItemCode) || tc.po.any;
   const clean = Object.fromEntries(Object.entries(line).filter(([, v]) => v !== undefined));
-  return { ...defaults, ...fromPr, ...clean };
+  return { ...fromPr, ...fromPo, ...defaults, ...clean };
 }
 
 // ---------- Oferta de compra (cotação) ----------
@@ -208,7 +235,7 @@ async function createQuotation(tenant, ctx, p) {
     WarehouseCode: l.warehouse || undefined, CostingCode: l.costCenter || undefined,
     FreeText: (l.prEntry ? [`Solic. ${l.prDocNum || l.prEntry}`, l.freeText].filter(Boolean).join(' - ') : l.freeText || '').slice(0, 100) || undefined
   });
-  const taxMap = p.unlinked ? await prTaxFields(tenant, ctx, p.lines) : new Map();
+  const taxMap = p.unlinked ? await taxContext(tenant, ctx, p.lines) : null;
   const body = {
     CardCode: p.cardCode,
     DocDate: today(),
@@ -226,6 +253,7 @@ async function createQuotation(tenant, ctx, p) {
     }))
   };
   // p.unlinked: sem vínculo com a solicitação (pasta de anexos do SAP inacessível, 131-102); origem no texto da linha
+  if (p.unlinked) console.warn('[compras] oferta sem vínculo, campos fiscais por linha:', JSON.stringify(body.DocumentLines.map((l) => pick(l, TAX_FIELD))));
   return base.createDocument(tenant, ctx, 'pq', body, (d) => d.CardCode === p.cardCode);
 }
 
@@ -275,7 +303,8 @@ async function closeRequestLines(tenant, ctx, prEntry, lineNums, { all = false }
  */
 async function createPurchaseOrder(tenant, ctx, user, p) {
   const series = p.branch ? await base.seriesForBranch(tenant, ctx, Number(p.branch), 'po') : undefined;
-  const taxMap = await prTaxFields(tenant, ctx, p.lines.filter((l) => !l.baseEntry).map((l) => l.taxFrom));
+  const plainLines = p.lines.filter((l) => !l.baseEntry);
+  const taxMap = plainLines.length ? await taxContext(tenant, ctx, plainLines.map((l) => l.taxFrom)) : null;
   const body = {
     CardCode: p.cardCode,
     DocDate: today(),

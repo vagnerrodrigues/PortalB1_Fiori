@@ -1,106 +1,13 @@
 /* =====================================================================
    Portal B1 — tema visual v2 (carregado depois do style.css)
    Linguagem: superfícies claras, cartões brancos arredondados, tipografia
-   Plus Jakarta Sans, azul da marca só onde importa (menu, ações, seleção).
+   fonte SAP 72, azul da marca só onde importa (menu, ações, seleção).
    Tudo continua guiado pelas cores da marca (--pbHeader / --pbAccent / --sapBrandColor).
    ===================================================================== */
 
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 800; font-display: swap; src: url("../fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2"); }
+/* Fonte, cores-base e variáveis: ver tokens.css (Design System). */
 
-:root:root {
-  --sapFontFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
-  --sapFontHeaderFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
-  --sapFontBoldFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
-  --sapFontSemiboldFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
-  --sapFontSemiboldDuplexFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
-  --sapFontBlackFamily: "Plus Jakarta Sans", "72", "72full", Arial, Helvetica, sans-serif;
-  --sapButton_BorderCornerRadius: 0.625rem;
-  --sapField_BorderCornerRadius: 0.625rem;
-  --sapElement_BorderCornerRadius: 0.75rem;
-  --sapPopover_BorderCornerRadius: 1rem;
-  --sapBackgroundColor: #F4F5FA;
-  --sapList_SelectionBackgroundColor: #EEF0FF;
-  --sapList_Hover_Background: #F7F8FD;
-  --sapList_BorderColor: #EDEEF5;
-  --sapList_HeaderBackground: #F8F9FC;
-
-  --pbBg: #F4F5FA;
-  --pbLine: #E7E8F2;
-  --pbInk: #15133A;
-  --pbMuted: #6A6B88;
-  --pbShadow: 0 1px 2px rgba(20, 18, 70, 0.04), 0 6px 20px rgba(20, 18, 70, 0.05);
-  --pbRadius: 0.875rem;
-}
-body, .sapUiBody { font-family: var(--sapFontFamily); -webkit-font-smoothing: antialiased; }
-
-/* ---------- Menu lateral ---------- */
-.pbAside {
-  background-image:
-    radial-gradient(120% 50% at 0% 100%, color-mix(in srgb, var(--pbAccent, #035DD0) 30%, transparent) 0%, transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--pbNavy) 96%, #000) 0%, color-mix(in srgb, var(--pbNavy) 90%, #000) 100%) !important;
-  background-size: cover !important;
-  border-right: 0 !important; box-shadow: none !important;
-}
-.pbBrand { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.pbSideNav.sapTntSideNavigation { padding: 0.875rem 0 0.5rem; outline: none !important; }
-.pbSideNav .sapTntSideNavigationFlexible { overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
-/* nenhuma moldura de foco/seleção do UI5 dentro do menu (era o "quadrado" branco ao clicar) */
-.pbSideNav *, .pbSideNav *:focus, .pbSideNav *:focus-visible, .pbSideNav .sapTntNL:focus, .pbSideNav .sapTntNL:focus-within { outline: none !important; }
-.pbSideNav .sapTntNL::before, .pbSideNav .sapTntNL::after,
-.pbSideNav .sapTntNLI::before, .pbSideNav .sapTntNLI::after,
-.pbSideNav .sapTntNLI > a::before, .pbSideNav .sapTntNLI > a::after,
-.pbSideNav .sapTntNavLI::before, .pbSideNav .sapTntNavLI::after,
-.pbSideNav .sapTntNLIFirstLevel::before, .pbSideNav .sapTntNLIFirstLevel::after { border: 0 !important; box-shadow: none !important; outline: none !important; }
-.pbSideNav .sapTntNL, .pbSideNav .sapTntSideNavigationFlexible, .pbSideNav .sapTntSideNavigationFixed { border: 0 !important; box-shadow: none !important; }
-
-.pbSideNav .sapTntNLI { position: relative; margin: 0.125rem 0.75rem !important; border-left: 0 !important; border-radius: 0.625rem !important;
-  transition: background 0.15s; width: auto !important; }
-.pbSideNav .sapTntNLI > a { min-height: 2.625rem; padding-left: 0.875rem; padding-right: 0.5rem; border-radius: 0.625rem; }
-.pbSideNav .sapTntNLI, .pbSideNav .sapTntNLI .sapTntNLIText, .pbSideNav .sapTntNLI .sapTntNLIIcon, .pbSideNav .sapTntNLI .sapTntNLIExpandIcon, .pbSideNav .sapUiIcon { color: rgba(226, 232, 255, 0.78) !important; }
-.pbSideNav .sapTntNLI .sapTntNLIText { font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
-.pbSideNav .sapTntNLI .sapTntNLIIcon { font-size: 1.0625rem; margin-right: 0.75rem; width: 1.25rem; }
-.pbSideNav .sapTntNLI:hover { background: rgba(255, 255, 255, 0.06) !important; }
-.pbSideNav .sapTntNLI:hover .sapTntNLIText, .pbSideNav .sapTntNLI:hover .sapTntNLIIcon { color: #FFFFFF !important; }
-.pbSideNav .sapTntNLISelected, .pbSideNav .sapTntNLISelected:hover { background: rgba(255, 255, 255, 0.13) !important; box-shadow: none !important; }
-.pbSideNav .sapTntNLI > a, .pbSideNav .sapTntNLISelected > a { background: transparent !important; box-shadow: none !important; }
-.pbSideNav li, .pbSideNav li:focus, .pbSideNav li:hover { background: transparent !important; box-shadow: none !important; border: 0 !important; }
-.pbSideNav .sapTntNLISelected .sapTntNLIText, .pbSideNav .sapTntNLISelected .sapTntNLIIcon { color: #FFFFFF !important; font-weight: 700; }
-.pbSideNav .sapTntNLISelected > a::after { content: "" !important; position: absolute; left: 0; top: 28%; bottom: 28%; width: 3px; border-radius: 0 3px 3px 0;
-  background: color-mix(in srgb, var(--pbAccent, #035DD0) 55%, #fff) !important; display: block !important; }
-/* teclado: anel discreto só para quem navega por TAB */
-.pbSideNav .sapTntNLI > a:focus, .pbSideNav .sapTntNLI > a:focus-visible { outline: none !important; box-shadow: none !important; }
-.pbSideNav .sapTntNLI:not(.sapTntNLISelected):has(> a:focus-visible) { background: rgba(255, 255, 255, 0.06) !important; }
-
-/* submenu: linha-guia à esquerda, sem pílula pesada */
-.pbSideNav .sapTntNLIItemsContainer { position: relative; margin: 0.125rem 0 0.375rem; }
-.pbSideNav .sapTntNLIItemsContainer::before { content: ""; position: absolute; left: 1.5rem; top: 0.25rem; bottom: 0.25rem; width: 1px; background: rgba(255, 255, 255, 0.12); }
-.pbSideNav .sapTntNLIItemsContainer .sapTntNLI { margin: 0.0625rem 0.75rem 0.0625rem 1.75rem !important; }
-.pbSideNav .sapTntNLIItemsContainer .sapTntNLI > a { min-height: 2.25rem; padding-left: 0.875rem; }
-.pbSideNav .sapTntNLIItemsContainer .sapTntNLI .sapTntNLIText { font-size: 0.8125rem; font-weight: 500; }
-.pbSideNav .sapTntNLIItemsContainer .sapTntNLISelected .sapTntNLIText { font-weight: 700; }
-/* item pai com filho selecionado: texto branco, sem fundo */
-.pbSideNav .sapTntNLI:has(+ .sapTntNLIItemsContainer .sapTntNLISelected) .sapTntNLIText,
-.pbSideNav .sapTntNLI:has(+ .sapTntNLIItemsContainer .sapTntNLISelected) .sapTntNLIIcon { color: #FFFFFF !important; }
-
-/* menu recolhido: ícones centralizados em quadrados arredondados */
-.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLI { margin: 0.1875rem 0.625rem !important; }
-.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLIItemsContainer::before { display: none; }
-
-/* card de ajuda */
-.pbHelp { margin: auto 0.875rem 1rem; border-radius: 0.875rem; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); }
-.pbHelpBtn .sapMBtnInner { background: #FFFFFF !important; border-color: #FFFFFF !important; }
-.pbHelpBtn .sapMBtnText, .pbHelpBtn .sapMBtnIcon { color: var(--pbNavy) !important; }
-
-/* ---------- Cabeçalho global ---------- */
-.pbTopbar.sapMTB { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset; }
-.pbTopbar.sapMTB::after { opacity: 0.55; }
-.pbTopTitle .sapMTitle { font-weight: 800; letter-spacing: -0.01em; }
-.pbTopAvatar.sapFAvatar { background: rgba(255, 255, 255, 0.16) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
-.pbTopAvatar .sapFAvatarInitialsHolder { color: #FFFFFF !important; }
+/* Menu lateral e cabeçalho: ver shell.css */
 
 /* ---------- Páginas (área de conteúdo) ---------- */
 .pbPages .sapMPage > section, .pbPages .sapMPage .sapMPageEnableScrolling { background: var(--pbBg) !important; }
@@ -192,13 +99,6 @@ body, .sapUiBody { font-family: var(--sapFontFamily); -webkit-font-smoothing: an
 .sapMDialog { border-radius: 1rem !important; overflow: hidden; }
 .sapMDialog .sapMDialogTitleGroup .sapMTitle, .sapMDialog .sapMBar .sapMTitle { font-weight: 800; color: var(--pbInk); }
 .sapMMessageToast { border-radius: 0.75rem; }
-
-/* tela inicial: acompanha a nova base */
-.pbHome.sapMPage > section, .pbHome .sapMPageEnableScrolling { background: var(--pbBg) !important; }
-.pbHero { background: linear-gradient(90deg, #F1F2FB 0%, #E9ECF9 55%, #E1E6F7 100%); border-bottom: 1px solid var(--pbLine); }
-.pbCard { border-color: var(--pbLine); border-radius: var(--pbRadius); box-shadow: var(--pbShadow); }
-.pbHello.sapMTitle { font-weight: 800; letter-spacing: -0.025em; }
-.pbKpiValue.sapMText, .pbChartTotal.sapMText { letter-spacing: -0.03em; }
 
 /* =====================================================================
    Login (duas colunas)

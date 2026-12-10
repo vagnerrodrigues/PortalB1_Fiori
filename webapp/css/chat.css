@@ -79,4 +79,3 @@
 .pbNoShell .pbChat, .pbNoShell .pbFab { display: none !important; }
 
 .pbNote { margin-top: 0.625rem; padding-top: 0.625rem; border-top: 1px dashed #DADDF0; font-size: 0.8125rem; color: #3D3E5C; }
-@container pbhome (max-width: 1100px) { .pbHeroImg { width: 30%; } .pbHeroText { max-width: 68%; } }

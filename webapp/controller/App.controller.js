@@ -7,8 +7,10 @@ sap.ui.define([
   "sap/m/ResponsivePopover",
   "sap/m/List",
   "sap/m/StandardListItem",
+  "sap/tnt/NavigationListItem",
+  "sap/tnt/NavigationListGroup",
   "../model/BetoChat"
-], function (BaseController, JSONModel, Device, ActionSheet, Button, ResponsivePopover, List, StandardListItem, BetoChat) {
+], function (BaseController, JSONModel, Device, ActionSheet, Button, ResponsivePopover, List, StandardListItem, NavigationListItem, NavigationListGroup, BetoChat) {
   "use strict";
 
   /**
@@ -18,19 +20,26 @@ sap.ui.define([
    */
   var NAV = [
     { key: "home", textKey: "navHome", icon: "sap-icon://home", route: "home" },
-    { key: "compras", textKey: "navCompras", icon: "sap-icon://cart", group: "compras", own: ["mine", "rfq", "orders", "receipts", "kpi"] },
-    { key: "solicitacoes", textKey: "navRequests", icon: "sap-icon://my-sales-order", tile: "compras.mine" },
-    { key: "cotacoes", textKey: "navRfqs", icon: "sap-icon://compare", tile: "compras.rfq" },
-    { key: "pedidos", textKey: "navOrders", icon: "sap-icon://sales-order", tile: "compras.orders" },
-    { key: "recebimentos", textKey: "navReceipts", icon: "sap-icon://receipt", tile: "compras.receipts" },
-    { key: "indicadores", textKey: "navKpis", icon: "sap-icon://kpi-corporate-performance", tile: "compras.kpi" },
-    { key: "fornecedores", textKey: "navPartners", icon: "sap-icon://supplier", module: "parceiros" },
-    { key: "beto", textKey: "navBeto", icon: "sap-icon://lightbulb", module: "beto" },
-    { key: "relatorios", textKey: "navReports", icon: "sap-icon://business-objects-experience", module: "relatorios" },
-    { key: "despesas", textKey: "navExpenses", icon: "sap-icon://travel-expense", module: "despesas" },
-    { key: "moedas", textKey: "navCurrencies", icon: "sap-icon://currency", module: "moedas" },
-    { key: "ia", textKey: "navAi", icon: "sap-icon://ai", module: "ia" },
-    { key: "config", textKey: "navSettings", icon: "sap-icon://action-settings", module: "admin" }
+    { key: "compras", textKey: "navCompras", icon: "sap-icon://cart", group: "compras", own: ["mine", "rfq", "orders", "receipts", "kpi"], section: "proc" },
+    { key: "solicitacoes", textKey: "navRequests", icon: "sap-icon://my-sales-order", tile: "compras.mine", section: "proc" },
+    { key: "cotacoes", textKey: "navRfqs", icon: "sap-icon://compare", tile: "compras.rfq", section: "proc" },
+    { key: "pedidos", textKey: "navOrders", icon: "sap-icon://sales-order", tile: "compras.orders", section: "proc" },
+    { key: "recebimentos", textKey: "navReceipts", icon: "sap-icon://receipt", tile: "compras.receipts", section: "proc" },
+    { key: "fornecedores", textKey: "navPartners", icon: "sap-icon://supplier", module: "parceiros", section: "proc" },
+    { key: "indicadores", textKey: "navKpis", icon: "sap-icon://kpi-corporate-performance", tile: "compras.kpi", section: "intel" },
+    { key: "beto", textKey: "navBeto", icon: "sap-icon://lightbulb", module: "beto", section: "intel" },
+    { key: "relatorios", textKey: "navReports", icon: "sap-icon://business-objects-experience", module: "relatorios", section: "intel" },
+    { key: "despesas", textKey: "navExpenses", icon: "sap-icon://travel-expense", module: "despesas", section: "fin" },
+    { key: "moedas", textKey: "navCurrencies", icon: "sap-icon://currency", module: "moedas", section: "fin" },
+    { key: "ia", textKey: "navAi", icon: "sap-icon://ai", module: "ia", section: "sys" },
+    { key: "config", textKey: "navSettings", icon: "sap-icon://action-settings", module: "admin", section: "sys" }
+  ];
+  // Grupos do menu (na ordem); itens sem "section" ficam no topo, sem título
+  var SECTIONS = [
+    { id: "proc", textKey: "navGroupProcurement" },
+    { id: "intel", textKey: "navGroupInsights" },
+    { id: "fin", textKey: "navGroupFinance" },
+    { id: "sys", textKey: "navGroupSystem" }
   ];
 
   // Rota -> entrada do menu (telas de detalhe ficam com a entrada da lista de origem)
@@ -50,7 +59,7 @@ sap.ui.define([
   return BaseController.extend("portal.b1.controller.App", {
     onInit: function () {
       this.getView().addStyleClass(this.getOwnerComponent().getContentDensityClass());
-      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false, chatOpen: false }), "shell");
+      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false, chatOpen: false, isAdmin: false }), "shell");
       this._chat = new BetoChat(this);
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && this.byId("shell") && this.byId("shell").hasStyleClass("pbChatOpen")) { this._setChat(false); }
@@ -96,10 +105,44 @@ sap.ui.define([
         }
         if (!route && !children) { return; }
         if (route) { that._routes[n.key] = route; }
-        aNav.push({ key: n.key, text: that.text(n.textKey), icon: n.icon, children: children || [] });
+        aNav.push({ key: n.key, text: that.text(n.textKey), icon: n.icon, section: n.section || "", children: children || [] });
       });
       this.getModel("shell").setProperty("/nav", aNav);
       this.getModel("shell").setProperty("/chatAvailable", aModules.some(function (m) { return m.id === "beto"; }));
+      this.getModel("shell").setProperty("/isAdmin", aModules.some(function (m) { return m.id === "admin"; }));
+      this._renderNav(aNav);
+    },
+
+    /**
+     * Monta o menu em grupos (Suprimentos, Inteligência, Financeiro, Sistema). Montado em código, e não por
+     * binding, porque a lista mistura grupos e itens soltos. Tooltip = nome do item (aparece com o menu recolhido).
+     */
+    _renderNav: function (aNav) {
+      var oList = this.byId("navList");
+      var that = this;
+      oList.destroyItems();
+      var item = function (n) {
+        return new NavigationListItem({
+          key: n.key, text: n.text, icon: n.icon, tooltip: n.text, expanded: false,
+          items: n.children.map(function (c) { return new NavigationListItem({ key: c.key, text: c.text, tooltip: c.text }); })
+        });
+      };
+      aNav.filter(function (n) { return !n.section; }).forEach(function (n) { oList.addItem(item(n)); });
+      SECTIONS.forEach(function (sec) {
+        var a = aNav.filter(function (n) { return n.section === sec.id; });
+        if (!a.length) { return; }
+        oList.addItem(new NavigationListGroup({ text: that.text(sec.textKey), expanded: true, items: a.map(item) }));
+      });
+      oList.setSelectedKey(this.getModel("shell").getProperty("/selectedKey"));
+    },
+
+    /** Todos os itens do menu (dentro e fora dos grupos), sem os subitens. */
+    _navItems: function () {
+      var a = [];
+      this.byId("navList").getItems().forEach(function (it) {
+        if (it.isA("sap.tnt.NavigationListGroup")) { a = a.concat(it.getItems()); } else { a.push(it); }
+      });
+      return a;
     },
 
     // ---------- Chat do Beto ----------
@@ -137,7 +180,7 @@ sap.ui.define([
       if (sKey) { this.getModel("shell").setProperty("/selectedKey", sKey); }
       // Tela de um subitem (ex.: Contratos): abre o grupo "Compras" para o item selecionado aparecer
       if (sKey && sKey.indexOf("compras.") === 0) {
-        this.byId("navList").getItems().forEach(function (it) { if (it.getKey() === "compras") { it.setExpanded(true); } });
+        this._navItems().forEach(function (it) { if (it.getKey() === "compras") { it.setExpanded(true); } });
       }
     },
 
@@ -184,6 +227,8 @@ sap.ui.define([
     },
 
     onHome: function () { this.getRouter().navTo("home"); },
+
+    onSettings: function () { this.getRouter().navTo("admin.settings"); },
 
     onUserMenu: function (oEvent) {
       var oSrc = oEvent.getSource();

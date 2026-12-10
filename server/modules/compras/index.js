@@ -432,9 +432,19 @@ module.exports = {
 
     // ---------- Painel do comprador ----------
     r.get('/dashboard', buyerOnly, wrap(async (req, res) => {
+      const force = req.query.refresh === '1';
+      const ym = /^(\d{4})-(0[1-9]|1[0-2])$/;
+      const { from, to } = req.query;
+      if (from || to) {
+        // Período móvel (6/12 meses ou personalizado): YYYY-MM a YYYY-MM, no máximo 24 meses
+        if (!ym.test(from || '') || !ym.test(to || '') || from > to || dashboard.monthsBetween(from, to).length > 24 || Number(from.slice(0, 4)) < 2000) {
+          return res.status(400).json({ error: 'Período inválido' });
+        }
+        if (force) dashboard.clear(req.tenant.id);
+        return res.json(await dashboard.build({ tenant: req.tenant, ctx: req.session.ctx, b1, from, to, buildMap, force }));
+      }
       const y = Number(req.query.year) || new Date().getFullYear();
       if (y < 2000 || y > 2100) return res.status(400).json({ error: 'Ano inválido' });
-      const force = req.query.refresh === '1';
       if (force) dashboard.clear(req.tenant.id);
       res.json(await dashboard.build({ tenant: req.tenant, ctx: req.session.ctx, b1, year: y, buildMap, force }));
     }));

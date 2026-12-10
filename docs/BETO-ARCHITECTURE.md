@@ -5,7 +5,7 @@
 |---|---|
 | Base auditada | `vagnerrodrigues/PortalB1_Fiori`, branch `main`, commit `e4bf6e9` (20/11/2026) |
 | Ambiente de referência | Servidor Windows do cliente (SILCON TESTES), Node 22, SAP B1 10.0 HANA, Service Layer `IT506788-HANA01:50000` |
-| Status | **Validado em 20/11/2026.** Etapas 1 (fundação) e 2 (espelho analítico + S1/S2) implementadas. Próxima: etapa 3 (S3 pontualidade, S4 variação de preço). |
+| Status | **Validado em 20/11/2026.** Etapas 1 (fundação) e 2 (espelho analítico + S1/S2) implementadas, chat sem LLM (3a) e, em 10/12/2026, a S12 (consolidação de solicitações) ligada à Mesa de consolidação do módulo Compras. Próxima: etapa 3 (S3 pontualidade, S4 variação de preço). |
 
 ---
 
@@ -130,6 +130,7 @@ O módulo Compras (`server/modules/compras/`, cerca de 2.400 linhas) é composto
 | `sl-procure.js` | Ofertas, pedidos, recebimento (com CFOP/UF), contratos guarda-chuva |
 | `approvalsSql.js` | Leitura rápida de OWDD/WDD1 via SQL (com fallback para OData) |
 | `rfq.js` | Cotação online: convites, tokens, mapa de cotação, adjudicação |
+| `consolidation.js` | Mesa de consolidação (10/12/2026): agrupa linhas abertas de solicitações por filial + item, preço de referência, fator de volume, sugestão; valida o pedido consolidado e o consumo de contrato |
 | `dashboard.js` | Indicadores por ano, com cache de 10 min |
 | `relations.js` / `sl-relations.js` | Mapa de relações entre documentos (BaseType/TargetType) |
 | `itemCatalog.js` | Catálogo de itens em memória (opcional, `ITEM_CACHE=1`) |
@@ -140,7 +141,7 @@ O módulo Compras (`server/modules/compras/`, cerca de 2.400 linhas) é composto
 | Grupo | Rotas |
 |---|---|
 | Núcleo | `GET /api/health`, `/api/branding`, `/api/tenants`, `/api/me`; `POST /api/login`, `/api/logout` |
-| Compras | `/counters`, `/items`, `/vendors`, `/cost-centers`, `/warehouses`, `/branches`, `/purchase-requests[...]`, `/docs/:kind/:source/:entry[/relations]`, `/offers`, `/orders`, `/receipts[...]`, `/agreements[...]`, `/dashboard`, `/rfq[...]`, `/approvals[...]` |
+| Compras | `/counters`, `/items`, `/vendors`, `/cost-centers`, `/warehouses`, `/branches`, `/purchase-requests[...]`, `/docs/:kind/:source/:entry[/relations]`, `/offers`, `/orders`, `/receipts[...]`, `/agreements[...]`, `/dashboard`, `/rfq[...]`, `/approvals[...]`, `/consolidation`, `/consolidation/order` |
 | Despesas | `/counters`, `/config`, `/accounts`, `/`, `/:source/:entry`, `/draft/:entry/finalize` |
 | Parceiros | `/`, `/cnpj/:taxId`, `/cep/:cep`, `/:cardCode` |
 | Relatórios | `GET /`, `POST /:id/run` (SQLQueries `PB_R_*`, extensível por `config/reports.json`) |
@@ -372,7 +373,7 @@ erDiagram
 |---|---|---|
 | `wh_po` / `wh_po_line` | OPOR / POR1 | DocEntry, DocNum, CardCode, DocDate, DocDueDate, Status, Canceled, BPLId · ItemCode, Quantity, OpenQty, Price, LineTotal, ShipDate, BaseType/BaseEntry, AgreementNo, CFOPCode, Usage |
 | `wh_gr` / `wh_gr_line` | OPDN / PDN1 | DocDate, CardCode · ItemCode, Quantity, Price, BaseEntry/BaseLine (pedido) |
-| `wh_pr` / `wh_pr_line` | OPRQ / PRQ1 | Requester, ReqDate, Status · ItemCode, Quantity, OpenQty, OcrCode, LineVendor |
+| `wh_pr` / `wh_pr_line` | OPRQ / PRQ1 | Requester, ReqDate, Status · ItemCode, Quantity, OpenQty, OcrCode, LineVendor. **Implementado (dez/2026):** `wh_pr_line` com as linhas em aberto, relida inteira a cada sincronização (`PB_BETO_PR`, fallback OData) |
 | `wh_pq_line` | OPQT / PQT1 | Ofertas: preço/prazo por fornecedor (complementa `data/rfq`) |
 | `wh_ag` | OOAT / OAT1 | Contratos: vigência, planejado, consumido |
 | `wh_item` | OITM / OITW | ItemCode, ItemName, ItmsGrpCod, PrchseItem, MinLevel/OnHand por depósito |
@@ -596,6 +597,21 @@ O documento foi validado com "vamos seguir". As recomendações abaixo foram apl
 **Seguem em aberto:** D5, D9, D10 e D12.
 
 **Risco aceito na D2:** se a senha do `manager` mudar no SAP, a sincronização para até alguém atualizar a senha na tela do Beto.
+
+### 13.2 Registro de decisões (10/12/2026) — Mesa de consolidação
+
+Pedido de cliente: juntar itens de solicitações diferentes para ganhar volume na compra e na negociação.
+
+| Decisão | Detalhe | Onde está no código |
+|---|---|---|
+| A consolidação **executa no módulo Compras**, não no Beto | Mesa de consolidação (tile de comprador): cotar ou gerar pedido consolidado pela sessão do comprador. O Beto continua só lendo | `server/modules/compras/consolidation.js`, tela `Consolidation` |
+| S12 `pr-consolidation` no Beto | Recomenda quando o mesmo item está em 2+ solicitações abertas; aceitar abre a mesa. Substitui, para solicitações, a ideia da S7 (que olha pedidos já emitidos) | `server/modules/beto/skills/pr-consolidation/` |
+| Grupo = filial + item | O pedido do B1 tem uma filial só | `consolidation.build` |
+| Modo das linhas do pedido por empresa | `defaults.consolidation.lineMode`: `linked` (padrão, uma linha por solicitação com `BaseType 1470000113`, baixa nativa), `merged` (uma linha por item e depósito; o portal encerra as solicitações), `choose` (comprador escolhe) | `POST /api/m/compras/consolidation/order` |
+| `merged` em aprovação | Solicitações reservadas em `data/consolidation/<empresa>/` e encerradas só quando o rascunho vira pedido; reprovado libera | `reconcilePending` em `compras/index.js` |
+| Contrato guarda-chuva no pedido consolidado | `AgreementNo`/`AgreementRowNumber` junto com o vínculo da solicitação; preço do contrato; servidor valida vigência, fornecedor, item e saldo | PR #5 |
+
+**A validar na homologação (roteiro de testes CT-06, CT-09 e CT-11):** `UnitPrice` em linha copiada da solicitação; `PATCH LineStatus = bost_Close` em linhas de `PurchaseRequests`; `BaseType` + `AgreementNo` na mesma linha.
 
 ## 14. Riscos conhecidos
 

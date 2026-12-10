@@ -4,11 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Portal B1</title>
+  <script>
+    // Idioma: o do cadastro do usuário no SAP B1 (cookie pb_lang, gravado pelo servidor no login).
+    // Antes do primeiro login vale o idioma do navegador. pt | en | es
+    (function () {
+      var m = /(?:^|;\s*)pb_lang=(pt|en|es)(?:;|$)/.exec(document.cookie);
+      var l = m ? m[1] : String(navigator.language || "pt").slice(0, 2).toLowerCase();
+      if (["pt", "en", "es"].indexOf(l) < 0) { l = "pt"; }
+      var tag = { pt: "pt-BR", en: "en", es: "es" }[l];
+      window.__pbLang = l;
+      window["sap-ui-config"] = { language: tag };
+      document.documentElement.lang = tag;
+    })();
+  </script>
   <script
     id="sap-ui-bootstrap"
     src="https://ui5.sap.com/1.136.0/resources/sap-ui-core.js"
     data-sap-ui-theme="sap_horizon"
-    data-sap-ui-language="pt_BR"
     data-sap-ui-resource-roots='{ "portal.b1": "./" }'
     data-sap-ui-on-init="module:sap/ui/core/ComponentSupport"
     data-sap-ui-compat-version="edge"

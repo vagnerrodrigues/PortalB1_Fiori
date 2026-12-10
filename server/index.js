@@ -73,6 +73,8 @@ app.use('/api', (req, res, next) => {
   res.on('finish', () => { const ms = Date.now() - t; if (ms > API_SLOW_MS) console.log(`[${require('./core/slClient').stamp()}] [api] lento: ${ms} ms ${req.method} ${req.originalUrl.split('?')[0]}`); });
   next();
 });
+// Idioma: respostas da API no idioma do usuário (cadastro do SAP B1); ver core/i18n.js
+app.use('/api', require('./core/i18n').middleware);
 app.use('/api', requireAjax);
 app.use((req, res, next) => { req.mock = MOCK; next(); });
 

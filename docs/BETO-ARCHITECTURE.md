@@ -495,6 +495,7 @@ server/modules/beto/skills/<id>/
 | S9 | `rfq-effectiveness` | Taxa de resposta, economia e fornecedores que nunca ganham, usando as cotações do portal | data/rfq, wh_pq_line | Não | Fase 3 |
 | S10 | `three-way-match` | Divergência pedido × recebimento × nota de entrada (quantidade/preço) | wh_po, wh_gr, wh_ap | Sim | Fase 3 |
 | S11 | `stock-coverage` | Itens abaixo do mínimo sem solicitação ou pedido em aberto | wh_item (OITW) | Sim | Fase 3 |
+| S12 | `pr-consolidation` | Mesmo item em várias solicitações abertas (mesma filial): juntar numa cotação ou num pedido só. Último preço, valor estimado e fator de volume; atalho para a *Mesa de consolidação* do módulo Compras | wh_pr_line, wh_po, wh_po_line | Sim | **Implementada (dez/2026)** |
 
 **Ordem do MVP:** S1 e S2 vêm primeiro porque atacam os achados A4 do cliente. Sem saneamento, as demais skills geram ruído.
 

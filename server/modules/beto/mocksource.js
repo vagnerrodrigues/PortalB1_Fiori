@@ -7,11 +7,17 @@
 const ITEMS = [['MP-0001', 'Aço carbono chapa 2mm', '01'], ['MP-0002', 'Parafuso sextavado M8', '01'], ['MC-0100', 'Luva de segurança nitrílica', null],
   ['TI-0500', 'Notebook 14" i5 16GB', '02'], ['ES-0010', 'Papel A4 75g (resma)', '01']];
 
+const UNIT_PRICE = { 'MP-0001': 18.9, 'MP-0002': 0.45, 'MC-0100': 12.4, 'TI-0500': 4200, 'ES-0010': 27.9 };
+
 function orders() {
   const db = require('../compras/mock')._db;
   return (db.po || []).map((p, i) => {
     const [code, name] = ITEMS[i % ITEMS.length];
-    const lines = (p.lines && p.lines.length ? p.lines : [{ lineNum: 0, itemCode: code, itemName: name, quantity: 1, openQty: p.status === 'OPEN' ? 1 : 0, unitPrice: p.total }])
+    // Histórico sintético: quantidade × preço unitário realista do item, mantendo o total do pedido
+    const unit = UNIT_PRICE[code] || p.total;
+    const q = Math.max(1, Math.round(p.total / unit));
+    const lines = (p.lines && p.lines.length ? p.lines : [{ lineNum: 0, itemCode: code, itemName: name, quantity: q, openQty: p.status === 'OPEN' ? q : 0,
+      unitPrice: Math.round((p.total / q) * 10000) / 10000, lineTotal: p.total }])
       .map((l, k) => ({
         lineNum: l.lineNum ?? k, itemCode: l.itemCode, itemName: l.itemName, quantity: l.quantity, openQty: l.openQty ?? (p.status === 'OPEN' ? l.quantity : 0),
         price: l.unitPrice ?? l.price, lineTotal: l.lineTotal ?? (l.quantity * (l.unitPrice || 0)), shipDate: p.dueDate, lineStatus: p.status === 'OPEN' ? 'O' : 'C',
@@ -40,4 +46,17 @@ function vendors() {
 
 const items = () => ITEMS.map(([code, name, wh]) => ({ itemCode: code, itemName: name, purchase: true, active: true, defaultWh: wh, groupCode: 100, updateDate: '2026-01-01' }));
 
-module.exports = { po: orders, vendor: vendors, item: items };
+// Linhas em aberto das solicitações da demonstração (mesmo retrato que a mesa de consolidação usa)
+function requests() {
+  const db = require('../compras/mock')._db;
+  const out = [];
+  (db.pr || []).filter((d) => d.status === 'OPEN' && d.docType !== 'service').forEach((d) => d.lines.forEach((l) => {
+    if (l.lineStatus !== 'bost_Open' || !(l.openQty > 0)) return;
+    out.push({ docEntry: d.entry, lineNum: l.lineNum, docNum: d.docNum, docDate: String(d.docDate).slice(0, 10), reqDate: l.requiredDate || d.requiredDate,
+      requester: d.requesterName, bplId: d.branch || null, itemCode: l.itemCode, itemName: l.itemName, openQty: l.openQty, uom: l.uom, whsCode: l.warehouse,
+      ocrCode: l.costCenter, price: l.unitPrice, updateDate: String(d.docDate).slice(0, 10) });
+  }));
+  return out;
+}
+
+module.exports = { po: orders, vendor: vendors, item: items, pr: requests };

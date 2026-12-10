@@ -1,0 +1,137 @@
+<mvc:View controllerName="portal.b1.modules.compras.controller.Consolidation"
+  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Page title="{i18n>consTitle}" showNavButton="true" navButtonPress=".onNavBack" class="pbConsPage">
+    <subHeader>
+      <OverflowToolbar>
+        <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>consSearchPh}" value="{view>/search}">
+          <layoutData><OverflowToolbarLayoutData shrinkable="true" minWidth="12rem" /></layoutData>
+        </SearchField>
+        <ComboBox selectedKey="{view>/branch}" items="{md>/branchItems}" width="14rem" visible="{= ${md>/branches}.length > 1 }"
+          selectionChange=".onBranchChange" placeholder="{i18n>branch}">
+          <core:Item key="{md>key}" text="{md>text}" />
+        </ComboBox>
+        <SegmentedButton selectedKey="{view>/only}" selectionChange=".onFilter">
+          <items>
+            <SegmentedButtonItem key="cons" text="{i18n>consOnly}" />
+            <SegmentedButtonItem key="all" text="{i18n>consAll}" />
+          </items>
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </SegmentedButton>
+        <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh">
+          <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+        </Button>
+      </OverflowToolbar>
+    </subHeader>
+    <content>
+      <MessageStrip text="{i18n>consIntro}" type="Information" showIcon="true" class="sapUiSmallMargin" />
+      <MessageStrip text="{i18n>consPriceUnavailable}" type="Warning" showIcon="true" class="sapUiSmallMarginBeginEnd"
+        visible="{= ${cons>/priceSource} === 'error' || ${cons>/priceSource} === 'none' }" />
+
+      <FlexBox wrap="Wrap" class="pbConsKpis sapUiSmallMarginBeginEnd sapUiSmallMarginTop">
+        <GenericTile header="{i18n>consKpiOpp}" subheader="{cons>/kpi/oppSub}" frameType="OneByOne" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" press=".onKpiCons">
+          <TileContent footer="{i18n>consKpiOppFoot}"><NumericContent value="{cons>/kpi/opp}" icon="sap-icon://combine" withMargin="false" valueColor="Good" /></TileContent>
+        </GenericTile>
+        <GenericTile header="{i18n>consKpiValue}" subheader="{i18n>consKpiValueSub}" frameType="OneByOne" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" press=".onKpiCons">
+          <TileContent footer="{cons>/kpi/valueFoot}"><NumericContent value="{cons>/kpi/value}" scale="{cons>/kpi/valueScale}" withMargin="false" /></TileContent>
+        </GenericTile>
+        <GenericTile header="{i18n>consKpiDocs}" subheader="{i18n>consKpiDocsSub}" frameType="OneByOne" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" press=".onKpiCons">
+          <TileContent footer="{i18n>consKpiDocsFoot}"><NumericContent value="{cons>/summary/documentsAvoided}" icon="sap-icon://documents" withMargin="false" /></TileContent>
+        </GenericTile>
+        <GenericTile header="{i18n>consKpiSaving}" subheader="{i18n>consKpiSavingSub}" frameType="OneByOne" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" press=".onKpiAll">
+          <TileContent footer="{i18n>consKpiSavingFoot}"><NumericContent value="{cons>/kpi/saving}" scale="{cons>/kpi/savingScale}" withMargin="false" valueColor="Good" /></TileContent>
+        </GenericTile>
+      </FlexBox>
+
+      <IconTabBar selectedKey="{view>/tab}" expandable="false" headerMode="Inline" stretchContentHeight="false" class="sapUiResponsiveContentPadding">
+        <items>
+          <IconTabFilter key="items" text="{i18n>consTabItems}" icon="sap-icon://product" count="{view>/shown}">
+            <Table id="groups" items="{path: 'cons>/groups', templateShareable: false}" busy="{view>/busy}" busyIndicatorDelay="0"
+              noDataText="{i18n>consEmpty}" growing="true" growingThreshold="60" sticky="ColumnHeaders">
+              <headerToolbar>
+                <OverflowToolbar>
+                  <CheckBox selected="{view>/allSelected}" select=".onSelectAll" tooltip="{i18n>consSelectAll}">
+                    <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
+                  </CheckBox>
+                  <Text text="{i18n>consTableHint}" wrapping="true">
+                    <layoutData><OverflowToolbarLayoutData shrinkable="true" /></layoutData>
+                  </Text>
+                </OverflowToolbar>
+              </headerToolbar>
+              <columns>
+                <Column width="2.5rem" />
+                <Column><Text text="{i18n>item}" /></Column>
+                <Column width="8rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>consColDemand}" /></Column>
+                <Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>consColNeed}" /></Column>
+                <Column width="11rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>consColPrice}" /></Column>
+                <Column width="8rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>consColValue}" /></Column>
+                <Column width="11rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>consColSuggestion}" /></Column>
+              </columns>
+              <items>
+                <ColumnListItem type="Navigation" press=".onOpenGroup">
+                  <CheckBox selected="{cons>selected}" select=".onSelectionChange" enabled="{= ${cons>freeLines} > 0 }" />
+                  <VBox>
+                    <ObjectIdentifier title="{cons>itemName}" text="{cons>itemCode}{= ${cons>branchName} ? ' · ' + ${cons>branchName} : '' }" />
+                    <ObjectStatus text="{cons>requestsText}" icon="{= ${cons>consolidable} ? 'sap-icon://combine' : '' }" state="{= ${cons>consolidable} ? 'Success' : 'None' }" />
+                    <ObjectStatus text="{cons>inRfqText}" state="Information" icon="sap-icon://compare" visible="{= ${cons>inRfqLines} > 0 }" />
+                    <ObjectStatus text="{cons>inOrderText}" state="Warning" icon="sap-icon://pending" visible="{= ${cons>inOrderLines} > 0 }" />
+                  </VBox>
+                  <VBox alignItems="End">
+                    <ObjectNumber number="{path: 'cons>quantity', formatter: '.fmtQty'}" unit="{cons>uom}" emphasized="true" />
+                    <Text text="{cons>volumeText}" visible="{= !!${cons>volumeText} }" class="pbConsMuted" />
+                  </VBox>
+                  <VBox>
+                    <Text text="{path: 'cons>earliestDate', formatter: '.formatter.date'}" />
+                    <ObjectStatus text="{cons>urgencyText}" state="{cons>urgencyState}" />
+                    <Text text="{cons>waitText}" visible="{= !!${cons>waitText} }" class="pbConsMuted" />
+                  </VBox>
+                  <VBox alignItems="End">
+                    <ObjectNumber number="{path: 'cons>refPrice', formatter: '.formatter.money'}" visible="{= ${cons>refPrice} !== null }" />
+                    <Text text="{cons>priceText}" textAlign="End" class="pbConsMuted" maxLines="2" />
+                    <ObjectStatus text="{cons>bestText}" state="Success" visible="{= !!${cons>bestText} }" />
+                  </VBox>
+                  <ObjectNumber number="{path: 'cons>estimatedValue', formatter: '.formatter.money'}" visible="{= ${cons>estimatedValue} !== null }" emphasized="true" />
+                  <VBox>
+                    <ObjectStatus text="{cons>suggestionText}" icon="{cons>suggestionIcon}" state="{cons>suggestionState}" inverted="true" />
+                    <Text text="{= ${cons>vendor} ? ${cons>vendor/cardName} : '' }" class="pbConsMuted" maxLines="1" />
+                  </VBox>
+                </ColumnListItem>
+              </items>
+            </Table>
+          </IconTabFilter>
+          <IconTabFilter key="vendors" text="{i18n>consTabVendors}" icon="sap-icon://supplier" count="{= ${cons>/byVendor}.length }">
+            <MessageStrip text="{i18n>consVendorHint}" type="Information" showIcon="true" class="sapUiSmallMarginBottom" />
+            <Table items="{cons>/byVendor}" noDataText="{i18n>consEmpty}">
+              <columns>
+                <Column><Text text="{i18n>supplier}" /></Column>
+                <Column width="6rem" hAlign="End"><Text text="{i18n>consVendorItems}" /></Column>
+                <Column width="8rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>consVendorRequests}" /></Column>
+                <Column width="10rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>consColValue}" /></Column>
+                <Column width="12rem" hAlign="End" />
+              </columns>
+              <items>
+                <ColumnListItem>
+                  <VBox>
+                    <ObjectIdentifier title="{cons>cardName}" text="{cons>cardCode}{= ${cons>branchName} ? ' · ' + ${cons>branchName} : '' }" />
+                    <ObjectStatus text="{i18n>sugAgreement}" icon="sap-icon://umbrella" state="Information" visible="{cons>agreement}" />
+                  </VBox>
+                  <ObjectNumber number="{cons>items}" emphasized="true" />
+                  <Text text="{cons>requests}" />
+                  <ObjectNumber number="{path: 'cons>estimatedValue', formatter: '.formatter.money'}" />
+                  <Button text="{i18n>consVendorPick}" icon="sap-icon://multi-select" press=".onPickVendor" />
+                </ColumnListItem>
+              </items>
+            </Table>
+          </IconTabFilter>
+        </items>
+      </IconTabBar>
+    </content>
+    <footer>
+      <OverflowToolbar>
+        <Text text="{view>/selText}" />
+        <ToolbarSpacer />
+        <Button text="{i18n>consRfq}" icon="sap-icon://compare" enabled="{= ${view>/selGroups} > 0 }" press=".onRfq" />
+        <Button text="{i18n>consOrder}" icon="sap-icon://sales-order" type="Emphasized" enabled="{= ${view>/selGroups} > 0 }" press=".onOrder" />
+      </OverflowToolbar>
+    </footer>
+  </Page>
+</mvc:View>

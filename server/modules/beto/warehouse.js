@@ -1,7 +1,8 @@
 'use strict';
 /**
  * BETO — espelho analítico (etapa 2). Copia do SAP B1, SOMENTE LEITURA, os campos que as skills usam:
- * pedidos de compra (OPOR/POR1), fornecedores (OCRD) e itens de compra (OITM).
+ * pedidos de compra (OPOR/POR1), fornecedores (OCRD), itens de compra (OITM) e linhas em aberto de
+ * solicitações de compra (OPRQ/PRQ1, retrato completo a cada leitura: são poucas e mudam o tempo todo).
  *
  * Caminho preferido: SQLQueries PB_BETO_* (rápido; exige as tabelas liberadas no b1s_sqltable.conf).
  * Se o SL recusar a tabela, cai para OData GET (mais lento, mas funciona sem liberar nada).
@@ -40,6 +41,14 @@ const SQL = {
     code: 'PB_BETO_ITEM', name: 'Beto - itens de compra',
     sql: 'SELECT T0."ItemCode", T0."ItemName", T0."PrchseItem", T0."validFor", T0."frozenFor", T0."DfltWH", T0."ItmsGrpCod", T0."UpdateDate" ' +
       'FROM "OITM" T0 WHERE T0."PrchseItem" = \'Y\' AND T0."UpdateDate" >= :upd ORDER BY T0."ItemCode"'
+  },
+  pr: {
+    code: 'PB_BETO_PR', name: 'Beto - linhas abertas de solicitacoes de compra',
+    sql: 'SELECT T0."DocEntry", T0."DocNum", T0."DocDate", T0."ReqDate", T0."ReqName", T0."Requester", T0."BPLId", T0."UpdateDate", ' +
+      'T1."LineNum", T1."ItemCode", T1."Dscription", T1."OpenQty", T1."unitMsr", T1."PQTReqDate", T1."WhsCode", T1."OcrCode", T1."Price" ' +
+      'FROM "OPRQ" T0 INNER JOIN "PRQ1" T1 ON T0."DocEntry" = T1."DocEntry" ' +
+      'WHERE T0."DocStatus" = \'O\' AND T0."CANCELED" = \'N\' AND T0."DocType" = \'I\' AND T1."LineStatus" = \'O\' AND T1."OpenQty" > 0 ' +
+      'ORDER BY T0."DocEntry", T1."LineNum"'
   }
 };
 
@@ -80,6 +89,21 @@ function vendorFromOData(b) {
 const itemFromSql = (r) => ({ itemCode: r.ItemCode, itemName: r.ItemName, purchase: yes(r.PrchseItem), active: r.validFor !== 'N' && r.frozenFor !== 'Y', defaultWh: r.DfltWH, groupCode: num(r.ItmsGrpCod), updateDate: d10(r.UpdateDate) });
 const itemFromOData = (i) => ({ itemCode: i.ItemCode, itemName: i.ItemName, purchase: yes(i.PurchaseItem), active: i.Valid !== 'tNO' && i.Frozen !== 'tYES', defaultWh: i.DefaultWarehouse, groupCode: num(i.ItemsGroupCode), updateDate: d10(i.UpdateDate) });
 
+const prFromSql = (r) => ({ docEntry: Number(r.DocEntry), lineNum: Number(r.LineNum), docNum: num(r.DocNum), docDate: d10(r.DocDate),
+  reqDate: d10(r.PQTReqDate || r.ReqDate), requester: r.ReqName || r.Requester || null, bplId: num(r.BPLId), itemCode: r.ItemCode, itemName: r.Dscription,
+  openQty: num(r.OpenQty), uom: r.unitMsr || null, whsCode: r.WhsCode || null, ocrCode: r.OcrCode || null, price: num(r.Price), updateDate: d10(r.UpdateDate) });
+function prFromOData(docs) {
+  const out = [];
+  docs.forEach((d) => (d.DocumentLines || []).forEach((l) => {
+    const open = num(l.RemainingOpenQuantity ?? l.Quantity);
+    if ((l.LineStatus && l.LineStatus !== 'bost_Open') || !(open > 0) || !l.ItemCode) return;
+    out.push({ docEntry: Number(d.DocEntry), lineNum: Number(l.LineNum), docNum: num(d.DocNum), docDate: d10(d.DocDate), reqDate: d10(l.RequiredDate || d.RequriedDate),
+      requester: d.RequesterName || d.Requester || null, bplId: num(d.BPL_IDAssignedToInvoice), itemCode: l.ItemCode, itemName: l.ItemDescription, openQty: open,
+      uom: l.UoMCode || l.MeasureUnit || null, whsCode: l.WarehouseCode || null, ocrCode: l.CostingCode || null, price: num(l.UnitPrice ?? l.Price), updateDate: d10(d.UpdateDate) });
+  }));
+  return out;
+}
+
 // ---------- leitores (SQL com fallback para OData) ----------
 const isTableBlocked = (e) => /not accessible|não acess|not allowed|invalid table|table.*not|b1s_sqltable/i.test(String(e && e.message));
 
@@ -106,6 +130,14 @@ const READERS = {
       `/Items?$select=ItemCode,ItemName,PurchaseItem,Valid,Frozen,DefaultWarehouse,ItemsGroupCode,UpdateDate&$filter=PurchaseItem eq 'tYES' and UpdateDate ge '${q(w.upd)}'&$orderby=ItemCode`,
       MAX_ROWS, 100)).map(itemFromOData),
     save: (repo, rows) => repo.upsertItems(rows),
+    count: (rows) => rows.length
+  },
+  pr: { // sem watermark: sempre o retrato das linhas em aberto
+    sql: async (tenant, ctx) => (await sqlQuery.run(tenant, ctx, SQL.pr, {}, MAX_ROWS)).rows.map(prFromSql),
+    odata: async (tenant, ctx) => prFromOData(await sl.getAll(tenant, ctx.cookie,
+      '/PurchaseRequests?$select=DocEntry,DocNum,DocDate,RequriedDate,Requester,RequesterName,BPL_IDAssignedToInvoice,UpdateDate,DocumentLines' +
+      "&$filter=DocumentStatus eq 'bost_Open' and Cancelled eq 'tNO' and DocType eq 'dDocument_Items'&$orderby=DocEntry", MAX_ROWS, 100)),
+    save: (repo, rows) => repo.replacePrLines(rows),
     count: (rows) => rows.length
   }
 };
@@ -146,7 +178,7 @@ async function syncEntity(tenant, ctx, entity, { horizonMonths = 24, full = fals
 }
 
 function totalOf(repo, entity) {
-  const table = { po: 'wh_po_line', vendor: 'wh_vendor', item: 'wh_item' }[entity];
+  const table = { po: 'wh_po_line', vendor: 'wh_vendor', item: 'wh_item', pr: 'wh_pr_line' }[entity];
   return repo.wh(`SELECT COUNT(*) AS n FROM ${table} WHERE tenant_id = ?`)[0].n;
 }
 
@@ -173,4 +205,4 @@ async function syncAll(tenant, conn, opts = {}) {
   return results;
 }
 
-module.exports = { syncAll, syncEntity, ENTITIES, SQL, ordersFromSql, ordersFromOData, vendorFromSql, vendorFromOData, itemFromSql, itemFromOData };
+module.exports = { syncAll, syncEntity, ENTITIES, SQL, ordersFromSql, ordersFromOData, vendorFromSql, vendorFromOData, itemFromSql, itemFromOData, prFromSql, prFromOData };

@@ -116,7 +116,9 @@ function materialize(kind, user, p) {
     const src = db[l.baseType || 'pq'].find((d) => d.entry === Number(l.baseEntry));
     const sl = src && src.lines[Number(l.baseLine)];
     if (!sl) throw new SLError(400, -5002, `Linha base ${l.baseEntry}/${l.baseLine} não encontrada`);
-    Object.assign(l, { itemCode: sl.itemCode, itemName: sl.itemName, uom: sl.uom, unitPrice: sl.unitPrice, warehouse: l.warehouse || sl.warehouse, costCenter: sl.costCenter });
+    // Da solicitação (mesa de consolidação) vale o preço negociado pelo comprador; da oferta, o preço da oferta
+    const price = l.baseType === 'pr' && l.unitPrice > 0 ? l.unitPrice : sl.unitPrice;
+    Object.assign(l, { itemCode: sl.itemCode, itemName: sl.itemName, uom: sl.uom, unitPrice: price, warehouse: l.warehouse || sl.warehouse, costCenter: sl.costCenter });
     l.quantity = l.quantity || sl.openQty;
     l.lineTotal = round2(l.unitPrice * l.quantity);
     l.shipDate = l.shipDate || sl.shipDate;
@@ -409,7 +411,61 @@ async function draftLinks(_t, _c, entry) {
   };
 }
 
+// Mesa de consolidação na demonstração: solicitações abertas de áreas diferentes pedindo os mesmos itens.
+// Numeração própria (fora da sequência) para não mexer nos números que os testes esperam.
+const DEMO_REQUESTERS = [['producao', 'Marcos Produção'], ['manutencao', 'Paula Manutenção'], ['seguranca', 'Júlia Segurança do Trabalho'], ['adm', 'Rogério Administrativo']];
+function seedRequests() {
+  if (db.pr.some((d) => d._demo)) return;
+  const plan = [
+    [0, 12, [['MC-0100', 40, 'PROD', '02'], ['MP-0002', 500, 'PROD', '01'], ['ES-0010', 10, 'PROD', '02']]],
+    [1, 9, [['MP-0002', 300, 'PROD', '01'], ['MC-0101', 12, 'PROD', '02'], ['MP-0001', 120, 'PROD', '01']]],
+    [2, 5, [['MC-0100', 60, 'ADM', '02'], ['MC-0101', 25, 'ADM', '02']]],
+    [3, 20, [['ES-0010', 15, 'ADM', '02'], ['MP-0002', 200, 'PROD', '01']]],
+    [0, 25, [['MP-0001', 80, 'PROD', '01'], ['TI-0501', 2, 'TI', '03']]]
+  ];
+  plan.forEach(([who, inDays, items], k) => {
+    const [code, name] = DEMO_REQUESTERS[who];
+    const doc = buildDoc('pr', { userCode: code, userName: name, internalKey: 90 + who }, {
+      requiredDate: addDays(inDays),
+      comments: 'Solicitação de demonstração',
+      lines: items.map(([itemCode, quantity, costCenter, warehouse]) => ({ itemCode, quantity, costCenter, warehouse, requiredDate: addDays(inDays) }))
+    }, 51 + k);
+    doc.docDate = addDays(-(8 - k));
+    doc._demo = true;
+    db.pr.push(doc);
+  });
+}
+
+// Histórico de preços (12 meses) da demonstração: 2 fornecedores por item, preço oscilando
+const DEMO_PRICES = {
+  'MP-0001': [['F0001', 18.9], ['F0001', 19.6], ['F0001', 18.2], ['F0001', 19.9]],
+  'MP-0002': [['F0001', 0.42], ['F0004', 0.55], ['F0001', 0.39], ['F0001', 0.47], ['F0004', 0.51]],
+  'MC-0100': [['F0002', 12.4], ['F0002', 11.9], ['F0002', 12.9]],
+  'MC-0101': [['F0002', 19.9], ['F0001', 17.5]],
+  'ES-0010': [['F0004', 27.9], ['F0004', 26.5], ['F0004', 28.4]],
+  'TI-0501': [['F0003', 899], ['F0003', 949]]
+};
+const DEMO_QTY = { 'MP-0001': 60, 'MP-0002': 250, 'MC-0100': 30, 'MC-0101': 10, 'ES-0010': 8, 'TI-0501': 1 };
+async function itemPriceHistory() {
+  const rows = [];
+  Object.entries(DEMO_PRICES).forEach(([itemCode, list]) => list.forEach(([cardCode, price], i) => {
+    rows.push({ itemCode, cardCode, cardName: vendorName(cardCode), date: addDays(-(20 + i * 55)), price, quantity: DEMO_QTY[itemCode], currency: 'R$' });
+  }));
+  db.po.forEach((d) => d.status !== 'CANCELLED' && d.lines.forEach((l) => {
+    if (l.itemCode && l.unitPrice > 0) rows.push({ itemCode: l.itemCode, cardCode: d.cardCode, cardName: d.cardName, date: d.docDate, price: l.unitPrice, quantity: l.quantity, currency: 'R$' });
+  }));
+  return { mode: 'demo', rows };
+}
+
+async function closeRequestLines(_t, _c, prEntry, lineNums, { all = false } = {}) {
+  const pr = db.pr.find((d) => d.entry === Number(prEntry));
+  if (!pr) throw new SLError(404, -2028, 'Solicitação não encontrada');
+  pr.lines.forEach((l) => { if (all || lineNums.map(Number).includes(l.lineNum)) { l.lineStatus = 'bost_Close'; l.openQty = 0; } });
+  if (pr.lines.every((l) => l.lineStatus === 'bost_Close')) pr.status = 'CLOSED';
+}
+
 seedHistory(); // demonstração já abre com pedidos no painel e na lista
+seedRequests();
 
 module.exports = {
   usersContact,
@@ -423,7 +479,7 @@ module.exports = {
     .map((d) => ({ entry: d.entry, docNum: d.docNum, date: d.docDate, dueDate: d.dueDate, total: d.total, status: d.status, cardCode: d.cardCode, cardName: d.cardName })); },
   docLinks, draftLinks, poForReceipt, createGoodsReceipt,
   countOpen: async (_t, _c, kind) => db[kind].filter((d) => d.status === 'OPEN').length,
-  vendorContact, listDocs, openRequestLines, createQuotation, writeQuotationAnswer, closeDoc, cancelDoc, createPurchaseOrder,
+  vendorContact, listDocs, openRequestLines, itemPriceHistory, closeRequestLines, createQuotation, writeQuotationAnswer, closeDoc, cancelDoc, createPurchaseOrder,
   listAgreements, getAgreement, createAgreement, setAgreementStatus,
   _db: db
 };

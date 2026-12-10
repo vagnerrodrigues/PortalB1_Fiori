@@ -80,7 +80,13 @@ const MIGRATIONS = [
      PRIMARY KEY (tenant_id, item_code));
    CREATE TABLE wh_sync (
      tenant_id TEXT NOT NULL, entity TEXT NOT NULL, watermark TEXT, last_run TEXT, rows INTEGER, total INTEGER, mode TEXT, ok INTEGER, error TEXT, ms INTEGER,
-     PRIMARY KEY (tenant_id, entity));`
+     PRIMARY KEY (tenant_id, entity));`,
+  // v3 — linhas em aberto de solicitações de compra (OPRQ/PRQ1): retrato completo a cada leitura (skill de consolidação)
+  `CREATE TABLE wh_pr_line (
+     tenant_id TEXT NOT NULL, doc_entry INTEGER NOT NULL, line_num INTEGER NOT NULL, doc_num INTEGER, doc_date TEXT, req_date TEXT, requester TEXT,
+     bpl_id INTEGER, item_code TEXT, item_name TEXT, open_qty REAL, uom TEXT, whs_code TEXT, ocr_code TEXT, price REAL, update_date TEXT,
+     PRIMARY KEY (tenant_id, doc_entry, line_num));
+   CREATE INDEX wh_pr_item ON wh_pr_line(tenant_id, item_code);`
 ];
 
 const GENESIS = '0'.repeat(64);
@@ -371,6 +377,18 @@ class Repo {
       ON CONFLICT(tenant_id, item_code) DO UPDATE SET item_name = excluded.item_name, purchase = excluded.purchase, active = excluded.active,
       default_wh = excluded.default_wh, group_code = excluded.group_code, update_date = excluded.update_date`);
     this.tx(() => rows.forEach((i) => st.run(this.tenantId, i.itemCode, i.itemName ?? null, i.purchase ? 1 : 0, i.active ? 1 : 0, i.defaultWh || null, i.groupCode ?? null, i.updateDate ?? null)));
+  }
+
+  /** Linhas abertas de solicitação: substitui o retrato inteiro (linha baixada ou cancelada some do espelho). */
+  replacePrLines(rows) {
+    const t = this.tenantId;
+    const st = this.db.prepare(`INSERT INTO wh_pr_line (tenant_id, doc_entry, line_num, doc_num, doc_date, req_date, requester, bpl_id, item_code, item_name,
+      open_qty, uom, whs_code, ocr_code, price, update_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    this.tx(() => {
+      this.db.prepare('DELETE FROM wh_pr_line WHERE tenant_id = ?').run(t);
+      rows.forEach((r) => st.run(t, r.docEntry, r.lineNum, r.docNum ?? null, r.docDate ?? null, r.reqDate ?? null, r.requester ?? null, r.bplId ?? null,
+        r.itemCode ?? null, r.itemName ?? null, r.openQty ?? null, r.uom || null, r.whsCode || null, r.ocrCode || null, r.price ?? null, r.updateDate ?? null));
+    });
   }
 
   /** Consulta somente leitura ao espelho (usada pelas skills). Sempre filtra pela empresa. */

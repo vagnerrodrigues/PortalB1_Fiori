@@ -368,3 +368,7 @@ html, body { height: 100%; }
 .pbBetoRecHead { gap: 0.5rem; }
 .pbBetoImpact.sapMText { font-weight: 700; color: var(--pbInk) !important; }
 .pbBetoConn { gap: 0.75rem; margin-top: 0.5rem; }
+
+/* Mesa de consolidação */
+.pbConsMuted { font-size: 0.75rem; color: var(--sapContent_LabelColor, #6A6B88); }
+.pbConsKpis .sapMGT { cursor: pointer; }

@@ -1,0 +1,83 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="consDetail" title="{det>/itemName}" contentWidth="54rem" contentHeight="75%" resizable="true" draggable="true">
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <ObjectHeader title="{det>/itemCode} · {det>/itemName}" number="{path: 'det>/quantity', formatter: '.fmtQty'}" numberUnit="{det>/uom}" responsive="true" backgroundDesign="Transparent">
+          <attributes>
+            <ObjectAttribute title="{i18n>consColPrice}" text="{det>/priceText}" />
+            <ObjectAttribute title="{i18n>consColValue}" text="{path: 'det>/estimatedValue', formatter: '.formatter.money'}" />
+            <ObjectAttribute title="{i18n>consColSuggestion}" text="{det>/suggestionText}{= ${det>/vendor} ? ' · ' + ${det>/vendor/cardName} : '' }" />
+          </attributes>
+          <statuses>
+            <ObjectStatus text="{det>/urgencyText}" state="{det>/urgencyState}" />
+          </statuses>
+        </ObjectHeader>
+
+        <Title text="{i18n>consWhy}" level="H5" class="sapUiSmallMarginTop" />
+        <List items="{det>/reasonTexts}" showSeparators="None" noDataText="{i18n>consNoReasons}">
+          <StandardListItem title="{det>text}" icon="{det>icon}" wrapping="true" />
+        </List>
+
+        <Table items="{det>/lines}" class="sapUiSmallMarginTop">
+          <headerToolbar>
+            <OverflowToolbar><Title text="{i18n>consOrigin}" level="H5" /></OverflowToolbar>
+          </headerToolbar>
+          <columns>
+            <Column width="2.5rem" />
+            <Column width="8rem"><Text text="{i18n>kind_pr}" /></Column>
+            <Column><Text text="{i18n>requester}" /></Column>
+            <Column width="8rem" hAlign="End"><Text text="{i18n>quantity}" /></Column>
+            <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>requiredDate}" /></Column>
+            <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>costCenter}" /></Column>
+            <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>warehouse}" /></Column>
+          </columns>
+          <items>
+            <ColumnListItem>
+              <CheckBox selected="{det>selected}" enabled="{= !${det>inRfq} }" />
+              <VBox>
+                <Link text="Nº {det>prDocNum}" press=".onOpenRequest" />
+                <ObjectStatus text="{parts: [{value: 'consLineInRfq'}, 'det>inRfq'], formatter: '.formatter.txt'}" state="Information" visible="{= !!${det>inRfq} }" />
+              </VBox>
+              <Text text="{det>requester}" />
+              <ObjectNumber number="{path: 'det>quantity', formatter: '.fmtQty'}" unit="{det>/uom}" />
+              <Text text="{path: 'det>requiredDate', formatter: '.formatter.date'}" />
+              <Text text="{det>costCenter}" />
+              <Text text="{det>warehouse}" />
+            </ColumnListItem>
+          </items>
+        </Table>
+
+        <Table items="{det>/history}" class="sapUiSmallMarginTop" noDataText="{i18n>consNoHistory}">
+          <headerToolbar>
+            <OverflowToolbar><Title text="{i18n>consHistory}" level="H5" /></OverflowToolbar>
+          </headerToolbar>
+          <columns>
+            <Column><Text text="{i18n>supplier}" /></Column>
+            <Column width="6rem" hAlign="End"><Text text="{i18n>consHistOrders}" /></Column>
+            <Column width="8rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>quantity}" /></Column>
+            <Column width="9rem" hAlign="End"><Text text="{i18n>consHistLast}" /></Column>
+            <Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>consHistAvg}" /></Column>
+          </columns>
+          <items>
+            <ColumnListItem>
+              <ObjectIdentifier title="{det>cardName}" text="{det>cardCode}" />
+              <Text text="{det>orders}" />
+              <Text text="{path: 'det>quantity', formatter: '.fmtQty'}" />
+              <VBox alignItems="End">
+                <ObjectNumber number="{path: 'det>lastPrice', formatter: '.formatter.money'}" state="{= ${det>best} ? 'Success' : 'None' }" />
+                <Text text="{path: 'det>lastDate', formatter: '.formatter.date'}" class="pbConsMuted" />
+              </VBox>
+              <ObjectNumber number="{path: 'det>avgPrice', formatter: '.formatter.money'}" />
+            </ColumnListItem>
+          </items>
+        </Table>
+      </VBox>
+    </content>
+    <beginButton>
+      <Button text="{i18n>consDetailApply}" type="Emphasized" press=".onDetailApply" />
+    </beginButton>
+    <endButton>
+      <Button text="{i18n>consClose}" press=".onDetailClose" />
+    </endButton>
+  </Dialog>
+</core:FragmentDefinition>

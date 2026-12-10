@@ -1,0 +1,189 @@
+'use strict';
+/** Mesa de consolidação: regras (função pura), acesso, pedido consolidado no mock e corpo enviado ao Service Layer. */
+process.env.MOCK = '1';
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+process.env.SETTINGS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pb1-cons-settings-'));
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pb1-cons-data-'));
+process.env.PORTAL_SECRET = 'teste';
+const assert = require('assert');
+const cons = require('../modules/compras/consolidation');
+
+const H = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const ok = (msg) => console.log('  ✔', msg);
+
+function unit() {
+  const today = new Date('2026-12-10T12:00:00Z');
+  const L = (prEntry, prLine, itemCode, quantity, requiredDate, extra = {}) => ({
+    prEntry, prDocNum: prEntry + 1000, prLine, itemCode, itemName: `Item ${itemCode}`, uom: 'UN', quantity, requiredDate,
+    requester: `Req${prEntry}`, branch: 1, warehouse: '01', costCenter: 'ADM', estimatedPrice: 0, ...extra
+  });
+  const lines = [
+    L(1, 0, 'A', 100, '2026-12-30'), L(2, 0, 'A', 50, '2026-12-28'), L(3, 0, 'A', 30, '2026-12-14', { inRfq: 9 }),
+    L(1, 1, 'B', 10, '2026-12-05'), L(4, 0, 'B', 5, '2026-12-12'),
+    L(5, 0, 'C', 7, '2026-12-20'),
+    L(6, 0, 'A', 20, '2026-12-25', { branch: 2 })
+  ];
+  const history = [
+    { itemCode: 'A', cardCode: 'V1', cardName: 'Vend 1', date: '2026-11-01', price: 10, quantity: 40 },
+    { itemCode: 'A', cardCode: 'V1', cardName: 'Vend 1', date: '2026-08-01', price: 9, quantity: 60 },
+    { itemCode: 'B', cardCode: 'V2', cardName: 'Vend 2', date: '2026-10-01', price: 5, quantity: 10 },
+    { itemCode: 'B', cardCode: 'V3', cardName: 'Vend 3', date: '2026-07-01', price: 4, quantity: 10 }
+  ];
+  const agreements = [{ agreementNo: 77, cardCode: 'V2', cardName: 'Vend 2', endDate: '2027-06-30', lines: [{ lineNum: 0, itemCode: 'B', openQty: 100, unitPrice: 4.5 }] }];
+  const out = cons.build({ lines, history, agreements, today });
+  const a1 = out.groups.find((g) => g.key === '1|A');
+  assert.strictEqual(a1.quantity, 150, 'linha já em cotação fica fora da demanda livre');
+  assert.deepStrictEqual([a1.requests, a1.freeLines, a1.inRfqLines, a1.consolidable], [2, 2, 1, true]);
+  assert.deepStrictEqual([a1.suggestion, a1.vendor.cardCode, a1.refPrice, a1.estimatedValue], ['order', 'V1', 10, 1500]);
+  assert.strictEqual(a1.volumeFactor, 3, 'demanda 150 ÷ média 50 por pedido');
+  assert.strictEqual(a1.savingVsLast, 150, '(10 - 9) × 150');
+  assert.ok(a1.reasons.some((r) => r.code === 'canWait'), 'necessidade em 18 dias: dá para segurar');
+  ok('item igual de várias solicitações vira um grupo (linha em cotação fica de fora); preço, volume e economia calculados');
+
+  const b1 = out.groups.find((g) => g.key === '1|B');
+  assert.deepStrictEqual([b1.suggestion, b1.vendor.cardCode, b1.refPrice, b1.urgency], ['agreement', 'V2', 4.5, 'late']);
+  const c1 = out.groups.find((g) => g.key === '1|C');
+  assert.deepStrictEqual([c1.consolidable, c1.suggestion, c1.price, c1.estimatedValue], [false, 'rfq', null, null]);
+  assert.ok(out.groups.find((g) => g.key === '2|A'), 'filial diferente = grupo diferente');
+  assert.strictEqual(out.groups[0].consolidable, true);
+  ok('contrato vigente cobrindo a demanda vira sugestão de consumo; sem histórico, cotar; filial separa grupos');
+
+  assert.deepStrictEqual([out.summary.consolidable, out.summary.documentsAvoided], [2, 2]);
+  const v1 = out.byVendor.find((v) => v.cardCode === 'V1' && v.branch === 1);
+  assert.ok(v1 && v1.items === 1);
+  ok(`resumo: ${out.summary.consolidable} oportunidades, ${out.summary.documentsAvoided} documentos evitados; agrupamento por fornecedor`);
+
+  const open = lines.map((l) => ({ ...l }));
+  let v = cons.validateOrder({ cardCode: 'V1', dueDate: '2026-12-20', lines: [{ prEntry: 1, prLine: 0 }, { prEntry: 6, prLine: 0 }] }, open, '2026-12-10');
+  assert.ok(v.errors.some((e) => /filial/.test(e)));
+  v = cons.validateOrder({ cardCode: 'V1', dueDate: '2026-12-20', lines: [{ prEntry: 1, prLine: 0, quantity: 101 }, { prEntry: 99, prLine: 0 }] }, open, '2026-12-10');
+  assert.ok(v.errors.some((e) => /só tem 100 em aberto/.test(e)) && v.errors.some((e) => /não está mais em aberto/.test(e)));
+  v = cons.validateOrder({ cardCode: 'V1', dueDate: '2026-12-20', lines: [{ prEntry: 1, prLine: 0 }, { prEntry: 1, prLine: 0 }] }, open, '2026-12-10');
+  assert.ok(v.errors.some((e) => /repetida/.test(e)));
+  v = cons.validateOrder({ cardCode: 'V1', dueDate: '2026-12-20', lines: [{ prEntry: 1, prLine: 0, quantity: 60, unitPrice: 9.5 }, { prEntry: 2, prLine: 0 }] }, open, '2026-12-10');
+  assert.deepStrictEqual([v.errors, v.branch, v.lines.map((l) => l.quantity)], [[], 1, [60, 50]]);
+  ok('pedido consolidado validado contra as linhas abertas: uma filial, sem passar do saldo, sem linha repetida ou baixada');
+}
+
+async function api() {
+  const app = require('../index');
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, p, body, cookie) => {
+    const r = await fetch(base + p, { method, headers: { ...H, ...(cookie ? { Cookie: cookie } : {}) }, body: body && JSON.stringify(body) });
+    return { status: r.status, json: await r.json().catch(() => null), cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
+  };
+  const login = async (u) => (await call('POST', '/api/login', { tenantId: 'demo', userName: u, password: '1234' })).cookie;
+  try {
+    const req = await login('requisitante');
+    const buy = await login('comprador');
+    const en = await login('buyer');
+    assert.strictEqual((await call('GET', '/api/m/compras/consolidation', null, req)).status, 403);
+    const me = (await call('GET', '/api/me', null, buy)).json;
+    assert.ok(me.modules.find((m) => m.id === 'compras').tiles.some((t) => t.id === 'consolidation' && t.route === 'compras.consolidation'));
+    const meEn = (await call('GET', '/api/me', null, en)).json;
+    assert.strictEqual(meEn.modules.find((m) => m.id === 'compras').tiles.find((t) => t.id === 'consolidation').title, 'Consolidation desk');
+    ok('mesa só para compradores (tile traduzido pelo idioma do usuário no SAP)');
+
+    const desk = await call('GET', '/api/m/compras/consolidation', null, buy);
+    assert.strictEqual(desk.status, 200, JSON.stringify(desk.json));
+    assert.ok(desk.json.summary.consolidable >= 3 && desk.json.priceSource === 'demo');
+    const g = desk.json.groups.find((x) => x.itemCode === 'MP-0002');
+    assert.ok(g && g.requests === 3 && g.price && g.vendor && g.consolidable);
+    ok(`demonstração: ${desk.json.summary.consolidable} itens consolidáveis, R$ ${desk.json.summary.consolidableValue} em jogo`);
+
+    const bad = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0001', dueDate: day(10),
+      lines: [{ prEntry: g.lines[0].prEntry, prLine: g.lines[0].prLine, quantity: g.lines[0].quantity + 1 }] }, buy);
+    assert.strictEqual(bad.status, 400);
+    const badEn = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0001', dueDate: day(10), lines: [{ prEntry: 9999, prLine: 0 }] }, en);
+    assert.ok(/no longer open/.test(badEn.json.error), badEn.json.error);
+    ok('erros de saldo e linha baixada (mensagens traduzidas)');
+
+    const res = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0001', dueDate: day(10),
+      lines: g.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, quantity: l.quantity, unitPrice: 0.4 })) }, buy);
+    assert.strictEqual(res.status, 201, JSON.stringify(res.json));
+    assert.deepStrictEqual([res.json.kind, res.json.lines, res.json.requests.length], ['po', 3, 3]);
+    const po = (await call('GET', `/api/m/compras/docs/po/${res.json.source}/${res.json.entry}`, null, buy)).json;
+    assert.ok(po.lines.every((l) => l.baseType === 'pr' && l.unitPrice === 0.4 && l.itemCode === 'MP-0002'));
+    assert.ok(/Pedido consolidado/.test(po.comments));
+    const after = (await call('GET', '/api/m/compras/consolidation', null, buy)).json;
+    assert.ok(!after.groups.some((x) => x.itemCode === 'MP-0002'), 'solicitações baixadas pelo pedido');
+    const again = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0001', dueDate: day(10),
+      lines: [{ prEntry: g.lines[0].prEntry, prLine: g.lines[0].prLine }] }, buy);
+    assert.strictEqual(again.status, 400);
+    ok('pedido consolidado: 1 pedido, 3 linhas com vínculo à solicitação, preço do comprador, solicitações baixadas');
+
+    // Linha em cotação ativa não vai para pedido direto
+    const g2 = after.groups.find((x) => x.consolidable);
+    const rfq = await call('POST', '/api/m/compras/rfq', { title: 'teste', deadline: day(5),
+      lines: [{ ...g2.lines[0], itemCode: g2.itemCode, itemName: g2.itemName }], suppliers: [{ cardCode: 'F0002' }] }, buy);
+    assert.strictEqual(rfq.status, 201, JSON.stringify(rfq.json));
+    const desk2 = (await call('GET', '/api/m/compras/consolidation', null, buy)).json.groups.find((x) => x.key === g2.key);
+    assert.strictEqual(desk2.inRfqLines, 1);
+    const blocked = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0002', dueDate: day(10),
+      lines: [{ prEntry: g2.lines[0].prEntry, prLine: g2.lines[0].prLine }] }, buy);
+    assert.ok(blocked.status === 400 && /cotação nº/.test(blocked.json.error));
+    ok('linha que já está em cotação online aparece marcada e não vira pedido direto');
+  } finally {
+    server.close();
+  }
+}
+
+function slShape() {
+  const sl = require('../core/slClient');
+  const calls = [];
+  const orig = { request: sl.request, getAll: sl.getAll };
+  sl.request = async (t, c, method, p, body) => {
+    calls.push({ method, p, body });
+    if (p.startsWith('/Drafts?')) return { value: [] };
+    if (method === 'POST' && p === '/PurchaseOrders') return { DocEntry: 70, DocNum: 9070 };
+    if (/\/List$/.test(p.split('?')[0])) throw new sl.SLError(400, -1, "Table 'OPOR' not accessible");
+    if (p.startsWith('/SQLQueries(')) throw new sl.SLError(404, -1, 'not found');
+    return {};
+  };
+  sl.getAll = async (t, c, p) => {
+    calls.push({ method: 'GET', p });
+    if (p.startsWith('/PurchaseOrders?')) {
+      return [{ DocEntry: 5, DocDate: '2026-11-03T00:00:00Z', CardCode: 'F1', CardName: 'Forn 1',
+        DocumentLines: [{ ItemCode: 'A1', Price: 3.5, Quantity: 10 }, { ItemCode: 'A2', Price: 0, Quantity: 1 }, { ItemCode: null, Price: 9, Quantity: 1 }] }];
+    }
+    return [];
+  };
+  const proc = require('../modules/compras/sl-procure');
+  return (async () => {
+    try {
+      const out = await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, {
+        cardCode: 'F1', dueDate: '2026-12-20',
+        lines: [{ baseKind: 'pr', baseEntry: 40, baseLine: 1, quantity: 5, unitPrice: 9.9 }, { baseKind: 'pr', baseEntry: 41, baseLine: 0, quantity: 2, unitPrice: 9.9 }]
+      });
+      assert.strictEqual(out.docNum, 9070);
+      const body = calls.find((c) => c.p === '/PurchaseOrders').body;
+      assert.deepStrictEqual(body.DocumentLines[0], { BaseType: 1470000113, BaseEntry: 40, BaseLine: 1, Quantity: 5, ShipDate: undefined, UnitPrice: 9.9 });
+      assert.strictEqual(body.DocumentLines[1].BaseEntry, 41);
+      ok('Service Layer: um pedido com linhas copiadas de várias solicitações (BaseType 1470000113) e preço informado');
+
+      const h = await proc.itemPriceHistory({ id: 't' }, {}, { since: '2026-01-01' });
+      assert.deepStrictEqual([h.mode, h.rows.length, h.rows[0].price, h.rows[0].date], ['odata', 1, 3.5, '2026-11-03']);
+      assert.ok(calls.some((c) => c.p.startsWith('/PurchaseOrders?') && c.p.includes("DocDate ge '2026-01-01'")));
+      ok('histórico de preços: SQL recusado → leitura OData dos pedidos (sem preço zero nem linha sem item)');
+    } finally {
+      Object.assign(sl, orig);
+    }
+  })();
+}
+
+(async () => {
+  try {
+    unit();
+    await api();
+    await slShape();
+    console.log('\nMesa de consolidação: OK');
+  } catch (e) {
+    console.error('FALHOU:', e);
+    process.exitCode = 1;
+  }
+  setTimeout(() => process.exit(process.exitCode || 0), 50);
+})();

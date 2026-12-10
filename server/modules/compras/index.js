@@ -16,6 +16,7 @@ const { createService, buildMap } = require('./rfq');
 const dashboard = require('./dashboard');
 const ordersCache = require('./ordersCache');
 const relations = require('./relations');
+const consolidation = require('./consolidation');
 
 const adapter = (mock) => (mock ? require('./mock') : { ...require('./sl'), ...require('./sl-procure'), ...require('./sl-relations') });
 const KIND_OK = ['pr', 'pq', 'po', 'gr'];
@@ -88,6 +89,7 @@ module.exports = {
   tiles: [
     { id: 'new', title: 'Nova solicitação', subtitle: 'Solicitar materiais e serviços', icon: 'sap-icon://cart-4', route: 'compras.new' },
     { id: 'mine', title: 'Solicitações de compra', subtitle: 'Minhas solicitações', icon: 'sap-icon://my-sales-order', route: 'compras.mine', counter: true },
+    { id: 'consolidation', title: 'Mesa de consolidação', subtitle: 'Juntar solicitações para comprar melhor', icon: 'sap-icon://combine', route: 'compras.consolidation', buyer: true },
     { id: 'rfq', title: 'Cotações online', subtitle: 'Em andamento (sem pedido gerado)', icon: 'sap-icon://compare', route: 'compras.rfqs', counter: true, buyer: true },
     { id: 'offers', title: 'Ofertas de compra', subtitle: 'Propostas dos fornecedores', icon: 'sap-icon://sales-quote', route: 'compras.offers', buyer: true },
     { id: 'orders', title: 'Pedidos de compra', subtitle: 'Emitir e acompanhar', icon: 'sap-icon://sales-order', route: 'compras.orders', counter: true, buyer: true },
@@ -349,6 +351,49 @@ module.exports = {
       audit(req, 'PO_CREATE', result);
       if (result.source === 'draft') notify.approvalRequested(req, b1, result.entry);
       res.status(201).json(result);
+    }));
+
+    // ---------- Mesa de consolidação ----------
+    // Junta linhas abertas de várias solicitações (mesmo item, mesma filial) para cotar ou pedir de uma vez.
+    // Histórico de preços: 10 min em cache por empresa (consulta pesada; o resto é lido na hora).
+    const consolidationOptions = (tenant) => ({ ...consolidation.DEFAULTS, ...(((tenant.defaults || {}).consolidation) || {}) });
+    const priceHistory = (req, force) => {
+      const key = `prices:${req.tenant.id}`;
+      if (force) cache.delete(key);
+      const months = Number(consolidationOptions(req.tenant).historyMonths) || 12;
+      const since = new Date(Date.now() - months * 30.5 * 864e5).toISOString().slice(0, 10);
+      return cached(key, 600000, () => (b1.itemPriceHistory ? b1.itemPriceHistory(req.tenant, req.session.ctx, { since }) : { mode: 'none', rows: [] }));
+    };
+    r.get('/consolidation', buyerOnly, wrap(async (req, res) => {
+      const branch = req.query.branch && /^\d+$/.test(String(req.query.branch)) ? Number(req.query.branch) : null;
+      // Em sequência: a sessão do Service Layer atende uma chamada por vez
+      const lines = await rfq.sources(req, branch);
+      const prices = await priceHistory(req, req.query.refresh === '1').catch((e) => {
+        console.error('[compras] histórico de preços falhou:', e.message);
+        return { mode: 'error', rows: [] };
+      });
+      const agreements = await b1.listAgreements(req.tenant, req.session.ctx, { activeOnly: true }).catch(() => []);
+      const out = consolidation.build({ lines, history: prices.rows, agreements, options: consolidationOptions(req.tenant) });
+      res.json({ ...out, priceSource: prices.mode });
+    }));
+    r.post('/consolidation/order', buyerOnly, wrap(async (req, res) => {
+      const p = req.body || {};
+      const open = await rfq.sources(req, null);
+      const v = consolidation.validateOrder(p, open);
+      const quoting = v.lines.filter((l) => l.inRfq);
+      quoting.forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está na cotação nº ${l.inRfq}: gere o pedido pela cotação`));
+      if (v.errors.length) return res.status(400).json({ error: v.errors.join('; '), errors: v.errors });
+      const nums = [...new Set(v.lines.map((l) => l.prDocNum))].sort((a, b) => a - b);
+      const comments = String(p.comments || '').trim() || `Pedido consolidado (Portal) - Solicitações ${nums.join(', ')}`.slice(0, 254);
+      const result = await b1.createPurchaseOrder(req.tenant, req.session.ctx, req.session.user, {
+        cardCode: String(p.cardCode), branch: v.branch, dueDate: p.dueDate, numAtCard: String(p.numAtCard || '').slice(0, 100) || undefined,
+        comments: comments.slice(0, 254),
+        lines: v.lines.map((l) => ({ baseKind: 'pr', baseEntry: l.prEntry, baseLine: l.prLine, quantity: l.quantity, unitPrice: l.unitPrice,
+          shipDate: l.shipDate || p.dueDate }))
+      });
+      audit(req, 'PO_CONSOLIDATE', { ...result, cardCode: p.cardCode, requests: nums, lines: v.lines.length });
+      if (result.source === 'draft') notify.approvalRequested(req, b1, result.entry);
+      res.status(201).json({ ...result, requests: nums, lines: v.lines.length });
     }));
 
     // ---------- Recebimento de mercadorias ----------

@@ -124,6 +124,42 @@ async function openRequestLinesOData(tenant, ctx, { branch } = {}) {
   return out;
 }
 
+/**
+ * Histórico de preços de compra por item (mesa de consolidação): linhas de pedidos não cancelados desde `since`.
+ * SQL (POR1/OPOR) quando liberado; senão OData dos pedidos mais recentes (limitado, para não pesar no SL).
+ */
+const PO_PRICE_HISTORY = {
+  code: 'PB_PO_ITEM_PRICES', name: 'Portal B1 - historico de precos de compra por item',
+  sql: 'SELECT T1."ItemCode", T0."CardCode", T0."CardName", T0."DocDate", T1."Price", T1."Quantity", T1."Currency" ' +
+       'FROM "OPOR" T0 INNER JOIN "POR1" T1 ON T0."DocEntry" = T1."DocEntry" ' +
+       'WHERE T0."CANCELED" = \'N\' AND T0."DocDate" >= :since AND T1."ItemCode" IS NOT NULL AND T1."Price" > 0 ' +
+       'ORDER BY T0."DocDate" DESC'
+};
+let sqlPricesOff = false;
+
+async function itemPriceHistory(tenant, ctx, { since } = {}) {
+  const from = since || new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  if (!sqlPricesOff) {
+    try {
+      const { rows } = await sqlQuery.run(tenant, ctx, PO_PRICE_HISTORY, { since: from }, 20000);
+      return { mode: 'sql', rows: rows.map((r) => ({ itemCode: r.ItemCode, cardCode: r.CardCode, cardName: r.CardName, date: d10(r.DocDate),
+        price: Number(r.Price), quantity: Number(r.Quantity), currency: r.Currency || '' })) };
+    } catch (e) {
+      sqlPricesOff = true;
+      console.error(`[compras] SQL de histórico de preços indisponível (${e.message}); usando leitura OData`);
+    }
+  }
+  const docs = await sl.getAll(tenant, ctx.cookie,
+    `/PurchaseOrders?$select=DocEntry,DocDate,CardCode,CardName,DocumentLines&$filter=Cancelled eq 'tNO' and DocDate ge '${q(from)}'&$orderby=DocEntry desc`, 300, 50);
+  const rows = [];
+  docs.forEach((d) => (d.DocumentLines || []).forEach((l) => {
+    const price = Number(l.Price ?? l.UnitPrice);
+    if (!l.ItemCode || !(price > 0)) return;
+    rows.push({ itemCode: l.ItemCode, cardCode: d.CardCode, cardName: d.CardName, date: d10(d.DocDate), price, quantity: Number(l.Quantity), currency: l.Currency || '' });
+  }));
+  return { mode: 'odata', rows };
+}
+
 // ---------- Oferta de compra (cotação) ----------
 /**
  * Cria a Oferta de compra de um fornecedor. Linhas vindas de solicitação usam BaseType/BaseEntry/BaseLine
@@ -195,7 +231,9 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
     AttachmentEntry: p.attachmentEntry || undefined,
     DocumentLines: p.lines.map((l) => (l.baseEntry ? {
       BaseType: Number(KINDS[l.baseKind || 'pq'].obj), BaseEntry: Number(l.baseEntry), BaseLine: Number(l.baseLine),
-      Quantity: l.quantity ? Number(l.quantity) : undefined, ShipDate: l.shipDate || undefined
+      Quantity: l.quantity ? Number(l.quantity) : undefined, ShipDate: l.shipDate || undefined,
+      // Da solicitação (mesa de consolidação) o preço vem do comprador; da oferta, vale o preço da oferta
+      ...(l.baseKind === 'pr' && l.unitPrice !== undefined && l.unitPrice !== null && l.unitPrice !== '' ? { UnitPrice: Number(l.unitPrice) } : {})
     } : {
       ItemCode: l.itemCode,
       Quantity: Number(l.quantity),
@@ -356,7 +394,7 @@ async function setAgreementStatus(tenant, ctx, no, status) {
 }
 
 module.exports = {
-  vendorContact, listDocs, countOpen, ordersForYear, openRequestLines,
+  vendorContact, listDocs, countOpen, ordersForYear, openRequestLines, itemPriceHistory,
   createQuotation, writeQuotationAnswer, closeDoc, cancelDoc,
   createPurchaseOrder, poForReceipt, createGoodsReceipt,
   listAgreements, getAgreement, createAgreement, setAgreementStatus

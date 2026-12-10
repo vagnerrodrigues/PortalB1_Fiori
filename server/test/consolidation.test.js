@@ -292,7 +292,7 @@ function slShape() {
         lines: [{ prEntry: 40, prDocNum: 1040, prLine: 2, itemCode: 'A1', quantity: 5, warehouse: '01' }] });
       const pqL = calls.find((c) => c.p === '/PurchaseQuotations').body.DocumentLines[0];
       assert.deepStrictEqual([pqL.BaseType, pqL.ItemCode, pqL.Quantity, pqL.WarehouseCode, pqL.FreeText], [undefined, 'A1', 5, '01', 'Solic. 1040']);
-      assert.deepStrictEqual([pqL.CSTforCBS, pqL.CSTforIBS, pqL.CBSClassification, pqL.TaxCode, pqL.Usage], ['200', '200', '000001', 'C01', 9]);
+      assert.deepStrictEqual([pqL.CSTforCBS, pqL.CSTforIBS, pqL.CBSClassification, pqL.TaxCode, pqL.Usage], ['200', '200', undefined, 'C01', 9]);
       ok('Service Layer: oferta sem vínculo: código de imposto e utilização da solicitação; CST de CBS/IBS do último pedido aceito (a solicitação tinha "00")');
 
       calls.length = 0;
@@ -303,7 +303,16 @@ function slShape() {
       calls.length = 0;
       await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20', lines: [{ itemCode: 'B9', quantity: 1, unitPrice: 3 }] });
       assert.strictEqual(calls.find((c) => c.p === '/PurchaseOrders').body.DocumentLines[0].CSTforCBS, '410');
-      ok('pedido sem base: padrão da empresa (lineDefaults) ganha; sem padrão, CST do último pedido do mesmo item');
+      calls.length = 0;
+      const reqPrev = sl.request;
+      sl.request = async (t, c, method, p2, body) => {
+        if (method === 'POST' && p2 === '/PurchaseOrders') { calls.push({ method, p: p2, body }); throw new sl.SLError(400, -1, "[DocumentLines.CSTforCBS][line: 1] , 'Linked value 00 does not exist'"); }
+        return reqPrev(t, c, method, p2, body);
+      };
+      const errTax = await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20', lines: [{ itemCode: 'B9', quantity: 1, unitPrice: 3 }] }).catch((e) => e);
+      sl.request = reqPrev;
+      assert.ok(/CSTforCBS=410/.test(errTax.message) && /último pedido do item/.test(errTax.message), errTax.message);
+      ok('pedido sem base: padrão da empresa (lineDefaults) ganha; sem padrão, CST do último pedido do mesmo item; erro de CST mostra o que foi enviado');
 
       const h = await proc.itemPriceHistory({ id: 't' }, {}, { since: '2026-01-01' });
       assert.deepStrictEqual([h.mode, h.rows.length, h.rows[0].price, h.rows[0].date], ['odata', 1, 3.5, '2026-11-03']);

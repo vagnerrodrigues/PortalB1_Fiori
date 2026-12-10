@@ -180,7 +180,12 @@ async function prTaxFields(tenant, ctx, refs) {
   for (const e of entries) {
     try {
       const d = await sl.request(tenant, ctx.cookie, 'GET', `/PurchaseRequests(${e})?$select=DocumentLines`);
-      (d.DocumentLines || []).forEach((l) => out.set(`${e}:${l.LineNum}`, pick(l, TAX_FIELD)));
+      // Da solicitação só código de imposto, utilização e CFOP: o CST de CBS/IBS da solicitação costuma vir "00" (inválido)
+      (d.DocumentLines || []).forEach((l) => {
+        const f = pick(l, TAX_FIELD);
+        Object.keys(f).filter((k) => REFORM_FIELD.test(k)).forEach((k) => delete f[k]);
+        out.set(`${e}:${l.LineNum}`, f);
+      });
     } catch (err) {
       if (err.status === 401) throw err;
       console.warn(`[compras] campos fiscais da solicitação ${e} não lidos: ${err.message}`);
@@ -202,11 +207,11 @@ async function lastPoReformFields(tenant, ctx) {
       if (!any) any = f;
       if (l.ItemCode && !byItem.has(l.ItemCode)) byItem.set(l.ItemCode, f);
     }));
-    return { byItem, any: any || {} };
+    return { byItem, any: any || {}, count: byItem.size };
   } catch (err) {
     if (err.status === 401) throw err;
     console.warn(`[compras] campos fiscais do último pedido não lidos: ${err.message}`);
-    return { byItem: new Map(), any: {} };
+    return { byItem: new Map(), any: {}, count: 0 };
   }
 }
 
@@ -220,7 +225,28 @@ function withTax(tenant, tc, ref, line) {
   const fromPr = ref && ref.prEntry ? tc.pr.get(`${Number(ref.prEntry)}:${Number(ref.prLine)}`) || {} : {};
   const fromPo = tc.po.byItem.get(line.ItemCode) || tc.po.any;
   const clean = Object.fromEntries(Object.entries(line).filter(([, v]) => v !== undefined));
-  return { ...fromPr, ...fromPo, ...defaults, ...clean };
+  const out = { ...fromPr, ...fromPo, ...defaults, ...clean };
+  const src = Object.keys(defaults).some((k) => REFORM_FIELD.test(k)) ? 'padrão da empresa'
+    : Object.keys(fromPo).length ? (tc.po.byItem.has(line.ItemCode) ? 'último pedido do item' : 'pedido mais recente') : 'nenhuma (padrão do SAP)';
+  Object.defineProperty(out, '_taxSource', { value: src, enumerable: false });
+  Object.defineProperty(out, '_poCount', { value: tc.po.count, enumerable: false });
+  return out;
+}
+
+/** Texto curto dos campos fiscais enviados, para a mensagem de erro (o usuário não precisa abrir o log). */
+function taxSummary(lines) {
+  const l = lines[0] || {};
+  const f = pick(l, REFORM_FIELD);
+  const vals = Object.keys(f).length ? Object.entries(f).map(([k, v]) => `${k}=${v}`).join(', ') : 'nenhum campo da reforma enviado';
+  return `campos fiscais enviados: ${vals}; origem: ${l._taxSource || '-'}; pedidos lidos com CST: ${l._poCount ?? '-'}`;
+}
+async function createWithTaxInfo(tenant, ctx, kind, body, match) {
+  try {
+    return await base.createDocument(tenant, ctx, kind, body, match);
+  } catch (e) {
+    if (/CST|CBS|IBS|Linked value/i.test(e.message)) e.message = `${e.message} (${taxSummary(body.DocumentLines)})`;
+    throw e;
+  }
 }
 
 // ---------- Oferta de compra (cotação) ----------
@@ -254,7 +280,7 @@ async function createQuotation(tenant, ctx, p) {
   };
   // p.unlinked: sem vínculo com a solicitação (pasta de anexos do SAP inacessível, 131-102); origem no texto da linha
   if (p.unlinked) console.warn('[compras] oferta sem vínculo, campos fiscais por linha:', JSON.stringify(body.DocumentLines.map((l) => pick(l, TAX_FIELD))));
-  return base.createDocument(tenant, ctx, 'pq', body, (d) => d.CardCode === p.cardCode);
+  return (p.unlinked ? createWithTaxInfo : base.createDocument)(tenant, ctx, 'pq', body, (d) => d.CardCode === p.cardCode);
 }
 
 /** Grava a resposta do fornecedor na Oferta de compra (preço, entrega, validade, condições). */
@@ -333,7 +359,7 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
       AgreementRowNumber: l.agreementNo && l.agreementLine !== undefined && l.agreementLine !== null ? Number(l.agreementLine) : undefined
     })))
   };
-  return base.createDocument(tenant, ctx, 'po', body, (d) => d.CardCode === p.cardCode);
+  return (taxMap ? createWithTaxInfo : base.createDocument)(tenant, ctx, 'po', body, (d) => d.CardCode === p.cardCode);
 }
 
 // ---------- Recebimento de mercadorias (OPDN) ----------

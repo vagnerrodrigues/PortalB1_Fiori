@@ -312,7 +312,21 @@ function slShape() {
       const errTax = await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20', lines: [{ itemCode: 'B9', quantity: 1, unitPrice: 3 }] }).catch((e) => e);
       sl.request = reqPrev;
       assert.ok(/CSTforCBS=410/.test(errTax.message) && /último pedido do item/.test(errTax.message), errTax.message);
-      ok('pedido sem base: padrão da empresa (lineDefaults) ganha; sem padrão, CST do último pedido do mesmo item; erro de CST mostra o que foi enviado');
+      // SAP aceita o campo vazio: a segunda tentativa passa
+      calls.length = 0;
+      sl.request = async (t, c, method, p2, body) => {
+        if (method === 'POST' && p2 === '/PurchaseOrders') {
+          calls.push({ method, p: p2, body });
+          if (body.DocumentLines[0].CSTforCBS !== '') throw new sl.SLError(400, -1, "[DocumentLines.CSTforCBS][line: 1] , 'Linked value 00 does not exist'");
+          return { DocEntry: 71, DocNum: 9071 };
+        }
+        return reqPrev(t, c, method, p2, body);
+      };
+      const okBlank = await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20', lines: [{ itemCode: 'NOVO', quantity: 1, unitPrice: 3 }] });
+      sl.request = reqPrev;
+      const tries = calls.filter((c) => c.p === '/PurchaseOrders').map((c) => [c.body.DocumentLines[0].CSTforCBS, c.body.DocumentLines[0].CSTforIBS]);
+      assert.deepStrictEqual([okBlank.docNum, tries.length, tries[1]], [9071, 2, ['', '']]);
+      ok('pedido sem base: padrão da empresa (lineDefaults) ganha; sem padrão, CST do último pedido do mesmo item; SAP recusando o "00" → tenta CST de CBS/IBS vazio; erro final mostra o que foi enviado');
 
       const h = await proc.itemPriceHistory({ id: 't' }, {}, { since: '2026-01-01' });
       assert.deepStrictEqual([h.mode, h.rows.length, h.rows[0].price, h.rows[0].date], ['odata', 1, 3.5, '2026-11-03']);

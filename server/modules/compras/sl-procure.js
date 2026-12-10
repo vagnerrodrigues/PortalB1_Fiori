@@ -240,13 +240,43 @@ function taxSummary(lines) {
   const vals = Object.keys(f).length ? Object.entries(f).map(([k, v]) => `${k}=${v}`).join(', ') : 'nenhum campo da reforma enviado';
   return `campos fiscais enviados: ${vals}; origem: ${l._taxSource || '-'}; pedidos lidos com CST: ${l._poCount ?? '-'}`;
 }
+/**
+ * Cria o documento; se o SAP recusar um campo da reforma com "Linked value XX does not exist" (o SAP preenche um
+ * padrão que não existe na tabela, ex.: CST de CBS "00"), tenta de novo mandando esse campo vazio e depois nulo.
+ * Sem sucesso, o erro diz o que foi enviado (o usuário não precisa abrir o log).
+ */
 async function createWithTaxInfo(tenant, ctx, kind, body, match) {
-  try {
-    return await base.createDocument(tenant, ctx, kind, body, match);
-  } catch (e) {
-    if (/CST|CBS|IBS|Linked value/i.test(e.message)) e.message = `${e.message} (${taxSummary(body.DocumentLines)})`;
-    throw e;
+  const attempts = [undefined, '', null];
+  let lastErr = null;
+  let cur = body;
+  for (const blank of attempts) {
+    try {
+      const r = await base.createDocument(tenant, ctx, kind, cur, match);
+      if (blank !== undefined) console.warn(`[compras] ${kind}: SAP aceitou campos da reforma ${blank === '' ? 'vazios' : 'nulos'} (${lastErr && lastErr.message})`);
+      return r;
+    } catch (e) {
+      lastErr = e;
+      const m = /\[DocumentLines\.(\w+)\].*Linked value/i.exec(e.message || '');
+      if (!m || !REFORM_FIELD.test(m[1])) break;
+      // todos os campos da reforma do mesmo tipo (CBS e IBS) vão juntos, vazios ou nulos
+      const fields = new Set([m[1], ...Object.keys(pick(cur.DocumentLines[0], REFORM_FIELD))]);
+      if (/CBS/i.test(m[1])) fields.add(m[1].replace(/CBS/i, 'IBS'));
+      const next = attempts[attempts.indexOf(blank) + 1];
+      if (next === undefined) break;
+      cur = { ...cur, DocumentLines: cur.DocumentLines.map((l) => {
+        const c = Object.assign(Object.create(Object.getPrototypeOf(l)), l);
+        Object.defineProperty(c, '_taxSource', { value: l._taxSource, enumerable: false });
+        Object.defineProperty(c, '_poCount', { value: l._poCount, enumerable: false });
+        fields.forEach((f) => { c[f] = next; });
+        return c;
+      }) };
+    }
   }
+  if (/CST|CBS|IBS|Linked value/i.test(lastErr.message)) {
+    lastErr.message = `${lastErr.message} (${taxSummary(body.DocumentLines)}; tentado também vazio e nulo). ` +
+      'O CST de CBS/IBS da reforma tributária não está parametrizado no SAP desta empresa: peça ao consultor fiscal para cadastrar os CST de CBS/IBS ou informe o padrão em tenants.json (defaults.lineDefaults).';
+  }
+  throw lastErr;
 }
 
 // ---------- Oferta de compra (cotação) ----------

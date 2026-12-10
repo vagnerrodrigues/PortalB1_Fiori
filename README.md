@@ -27,6 +27,7 @@ Relatórios padrão: contas a receber em aberto, contas a pagar em aberto, venda
 | Tela | Quem vê | O que faz no B1 |
 |---|---|---|
 | Nova solicitação / Solicitações de compra | todos com acesso a Compras | OPRQ (retida em rascunho se houver procedimento de autorização) |
+| **Mesa de consolidação** | compradores | Junta linhas em aberto de várias **Solicitações (OPRQ)** do mesmo item e filial; gera a cotação online ou **um Pedido (OPOR)** com uma linha por solicitação de origem (`BaseType 1470000113`) |
 | **Cotações online** | compradores | Uma **Oferta de compra (OPQT)** por fornecedor, com base nas linhas da solicitação (`BaseType 1470000113`) |
 | Ofertas de compra | compradores | Lista e detalhe das OPQT |
 | Pedidos de compra | compradores | OPOR manual, a partir da oferta vencedora (`BaseType 540000006`) ou consumindo contrato (`AgreementNo`) |
@@ -61,6 +62,41 @@ As propostas recebem selos (*Menor preço*, *Mais rápida*, *Recomendada*) e uma
 - **Quem recebe:** `moduleAccess.compras.receivers { "departments": [...], "users": [...] }`, além dos compradores. Sem regra de compradores nem de recebedores, todos que acessam Compras recebem.
 - **CFOP no recebimento:** o portal copia CFOP e Utilização da linha do pedido. Se o pedido não tiver CFOP, usa `defaults.cfopEntrada` do `tenants.json` (`dentro`/`fora` comparando a UF do fornecedor com a da filial; `padrao` quando a UF não é encontrada). Sem nenhum dos dois, o recebimento é barrado com mensagem em português.
 
+### Mesa de consolidação
+
+Tile *Mesa de consolidação* (compradores). Agrupa as linhas em aberto das solicitações por **filial + item** (o pedido do B1 tem uma filial só) e mostra, por item:
+- demanda somada, nº de solicitações e solicitantes, necessidade mais cedo e urgência (atrasada, urgente, no prazo; "dá para esperar até…" quando há folga);
+- preço de referência: contrato vigente, senão o último preço pago (fornecedor e data), e o melhor preço dos últimos 12 meses;
+- **fator de volume** (demanda ÷ quantidade média por pedido no histórico): argumento para pedir desconto;
+- sugestão: **consumir contrato** (contrato ativo cobre a demanda), **pedido ao habitual** (um fornecedor só no histórico) ou **cotar**;
+- o porquê, no detalhe: solicitações de origem (dá para desmarcar linhas) e quem já vendeu o item, com último e médio preço.
+
+Aba *Por fornecedor*: quantos itens um pedido único para o fornecedor sugerido cobre. *Selecionar itens* marca todos de uma vez.
+
+Ações:
+- **Cotar com fornecedores:** abre a nova cotação online com as linhas escolhidas e os fornecedores que já venderam os itens. Itens iguais de solicitações diferentes aparecem somados para o fornecedor.
+- **Gerar pedido consolidado:** um Pedido de compra no SAP com uma linha por linha de solicitação (`BaseType 1470000113 / BaseEntry / BaseLine`) e o preço negociado pelo comprador (`UnitPrice`). As solicitações são baixadas pelo próprio B1 e a aprovação segue o procedimento de autorização. Linha que já está numa cotação online ativa não vai para pedido direto (o pedido sai pela cotação).
+
+**Pasta de anexos do SAP inacessível (mensagem 131-102):** quando a solicitação tem anexo e o Service Layer não alcança a pasta de anexos (*Configurações gerais › Caminho*), copiar da solicitação falha. O portal então gera a oferta de compra (cotação online) e o pedido consolidado **sem vínculo de base**, com a solicitação de origem no texto da linha (`Solic. 123`), e ele mesmo encerra as solicitações quando o pedido sai (ou reserva até o rascunho em aprovação virar pedido). A correção definitiva é configurar a pasta de anexos acessível ao servidor do Service Layer.
+
+Linhas criadas sem vínculo de base recebem os campos fiscais assim (o de baixo ganha): 1) da linha da solicitação de origem (código de imposto, utilização, CFOP); 2) os da reforma tributária (CST de CBS/IBS, classificação) do **último pedido de compra do mesmo item** já aceito pelo SAP, ou do pedido mais recente; 3) opcional, `tenants.json → defaults.lineDefaults` com nomes de campo do Service Layer (ex.: `{ "CSTforCBS": "000", "CSTforIBS": "000" }`). Evita o erro `[DocumentLines.CSTforCBS] Linked value 00 does not exist`, sem configuração manual. Os campos usados aparecem no log (`oferta sem vínculo, campos fiscais por linha`).
+
+**Contrato guarda-chuva no pedido consolidado:** ao escolher o fornecedor, o portal procura os contratos vigentes dele. Item coberto vem marcado *Consumir contrato N (saldo X)*: a linha leva `AgreementNo`/`AgreementRowNumber` (junto com o vínculo da solicitação) e o preço do contrato. O servidor confere contrato vigente, mesmo fornecedor, item no contrato e saldo para a quantidade somada do item. Contrato sem saldo suficiente aparece como aviso e o item vai sem contrato.
+
+**Como as linhas vão para o pedido** (`tenants.json → defaults.consolidation.lineMode`):
+
+| Modo | No pedido do SAP | Baixa das solicitações | Centro de custo |
+|---|---|---|---|
+| `linked` (padrão) | Uma linha por linha de solicitação, com vínculo nativo (`BaseType 1470000113`) | Automática pelo B1 | O de cada solicitação |
+| `merged` | **Uma linha por item** (soma as solicitações; separa só por depósito). Origem no texto da linha (`Solic. 51, 52`) | O portal encerra no SAP (`Close` se a solicitação foi atendida inteira; senão `LineStatus = bost_Close` nas linhas) | Só quando é o mesmo em todas |
+| `choose` | O comprador escolhe no pedido | Conforme a escolha | Conforme a escolha |
+
+Em `merged`, a quantidade é sempre o saldo inteiro de cada linha (o portal encerra a linha). Se o pedido ficar em aprovação, as solicitações ficam **reservadas** (não entram em outro pedido) e só são encerradas quando o rascunho vira pedido. Se ele for reprovado, elas voltam para a mesa. A reserva fica em `data/consolidation/<empresa>/`. A demonstração usa `choose`.
+
+Leituras: linhas abertas (mesma SQLQuery `PB_PR_OPEN_LINES` da cotação), histórico de preços `PB_PO_ITEM_PRICES` (OPOR/POR1, 12 meses, 10 min em cache por empresa; sem SQL liberado, lê os pedidos por OData, limitado) e contratos ativos. Nada é gravado no portal. Parâmetros opcionais em `tenants.json → defaults.consolidation`: `lineMode` (acima), `windowDays` (folga para "dá para esperar", padrão 7), `soonDays` (urgente, padrão 7), `historyMonths` (padrão 12).
+
+API: `GET /api/m/compras/consolidation[?branch=&refresh=1]` e `POST /api/m/compras/consolidation/order { cardCode, dueDate, mode?, numAtCard?, comments?, lines: [{ prEntry, prLine, quantity?, unitPrice }] }`.
+
 **Mapa de relações** (no detalhe de solicitação, oferta e pedido): mostra, em cards ligados por setas, a cadeia solicitação → cotação online → ofertas → pedido → recebimento → nota fiscal/devolução, mais o contrato guarda-chuva consumido. Clique no card para abrir o documento. Usa vínculos nativos: `BaseType/BaseEntry` para trás. Para frente, busca todas as cópias com filtro nas linhas de destino (`DocumentLines/any(...)`); se o SL não aceitar, usa `TargetType/TargetAbsEntry`, que guarda só a última cópia. Usa também `AgreementNo` e a cotação do portal. Limite de 25 documentos por mapa.
 
 **Painel de compras** (tela inicial, para compradores), por ano:
@@ -82,12 +118,13 @@ Módulo `beto` (`server/modules/beto`, tela *Beto* no menu). Arquitetura complet
 
 - **O Beto recomenda, a pessoa decide, o portal executa.** O Beto não escreve no SAP: aceitar uma recomendação só abre a tela existente (ex.: Pedidos de compra). Um teste automatizado falha se algum arquivo do Beto referenciar escrita no Service Layer.
 - **Leitura do SAP (etapa 2):** em *Beto › Dados do SAP*, o administrador cadastra o usuário de leitura (decisão D2: `manager`). A senha fica cifrada e nunca volta para a tela. *Testar conexão* mostra, por tabela, se a leitura é por SQL (rápido) ou por OData (mais lento).
-- **Espelho analítico:** cópia de leitura, incremental por `UpdateDate`, de pedidos de compra (OPOR/POR1), fornecedores (OCRD) e itens de compra (OITM). A carga inicial traz os pedidos abertos e os últimos 24 meses. Usa SQLQueries `PB_BETO_*`; se o SL recusar a tabela, cai para OData GET. Para acelerar, libere `OPOR`, `POR1`, `OCRD` e `OITM` no `b1s_sqltable.conf`.
+- **Espelho analítico:** cópia de leitura, incremental por `UpdateDate`, de pedidos de compra (OPOR/POR1), fornecedores (OCRD) e itens de compra (OITM), mais o retrato das linhas em aberto das solicitações de compra (OPRQ/PRQ1, relido inteiro a cada sincronização). A carga inicial traz os pedidos abertos e os últimos 24 meses. Usa SQLQueries `PB_BETO_*`; se o SL recusar a tabela, cai para OData GET. Para acelerar, libere `OPOR`, `POR1`, `OCRD`, `OITM`, `OPRQ` e `PRQ1` no `b1s_sqltable.conf`.
 - **Skills:**
   - **S1 `late-po-triage`:** pedidos atrasados por faixa (30/90/180 dias), com o valor em aberto.
   - **S2 `fiscal-data-quality`:** linhas de pedido sem CFOP, fornecedores sem UF e itens de compra sem depósito padrão.
+  - **S12 `pr-consolidation`:** mesmo item pedido em várias solicitações abertas (mesma filial), com o último preço pago, o valor estimado e o fator de volume. Aceitar abre a *Mesa de consolidação*. Parâmetros: `minRequests` (2), `minValue` (0), `maxItems` (10), `historyMonths` (12).
   
-  As duas leem só o espelho. Ainda não há IA generativa (decisão D4).
+  As skills leem só o espelho. Ainda não há IA generativa (decisão D4).
 - **Chat do Beto (etapa 3a, sem IA):** botão *Beto* no cabeçalho abre um painel lateral. Ao abrir, o Beto faz o resumo do dia (recomendações, pedidos atrasados, saldo em aberto, aprovações). Responde, por regras e sobre um **catálogo fechado de consultas** somente leitura no espelho: principal fornecedor (ano, mês, mês passado, últimos N meses), gasto no período, pedidos atrasados e em aberto, pendências de cadastro, recomendações e resumo de um fornecedor pelo nome ou código. Toda resposta mostra a fonte e a data da última sincronização. Consultas de valores e fornecedores são do time de compras; quem não tem o módulo Beto não vê o botão. Cada pergunta entra na auditoria encadeada (`CHAT_ASK`). Quando o modelo de linguagem entrar (D4), ele só substitui o entendimento da pergunta: consultas e permissões continuam as mesmas. API: `POST /api/m/beto/chat { message }` ou `{ intent: "briefing" }`.
 - **Execução:** no SAP real, *Executar agora* e *Sincronizar agora* rodam em segundo plano (resposta 202) e a tela se atualiza sozinha.
 - **Repositório:** SQLite nativo do Node (`node:sqlite`, Node ≥ 22.13), um arquivo por empresa em `data/beto/<empresa>.db`. Inclua no backup.

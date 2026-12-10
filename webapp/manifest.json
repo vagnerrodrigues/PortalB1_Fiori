@@ -127,6 +127,11 @@
           "target": "compras.approvals"
         },
         {
+          "name": "compras.consolidation",
+          "pattern": "compras/consolidacao",
+          "target": "compras.consolidation"
+        },
+        {
           "name": "compras.rfqs",
           "pattern": "compras/cotacoes",
           "target": "compras.rfqs"
@@ -401,6 +406,11 @@
         "moedas.rates": {
           "id": "moedasRates",
           "name": "modules.moedas.view.Rates",
+          "level": 2
+        },
+        "compras.consolidation": {
+          "id": "comprasConsolidation",
+          "name": "modules.compras.view.Consolidation",
           "level": 2
         }
       }

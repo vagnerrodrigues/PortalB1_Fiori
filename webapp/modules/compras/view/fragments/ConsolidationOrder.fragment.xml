@@ -1,0 +1,67 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:f="sap.ui.layout.form"
+  core:require="{ Float: 'sap/ui/model/type/Float' }">
+  <Dialog id="consOrder" title="{i18n>consOrderTitle}" contentWidth="56rem" resizable="true" draggable="true">
+    <content>
+      <HBox class="sapUiSmallMarginBeginEnd sapUiSmallMarginTop" visible="{= ${ord>/lineMode} === 'choose' }" alignItems="Center" wrap="Wrap">
+        <Label text="{i18n>consModeLabel}" class="sapUiSmallMarginEnd" />
+        <SegmentedButton selectedKey="{ord>/mode}" width="20rem">
+          <items>
+            <SegmentedButtonItem key="linked" text="{i18n>consModeLinked}" icon="sap-icon://chain-link" />
+            <SegmentedButtonItem key="merged" text="{i18n>consModeMerged}" icon="sap-icon://combine" />
+          </items>
+        </SegmentedButton>
+      </HBox>
+      <MessageStrip text="{= ${ord>/mode} === 'merged' ? ${i18n>consOrderHintMerged} : ${i18n>consOrderHint} }" type="Information" showIcon="true" class="sapUiSmallMargin" />
+      <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="3" columnsL="1" columnsM="1">
+        <Label text="{i18n>supplier}" required="true" />
+        <VBox>
+          <Input value="{ord>/cardLabel}" showSuggestion="true" filterSuggests="false" startSuggestion="2" width="26rem"
+            suggest=".onVendorSuggest" suggestionItemSelected=".onVendorSelected" liveChange=".onVendorTyped"
+            valueState="{= ${ord>/cardLabel} &amp;&amp; !${ord>/cardCode} ? 'Warning' : 'None'}"
+            suggestionItems="{path: 'md>/vendorSuggest', templateShareable: true}">
+            <suggestionItems>
+              <core:ListItem key="{md>cardCode}" text="{md>cardCode} - {md>cardName}" />
+            </suggestionItems>
+          </Input>
+          <Text text="{ord>/vendorHint}" visible="{= !!${ord>/vendorHint} }" class="pbConsMuted" />
+        </VBox>
+        <Label text="{i18n>orderDue}" required="true" />
+        <DatePicker value="{ord>/dueDate}" valueFormat="yyyy-MM-dd" displayFormat="medium" minDate="{ord>/minDate}" width="14rem" />
+        <Label text="{i18n>numAtCard}" />
+        <Input value="{ord>/numAtCard}" maxLength="100" width="20rem" />
+        <Label text="{i18n>comments}" />
+        <TextArea value="{ord>/comments}" maxLength="254" rows="2" growing="true" />
+      </f:SimpleForm>
+      <Table items="{ord>/items}" class="sapUiResponsiveContentPadding">
+        <columns>
+          <Column><Text text="{i18n>item}" /></Column>
+          <Column width="9rem" hAlign="End"><Text text="{i18n>quantity}" /></Column>
+          <Column width="10rem" hAlign="End"><Text text="{i18n>consOrderPrice}" /></Column>
+          <Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>consOrderTotal}" /></Column>
+        </columns>
+        <items>
+          <ColumnListItem>
+            <VBox>
+              <ObjectIdentifier title="{ord>itemName}" text="{ord>itemCode}" />
+              <Text text="{ord>originText}" class="pbConsMuted" />
+              <CheckBox selected="{ord>useAgreement}" visible="{= !!${ord>agreement} }" select=".onUseAgreement"
+                text="{ord>agreementText}" enabled="{= !!${ord>agreement} &amp;&amp; ${ord>agreement/covers} }" />
+              <ObjectStatus text="{ord>agreementWarn}" state="Warning" visible="{= !!${ord>agreementWarn} }" />
+            </VBox>
+            <ObjectNumber number="{path: 'ord>quantity', formatter: '.fmtQty'}" unit="{ord>uom}" />
+            <VBox alignItems="End">
+              <Input value="{path: 'ord>unitPrice', type: 'Float', formatOptions: {minFractionDigits: 2, maxFractionDigits: 4}}" textAlign="End"
+                change=".onOrderRecalc" valueState="{= ${ord>unitPrice} > 0 ? 'None' : 'Warning' }" editable="{= !${ord>useAgreement} }" />
+              <Text text="{ord>priceHint}" visible="{= !!${ord>priceHint} }" class="pbConsMuted" />
+            </VBox>
+            <ObjectNumber number="{path: 'ord>total', formatter: '.formatter.money'}" />
+          </ColumnListItem>
+        </items>
+      </Table>
+    </content>
+    <buttons>
+      <Button text="{i18n>consOrderCreate} · {path: 'ord>/total', formatter: '.formatter.money'}" type="Emphasized" icon="sap-icon://paper-plane" press=".onOrderConfirm" />
+      <Button text="{i18n>cancel}" press=".onOrderClose" />
+    </buttons>
+  </Dialog>
+</core:FragmentDefinition>

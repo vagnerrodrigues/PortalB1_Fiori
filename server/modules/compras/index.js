@@ -16,6 +16,8 @@ const { createService, buildMap } = require('./rfq');
 const dashboard = require('./dashboard');
 const ordersCache = require('./ordersCache');
 const relations = require('./relations');
+const consolidation = require('./consolidation');
+const prClosure = require('./prClosure');
 
 const adapter = (mock) => (mock ? require('./mock') : { ...require('./sl'), ...require('./sl-procure'), ...require('./sl-relations') });
 const KIND_OK = ['pr', 'pq', 'po', 'gr'];
@@ -88,6 +90,7 @@ module.exports = {
   tiles: [
     { id: 'new', title: 'Nova solicitação', subtitle: 'Solicitar materiais e serviços', icon: 'sap-icon://cart-4', route: 'compras.new' },
     { id: 'mine', title: 'Solicitações de compra', subtitle: 'Minhas solicitações', icon: 'sap-icon://my-sales-order', route: 'compras.mine', counter: true },
+    { id: 'consolidation', title: 'Mesa de consolidação', subtitle: 'Juntar solicitações para comprar melhor', icon: 'sap-icon://combine', route: 'compras.consolidation', buyer: true },
     { id: 'rfq', title: 'Cotações online', subtitle: 'Em andamento (sem pedido gerado)', icon: 'sap-icon://compare', route: 'compras.rfqs', counter: true, buyer: true },
     { id: 'offers', title: 'Ofertas de compra', subtitle: 'Propostas dos fornecedores', icon: 'sap-icon://sales-quote', route: 'compras.offers', buyer: true },
     { id: 'orders', title: 'Pedidos de compra', subtitle: 'Emitir e acompanhar', icon: 'sap-icon://sales-order', route: 'compras.orders', counter: true, buyer: true },
@@ -323,6 +326,7 @@ module.exports = {
       const out = await b1.finalizeDraft(req.tenant, req.session.ctx, entry);
       audit(req, `${draft.kind.toUpperCase()}_FINALIZE`, { draftEntry: entry });
       notify.generated(req, b1, entry);
+      if (draft.kind === 'po') await reconcilePending(req).catch((e) => console.error('[compras] baixa das solicitações do pedido consolidado falhou:', e.message));
       res.json(out);
     }));
 
@@ -349,6 +353,85 @@ module.exports = {
       audit(req, 'PO_CREATE', result);
       if (result.source === 'draft') notify.approvalRequested(req, b1, result.entry);
       res.status(201).json(result);
+    }));
+
+    // ---------- Mesa de consolidação ----------
+    // Junta linhas abertas de várias solicitações (mesmo item, mesma filial) para cotar ou pedir de uma vez.
+    // Histórico de preços: 10 min em cache por empresa (consulta pesada; o resto é lido na hora).
+    const consolidationOptions = (tenant) => ({ ...consolidation.DEFAULTS, ...(((tenant.defaults || {}).consolidation) || {}) });
+    const priceHistory = (req, force) => {
+      const key = `prices:${req.tenant.id}`;
+      if (force) cache.delete(key);
+      const months = Number(consolidationOptions(req.tenant).historyMonths) || 12;
+      const since = new Date(Date.now() - months * 30.5 * 864e5).toISOString().slice(0, 10);
+      return cached(key, 600000, () => (b1.itemPriceHistory ? b1.itemPriceHistory(req.tenant, req.session.ctx, { since }) : { mode: 'none', rows: [] }));
+    };
+    // Solicitações atendidas sem vínculo de base: baixa pelo portal (ou reserva até o rascunho virar pedido)
+    const closure = prClosure.createClosure(b1);
+    const closeSources = (req, sources) => closure.closeSources(req.tenant, req.session.ctx, sources);
+    const reconcilePending = (req) => closure.reconcile(req.tenant, req.session.ctx, (rec) =>
+      audit(req, rec.status === 'DONE' ? 'PO_CONSOLIDATE_CLOSE_PR' : 'PO_CONSOLIDATE_RELEASE_PR', { draftEntry: rec.draftEntry, sources: rec.sources.length, errors: rec.closeErrors }));
+    const openWithReservations = async (req, branch) => {
+      const reserved = await reconcilePending(req);
+      return (await rfq.sources(req, branch)).map((l) => ({ ...l, inOrder: reserved.get(`${l.prEntry}:${l.prLine}`) || null }));
+    };
+
+    r.get('/consolidation', buyerOnly, wrap(async (req, res) => {
+      const branch = req.query.branch && /^\d+$/.test(String(req.query.branch)) ? Number(req.query.branch) : null;
+      // Em sequência: a sessão do Service Layer atende uma chamada por vez
+      const lines = await openWithReservations(req, branch);
+      const prices = await priceHistory(req, req.query.refresh === '1').catch((e) => {
+        console.error('[compras] histórico de preços falhou:', e.message);
+        return { mode: 'error', rows: [] };
+      });
+      const agreements = await b1.listAgreements(req.tenant, req.session.ctx, { activeOnly: true }).catch(() => []);
+      const out = consolidation.build({ lines, history: prices.rows, agreements, options: consolidationOptions(req.tenant) });
+      res.json({ ...out, priceSource: prices.mode });
+    }));
+    r.post('/consolidation/order', buyerOnly, wrap(async (req, res) => {
+      const p = req.body || {};
+      const opt = consolidationOptions(req.tenant);
+      const lineMode = consolidation.LINE_MODES.includes(opt.lineMode) ? opt.lineMode : 'linked';
+      const mode = lineMode === 'choose' ? (p.mode === 'merged' ? 'merged' : 'linked') : lineMode;
+      const open = await openWithReservations(req, null);
+      const v = consolidation.validateOrder({ ...p, mode }, open);
+      v.lines.filter((l) => l.inRfq).forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está na cotação nº ${l.inRfq}: gere o pedido pela cotação`));
+      v.lines.filter((l) => l.inOrder).forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está no pedido em aprovação (rascunho ${l.inOrder})`));
+      if (!v.errors.length && v.lines.some((l) => l.agreementNo)) {
+        const ags = await b1.listAgreements(req.tenant, req.session.ctx, { activeOnly: true });
+        v.errors.push(...consolidation.applyAgreements(v.lines, ags, String(p.cardCode)));
+      }
+      if (v.errors.length) return res.status(400).json({ error: v.errors.join('; '), errors: v.errors });
+      const nums = [...new Set(v.lines.map((l) => l.prDocNum))].sort((a, b) => a - b);
+      const comments = (String(p.comments || '').trim() || `Pedido consolidado (Portal) - Solicitações ${nums.join(', ')}`).slice(0, 254);
+      const docLines = mode === 'merged'
+        ? consolidation.mergeLines(v.lines, p.dueDate).map(({ sources, ...l }) => ({ ...l, taxFrom: sources[0] }))
+        : v.lines.map((l) => ({ baseKind: 'pr', baseEntry: l.prEntry, baseLine: l.prLine, quantity: l.quantity, unitPrice: l.unitPrice,
+          shipDate: l.shipDate || p.dueDate, agreementNo: l.agreementNo || undefined, agreementLine: l.agreementNo ? l.agreementLine : undefined }));
+      const head = { cardCode: String(p.cardCode), branch: v.branch, dueDate: p.dueDate, numAtCard: String(p.numAtCard || '').slice(0, 100) || undefined, comments };
+      let result;
+      let unlinked = mode === 'merged';
+      try {
+        result = await b1.createPurchaseOrder(req.tenant, req.session.ctx, req.session.user, { ...head, lines: docLines });
+      } catch (e) {
+        // Pasta de anexos do SAP inacessível (131-102): copiar da solicitação anexada falha. Gera sem vínculo de base,
+        // uma linha por solicitação com a origem no texto, e o portal baixa as solicitações.
+        if (mode !== 'linked' || !prClosure.isAttachmentFolderError(e)) throw e;
+        console.warn(`[compras] pedido consolidado sem vínculo de base (pasta de anexos do SAP): ${e.message}`);
+        unlinked = true;
+        result = await b1.createPurchaseOrder(req.tenant, req.session.ctx, req.session.user, { ...head, lines: v.lines.map((l) => ({
+          itemCode: l.itemCode, quantity: l.quantity, unitPrice: l.unitPrice ?? undefined, shipDate: l.shipDate || p.dueDate,
+          warehouse: l.warehouse || undefined, costCenter: l.costCenter || undefined, freeText: `Solic. ${l.prDocNum}`,
+          agreementNo: l.agreementNo || undefined, agreementLine: l.agreementNo ? l.agreementLine : undefined,
+          taxFrom: { prEntry: l.prEntry, prLine: l.prLine } })) });
+      }
+      // Sem vínculo de base, o portal baixa as solicitações (já, ou quando o rascunho for aprovado e gerado)
+      const sources = v.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, prDocNum: l.prDocNum }));
+      const closeErrors = unlinked ? await closure.settle(req.tenant, req.session.ctx, result, sources, { createdBy: req.session.user.userCode }) : [];
+      const agreements = [...new Set(v.lines.map((l) => l.agreementNo).filter(Boolean))];
+      audit(req, 'PO_CONSOLIDATE', { ...result, mode, unlinked, agreements, cardCode: p.cardCode, requests: nums, lines: v.lines.length, docLines: docLines.length, closeErrors });
+      if (result.source === 'draft') notify.approvalRequested(req, b1, result.entry);
+      res.status(201).json({ ...result, mode, unlinked, requests: nums, lines: v.lines.length, docLines: docLines.length, closeErrors });
     }));
 
     // ---------- Recebimento de mercadorias ----------

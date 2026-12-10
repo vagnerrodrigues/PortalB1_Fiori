@@ -32,6 +32,9 @@ sl.request = async (t, cookie, method, p, body) => {
     const code = /SQLQueries\('([^']+)'\)/.exec(p)[1];
     if (code === 'PB_BETO_PO') return { value: SQL_PO };
     if (code === 'PB_BETO_VENDOR') return { value: [{ CardCode: 'F1', CardName: 'Fornecedor 1', validFor: 'Y', frozenFor: 'N', E_Mail: '', State1: '', UpdateDate: '2026-02-10' }] };
+    if (code === 'PB_BETO_PR') return { value: [
+      { DocEntry: 30, DocNum: 6030, DocDate: '2026-04-01T00:00:00Z', ReqDate: '2026-04-20', ReqName: 'Ana', Requester: 'ana', BPLId: 1, UpdateDate: '2026-04-01',
+        LineNum: 0, ItemCode: 'A1', Dscription: 'Item A', OpenQty: 5, unitMsr: 'UN', PQTReqDate: '2026-04-15T00:00:00Z', WhsCode: '01', OcrCode: '', Price: 0 }] };
     if (code === 'PB_BETO_ITEM') return { value: [{ ItemCode: 'A1', ItemName: 'Item A', PrchseItem: 'Y', validFor: 'Y', frozenFor: 'N', DfltWH: null, ItmsGrpCod: 100, UpdateDate: '2026-02-11' }] };
     return { value: [] };
   }
@@ -45,6 +48,11 @@ sl.getAll = async (t, cookie, p) => {
         Price: 10, LineTotal: 30, ShipDate: '2026-04-10', LineStatus: 'bost_Open', CFOPCode: '2102', Usage: '9', BaseType: -1, AgreementNo: null }] }];
   }
   if (p.startsWith('/BusinessPartners?')) return [{ CardCode: 'F2', CardName: 'Fornecedor 2', Valid: 'tYES', Frozen: 'tNO', EmailAddress: 'a@b.com', UpdateDate: '2026-04-03', BPAddresses: [{ AddressType: 'bo_BillTo', State: 'MG' }] }];
+  if (p.startsWith('/PurchaseRequests?')) {
+    return [{ DocEntry: 31, DocNum: 6031, DocDate: '2026-04-02', RequriedDate: '2026-04-22', RequesterName: 'Bia', BPL_IDAssignedToInvoice: 1, UpdateDate: '2026-04-02',
+      DocumentLines: [{ LineNum: 0, ItemCode: 'C1', ItemDescription: 'Item C', Quantity: 4, RemainingOpenQuantity: 4, LineStatus: 'bost_Open', UoMCode: 'UN', WarehouseCode: '01' },
+        { LineNum: 1, ItemCode: 'C2', ItemDescription: 'Item C2', Quantity: 4, RemainingOpenQuantity: 0, LineStatus: 'bost_Close' }] }];
+  }
   if (p.startsWith('/Items?')) return [{ ItemCode: 'C1', ItemName: 'Item C', PurchaseItem: 'tYES', Valid: 'tYES', Frozen: 'tNO', DefaultWarehouse: '01', ItemsGroupCode: 100, UpdateDate: '2026-04-04' }];
   return [];
 };
@@ -58,7 +66,7 @@ const conn = { open: async () => ({ cookie: 'B1SESSION=x' }), close: async () =>
   try {
     // 1) SQL liberado
     let res = await warehouse.syncAll(tenant, conn);
-    assert.deepStrictEqual(res.map((r) => [r.entity, r.mode, r.rows]), [['po', 'sql', 2], ['vendor', 'sql', 1], ['item', 'sql', 1]]);
+    assert.deepStrictEqual(res.map((r) => [r.entity, r.mode, r.rows]), [['po', 'sql', 2], ['vendor', 'sql', 1], ['item', 'sql', 1], ['pr', 'sql', 1]]);
     const repo = repoMod.forTenant('sl');
     const lines = repo.wh('SELECT * FROM wh_po_line WHERE tenant_id = ? ORDER BY line_num');
     assert.strictEqual(lines[0].cfop, null); // CFOP vazio no SAP = sem CFOP
@@ -67,9 +75,11 @@ const conn = { open: async () => ({ cookie: 'B1SESSION=x' }), close: async () =>
     assert.strictEqual(lines[1].agreement_no, 3);
     assert.strictEqual(repo.wh('SELECT due_date FROM wh_po WHERE tenant_id = ?')[0].due_date, '2026-02-01');
     assert.strictEqual(repo.syncState('po').watermark, '2026-03-01');
+    const pr = repo.wh('SELECT * FROM wh_pr_line WHERE tenant_id = ?');
+    assert.deepStrictEqual([pr.length, pr[0].doc_num, pr[0].req_date, pr[0].open_qty, pr[0].requester], [1, 6030, '2026-04-15', 5, 'Ana']);
     const poList = calls.find((c) => /PB_BETO_PO'\)\/List/.test(c.p));
     assert.ok(/upd='1900-01-01'/.test(poList.body.ParamList) && /horizon='\d{4}-\d{2}-\d{2}'/.test(poList.body.ParamList));
-    console.log('  ✔ espelho via SQLQueries (OPOR/POR1, OCRD, OITM): datas, CFOP vazio, saldo e watermark normalizados');
+    console.log('  ✔ espelho via SQLQueries (OPOR/POR1, OCRD, OITM, OPRQ/PRQ1): datas, CFOP vazio, saldo e watermark normalizados');
 
     // 2) incremental: a próxima leitura parte do watermark
     calls.length = 0;
@@ -83,10 +93,11 @@ const conn = { open: async () => ({ cookie: 'B1SESSION=x' }), close: async () =>
     sqlBlocked = true;
     calls.length = 0;
     res = await warehouse.syncAll(tenant, conn);
-    assert.deepStrictEqual(res.map((r) => [r.entity, r.mode]), [['po', 'odata'], ['vendor', 'odata'], ['item', 'odata']]);
+    assert.deepStrictEqual(res.map((r) => [r.entity, r.mode]), [['po', 'odata'], ['vendor', 'odata'], ['item', 'odata'], ['pr', 'odata']]);
     const r2 = repoMod.forTenant('sl');
     assert.strictEqual(r2.wh('SELECT state FROM wh_vendor WHERE tenant_id = ?')[0].state, 'MG');
     assert.strictEqual(r2.wh('SELECT cfop FROM wh_po_line WHERE tenant_id = ?')[0].cfop, '2102');
+    assert.deepStrictEqual(r2.wh('SELECT item_code, open_qty FROM wh_pr_line WHERE tenant_id = ?').map((x) => [x.item_code, x.open_qty]), [['C1', 4]]);
     assert.ok(calls.find((c) => c.p.startsWith('/PurchaseOrders?')).p.includes("DocumentStatus eq 'bost_Open'"));
     console.log('  ✔ tabela não liberada no b1s_sqltable.conf: cai para OData (GET) no mesmo formato');
 

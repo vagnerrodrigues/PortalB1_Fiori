@@ -1,0 +1,13 @@
+{
+  "id": "pr-consolidation",
+  "name": "Consolidação de solicitações",
+  "version": "1.0.0",
+  "category": "compras",
+  "financialImpact": true,
+  "audience": "comprador",
+  "defaultEnabled": true,
+  "needsWarehouse": true,
+  "description": "Mesmo item pedido em várias solicitações de compra abertas (mesma filial). Juntar numa cotação ou num pedido só dá volume para negociar e evita documentos, fretes e aprovações repetidas. Mostra o último preço pago e quanto a demanda supera a compra média.",
+  "params": { "minRequests": 2, "minValue": 0, "maxItems": 10, "historyMonths": 12 },
+  "reads": ["wh_pr_line", "wh_po", "wh_po_line"]
+}

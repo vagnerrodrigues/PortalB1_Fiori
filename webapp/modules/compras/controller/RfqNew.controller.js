@@ -28,6 +28,26 @@ sap.ui.define([
       if (oQuery.pr) {
         this._prefillFromRequest(String(oQuery.pr).split(",").map(Number).filter(function (n) { return n > 0; }));
       }
+      if (oQuery.cons) { this._prefillFromConsolidation(); }
+    },
+
+    /** Vindo da mesa de consolidação: linhas escolhidas (várias solicitações) e os fornecedores que já venderam os itens. */
+    _prefillFromConsolidation: function () {
+      var oSess = this.getOwnerComponent().getModel("session");
+      var oDraft = oSess.getProperty("/rfqDraft");
+      if (!oDraft) { return; }
+      oSess.setProperty("/rfqDraft", null);
+      var oModel = this.getModel("rfq");
+      oModel.setProperty("/title", oDraft.title || "");
+      if (oDraft.branch !== null && oDraft.branch !== undefined) { oModel.setProperty("/branch", String(oDraft.branch)); }
+      oModel.setProperty("/lines", oDraft.lines.map(function (l) { return Object.assign({ manual: false }, l); }));
+      oModel.setProperty("/suppliers", (oDraft.suppliers || []).map(function (s) { return { cardCode: s.cardCode, cardName: s.cardName, email: "" }; }));
+      oModel.getProperty("/suppliers").forEach(function (s, i) {
+        this.api.get("/api/m/compras/vendors/" + encodeURIComponent(s.cardCode) + "/contact").then(function (c) {
+          if (c.email && !oModel.getProperty("/suppliers/" + i + "/email")) { oModel.setProperty("/suppliers/" + i + "/email", c.email); }
+        }).catch(function () {});
+      }.bind(this));
+      this.toast(this.text("rfqFromConsolidation", [oDraft.lines.length]));
     },
 
     /** Vindo da solicitação ou da aba "A cotar": carrega as linhas em aberto (as que não estão em outra cotação ativa). */
@@ -161,7 +181,7 @@ sap.ui.define([
         lines: d.lines.map(function (l) {
           return l.manual
             ? { itemCode: l.itemCode, itemName: l.itemName, uom: l.uom, quantity: l.quantity, requiredDate: l.requiredDate }
-            : { prEntry: l.prEntry, prDocNum: l.prDocNum, prLine: l.prLine, itemCode: l.itemCode, itemName: l.itemName, uom: l.uom,
+            : { prEntry: l.prEntry, prDocNum: l.prDocNum, prLine: l.prLine, requester: l.requester, itemCode: l.itemCode, itemName: l.itemName, uom: l.uom,
               quantity: l.quantity, requiredDate: l.requiredDate, warehouse: l.warehouse, costCenter: l.costCenter, freeText: l.freeText };
         }),
         suppliers: d.suppliers.map(function (s) { return { cardCode: s.cardCode, email: (s.email || "").trim() || undefined }; })

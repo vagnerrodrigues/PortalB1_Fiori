@@ -92,6 +92,12 @@ async function main() {
     assert.ok(cfop && !cfop.financial && cfop.severity === 'alta');
     assert.ok(list.some((x) => /UF/.test(x.title)) && list.some((x) => /depósito/.test(x.title)));
     ok('S1 (pedidos atrasados, com valor em aberto) e S2 (sem CFOP, fornecedor sem UF, item sem depósito) a partir do espelho');
+    const cons = list.filter((x) => x.skill === 'pr-consolidation');
+    assert.ok(cons.length >= 3 && cons.every((x) => x.financial) && cons.some((x) => x.impactBRL > 0), 'S12: itens pedidos em várias solicitações');
+    const consDet = (await call('GET', `/api/m/beto/recommendations/${cons[0].id}`, null, buyer)).json;
+    assert.ok(consDet.evidence.length >= 2 && consDet.evidence.every((e) => e.kind === 'pr' && e.docEntry));
+    assert.strictEqual(consDet.action.route, 'compras.consolidation');
+    ok(`S12 (consolidação): ${cons.length} itens pedidos em várias solicitações, com evidência até a linha da solicitação e atalho para a mesa`);
     const rec = list.find((x) => x.skill === 'late-po-triage');
     const det = (await call('GET', `/api/m/beto/recommendations/${rec.id}`, null, buyer)).json;
     assert.ok(det.evidence.length >= 1 && det.evidence.every((e) => e.kind === 'po' && e.docEntry));
@@ -155,7 +161,7 @@ async function main() {
 
     const health = (await call('GET', '/api/m/beto/health', null, buyer)).json;
     assert.strictEqual(health.stage, 2);
-    assert.ok(health.sap.connection.configured && health.sap.warehouse.length === 3);
+    assert.ok(health.sap.connection.configured && health.sap.warehouse.length === 4);
     assert.strictEqual(health.llm.enabled, false);
     ok('health: etapa, última execução, agenda, contagens, integridade da auditoria');
 

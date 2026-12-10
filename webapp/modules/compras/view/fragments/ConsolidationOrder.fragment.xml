@@ -2,7 +2,16 @@
   core:require="{ Float: 'sap/ui/model/type/Float' }">
   <Dialog id="consOrder" title="{i18n>consOrderTitle}" contentWidth="56rem" resizable="true" draggable="true">
     <content>
-      <MessageStrip text="{i18n>consOrderHint}" type="Information" showIcon="true" class="sapUiSmallMargin" />
+      <HBox class="sapUiSmallMarginBeginEnd sapUiSmallMarginTop" visible="{= ${ord>/lineMode} === 'choose' }" alignItems="Center" wrap="Wrap">
+        <Label text="{i18n>consModeLabel}" class="sapUiSmallMarginEnd" />
+        <SegmentedButton selectedKey="{ord>/mode}">
+          <items>
+            <SegmentedButtonItem key="linked" text="{i18n>consModeLinked}" icon="sap-icon://chain-link" />
+            <SegmentedButtonItem key="merged" text="{i18n>consModeMerged}" icon="sap-icon://combine" />
+          </items>
+        </SegmentedButton>
+      </HBox>
+      <MessageStrip text="{= ${ord>/mode} === 'merged' ? ${i18n>consOrderHintMerged} : ${i18n>consOrderHint} }" type="Information" showIcon="true" class="sapUiSmallMargin" />
       <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="3" columnsL="1" columnsM="1">
         <Label text="{i18n>supplier}" required="true" />
         <VBox>

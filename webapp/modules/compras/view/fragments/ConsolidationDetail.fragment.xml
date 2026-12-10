@@ -33,10 +33,11 @@
           </columns>
           <items>
             <ColumnListItem>
-              <CheckBox selected="{det>selected}" enabled="{= !${det>inRfq} }" />
+              <CheckBox selected="{det>selected}" enabled="{= !${det>inRfq} &amp;&amp; !${det>inOrder} }" />
               <VBox>
                 <Link text="Nº {det>prDocNum}" press=".onOpenRequest" />
                 <ObjectStatus text="{parts: [{value: 'consLineInRfq'}, 'det>inRfq'], formatter: '.formatter.txt'}" state="Information" visible="{= !!${det>inRfq} }" />
+                <ObjectStatus text="{parts: [{value: 'consLineInOrder'}, 'det>inOrder'], formatter: '.formatter.txt'}" state="Warning" visible="{= !!${det>inOrder} }" />
               </VBox>
               <Text text="{det>requester}" />
               <ObjectNumber number="{path: 'det>quantity', formatter: '.fmtQty'}" unit="{det>/uom}" />

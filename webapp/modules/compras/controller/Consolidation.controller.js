@@ -72,7 +72,7 @@ sap.ui.define([
       var that = this;
       (d.groups || []).forEach(function (g) {
         g.selected = false;
-        g.lines.forEach(function (l) { l.selected = !l.inRfq; });
+        g.lines.forEach(function (l) { l.selected = !l.inRfq && !l.inOrder; });
         that._decorateGroup(g);
       });
       var s = d.summary || {};
@@ -103,11 +103,12 @@ sap.ui.define([
     },
 
     _decorateGroup: function (g) {
-      var free = g.lines.filter(function (l) { return !l.inRfq; });
+      var free = g.lines.filter(function (l) { return !l.inRfq && !l.inOrder; });
       var nReq = g.requests;
       g.requestsText = nReq === 1 ? this.text("consRequestsOne")
         : this.text("consRequests", [nReq, g.requesters.length]);
       g.inRfqText = g.inRfqLines ? this.text("consInRfq", [g.inRfqLines]) : "";
+      g.inOrderText = g.inOrderLines ? this.text("consInOrder", [g.inOrderLines]) : "";
       g.volumeText = g.volumeFactor && g.volumeFactor >= 1.2 ? this.text("consVolume", [g.volumeFactor.toLocaleString(LOC)]) : "";
       g.urgencyText = this.text("urg_" + g.urgency);
       g.urgencyState = URG_STATE[g.urgency] || "None";
@@ -184,7 +185,7 @@ sap.ui.define([
 
     _selected: function () {
       return (this.getModel("cons").getProperty("/groups") || []).filter(function (g) {
-        return g.selected && g.lines.some(function (l) { return l.selected && !l.inRfq; });
+        return g.selected && g.lines.some(function (l) { return l.selected && !l.inRfq && !l.inOrder; });
       });
     },
 
@@ -194,7 +195,7 @@ sap.ui.define([
       var nLines = 0, oReq = {}, fValue = 0;
       a.forEach(function (g) {
         g.lines.forEach(function (l) {
-          if (!l.selected || l.inRfq) { return; }
+          if (!l.selected || l.inRfq || l.inOrder) { return; }
           nLines += 1;
           oReq[l.prEntry] = true;
           fValue += (g.refPrice || 0) * l.quantity;
@@ -253,7 +254,7 @@ sap.ui.define([
     onDetailApply: function () {
       var g = this._detGroup;
       var aLines = this.getModel("det").getProperty("/lines");
-      g.lines.forEach(function (l, i) { l.selected = !!aLines[i].selected && !l.inRfq; });
+      g.lines.forEach(function (l, i) { l.selected = !!aLines[i].selected && !l.inRfq && !l.inOrder; });
       g.selected = g.lines.some(function (l) { return l.selected; });
       this.getModel("cons").refresh();
       this._updateSelection();
@@ -268,7 +269,7 @@ sap.ui.define([
       if (!a.length || !this._checkBranch(a)) { return; }
       var aLines = [];
       a.forEach(function (g) {
-        g.lines.filter(function (l) { return l.selected && !l.inRfq; }).forEach(function (l) {
+        g.lines.filter(function (l) { return l.selected && !l.inRfq && !l.inOrder; }).forEach(function (l) {
           aLines.push({ prEntry: l.prEntry, prDocNum: l.prDocNum, prLine: l.prLine, itemCode: g.itemCode, itemName: g.itemName, uom: g.uom,
             quantity: l.quantity, requiredDate: l.requiredDate, warehouse: l.warehouse, costCenter: l.costCenter, freeText: l.freeText,
             requester: l.requester, branch: g.branch });
@@ -315,8 +316,9 @@ sap.ui.define([
         cardCode: oBest ? oBest.cardCode : "", cardLabel: oBest ? oBest.cardCode + " - " + oBest.cardName : "",
         vendorHint: aV.length > 1 ? this.text("consOrderVendorMix", [aV.length]) : (oBest ? this.text("consOrderVendorHint", [oBest.cardName]) : ""),
         dueDate: sDue, minDate: new Date(), numAtCard: "", comments: "", branch: a[0].branch,
+        lineMode: this._lineMode(), mode: this._lineMode() === "merged" ? "merged" : "linked",
         items: a.map(function (g) {
-          var aL = g.lines.filter(function (l) { return l.selected && !l.inRfq; });
+          var aL = g.lines.filter(function (l) { return l.selected && !l.inRfq && !l.inOrder; });
           var nQty = aL.reduce(function (s, l) { return s + l.quantity; }, 0);
           return {
             key: g.key, itemCode: g.itemCode, itemName: g.itemName, uom: g.uom, quantity: nQty, lines: aL,
@@ -343,6 +345,11 @@ sap.ui.define([
     _priceHint: function (g) {
       if (!g.price) { return ""; }
       return this.text("consOrderPriceHint", [brl(g.price.lastPrice), brl(g.price.bestPrice || g.price.lastPrice)]);
+    },
+
+    /** Modo das linhas do pedido (tenants.json > defaults.consolidation.lineMode): linked | merged | choose. */
+    _lineMode: function () {
+      return ((this.getModel("cons").getProperty("/options") || {}).lineMode) || "linked";
     },
 
     onVendorSuggest: function (oEvent) {
@@ -383,7 +390,7 @@ sap.ui.define([
       if (d.items.some(function (it) { return !(Number(it.unitPrice) > 0); })) { MessageBox.warning(this.text("consOrderNeedPrice")); return; }
       var oPayload = {
         cardCode: d.cardCode, dueDate: d.dueDate, numAtCard: d.numAtCard || undefined, comments: d.comments || undefined,
-        lines: []
+        mode: d.mode, lines: []
       };
       d.items.forEach(function (it) {
         it.lines.forEach(function (l) {
@@ -392,9 +399,10 @@ sap.ui.define([
       });
       this.busy(this.api.post("/api/m/compras/consolidation/order", oPayload)).then(function (r) {
         this._order.close();
-        var sMsg = r.source === "draft" ? this.text("consOrderPending", [r.entry])
-          : this.text("consOrderDone", [r.docNum, r.lines, r.requests.length]);
-        MessageBox.success(sMsg, {
+        var sMsg = r.source === "draft" ? this.text(r.mode === "merged" ? "consOrderPendingMerged" : "consOrderPending", [r.entry])
+          : this.text(r.mode === "merged" ? "consOrderDoneMerged" : "consOrderDone", [r.docNum, r.docLines, r.requests.length]);
+        if (r.closeErrors && r.closeErrors.length) { sMsg += "\n\n" + this.text("consCloseErrors") + "\n" + r.closeErrors.join("\n"); }
+        MessageBox[r.closeErrors && r.closeErrors.length ? "warning" : "success"](sMsg, {
           actions: [this.text("consOpenOrder"), MessageBox.Action.CLOSE],
           emphasizedAction: this.text("consOpenOrder"),
           onClose: function (sAction) {

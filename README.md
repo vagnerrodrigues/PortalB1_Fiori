@@ -77,9 +77,19 @@ Ações:
 - **Cotar com fornecedores:** abre a nova cotação online com as linhas escolhidas e os fornecedores que já venderam os itens. Itens iguais de solicitações diferentes aparecem somados para o fornecedor.
 - **Gerar pedido consolidado:** um Pedido de compra no SAP com uma linha por linha de solicitação (`BaseType 1470000113 / BaseEntry / BaseLine`) e o preço negociado pelo comprador (`UnitPrice`). As solicitações são baixadas pelo próprio B1 e a aprovação segue o procedimento de autorização. Linha que já está numa cotação online ativa não vai para pedido direto (o pedido sai pela cotação).
 
-Leituras: linhas abertas (mesma SQLQuery `PB_PR_OPEN_LINES` da cotação), histórico de preços `PB_PO_ITEM_PRICES` (OPOR/POR1, 12 meses, 10 min em cache por empresa; sem SQL liberado, lê os pedidos por OData, limitado) e contratos ativos. Nada é gravado no portal. Parâmetros opcionais em `tenants.json → defaults.consolidation`: `windowDays` (folga para "dá para esperar", padrão 7), `soonDays` (urgente, padrão 7), `historyMonths` (padrão 12).
+**Como as linhas vão para o pedido** (`tenants.json → defaults.consolidation.lineMode`):
 
-API: `GET /api/m/compras/consolidation[?branch=&refresh=1]` e `POST /api/m/compras/consolidation/order { cardCode, dueDate, numAtCard?, comments?, lines: [{ prEntry, prLine, quantity?, unitPrice }] }`.
+| Modo | No pedido do SAP | Baixa das solicitações | Centro de custo |
+|---|---|---|---|
+| `linked` (padrão) | Uma linha por linha de solicitação, com vínculo nativo (`BaseType 1470000113`) | Automática pelo B1 | O de cada solicitação |
+| `merged` | **Uma linha por item** (soma as solicitações; separa só por depósito). Origem no texto da linha (`Solic. 51, 52`) | O portal encerra no SAP (`Close` se a solicitação foi atendida inteira; senão `LineStatus = bost_Close` nas linhas) | Só quando é o mesmo em todas |
+| `choose` | O comprador escolhe no pedido | Conforme a escolha | Conforme a escolha |
+
+Em `merged`, a quantidade é sempre o saldo inteiro de cada linha (o portal encerra a linha). Se o pedido ficar em aprovação, as solicitações ficam **reservadas** (não entram em outro pedido) e só são encerradas quando o rascunho vira pedido. Se ele for reprovado, elas voltam para a mesa. A reserva fica em `data/consolidation/<empresa>/`. A demonstração usa `choose`.
+
+Leituras: linhas abertas (mesma SQLQuery `PB_PR_OPEN_LINES` da cotação), histórico de preços `PB_PO_ITEM_PRICES` (OPOR/POR1, 12 meses, 10 min em cache por empresa; sem SQL liberado, lê os pedidos por OData, limitado) e contratos ativos. Nada é gravado no portal. Parâmetros opcionais em `tenants.json → defaults.consolidation`: `lineMode` (acima), `windowDays` (folga para "dá para esperar", padrão 7), `soonDays` (urgente, padrão 7), `historyMonths` (padrão 12).
+
+API: `GET /api/m/compras/consolidation[?branch=&refresh=1]` e `POST /api/m/compras/consolidation/order { cardCode, dueDate, mode?, numAtCard?, comments?, lines: [{ prEntry, prLine, quantity?, unitPrice }] }`.
 
 **Mapa de relações** (no detalhe de solicitação, oferta e pedido): mostra, em cards ligados por setas, a cadeia solicitação → cotação online → ofertas → pedido → recebimento → nota fiscal/devolução, mais o contrato guarda-chuva consumido. Clique no card para abrir o documento. Usa vínculos nativos: `BaseType/BaseEntry` para trás. Para frente, busca todas as cópias com filtro nas linhas de destino (`DocumentLines/any(...)`); se o SL não aceitar, usa `TargetType/TargetAbsEntry`, que guarda só a última cópia. Usa também `AgreementNo` e a cotação do portal. Limite de 25 documentos por mapa.
 

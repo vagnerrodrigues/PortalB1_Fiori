@@ -457,6 +457,13 @@ async function itemPriceHistory() {
   return { mode: 'demo', rows };
 }
 
+async function closeRequestLines(_t, _c, prEntry, lineNums, { all = false } = {}) {
+  const pr = db.pr.find((d) => d.entry === Number(prEntry));
+  if (!pr) throw new SLError(404, -2028, 'Solicitação não encontrada');
+  pr.lines.forEach((l) => { if (all || lineNums.map(Number).includes(l.lineNum)) { l.lineStatus = 'bost_Close'; l.openQty = 0; } });
+  if (pr.lines.every((l) => l.lineStatus === 'bost_Close')) pr.status = 'CLOSED';
+}
+
 seedHistory(); // demonstração já abre com pedidos no painel e na lista
 seedRequests();
 
@@ -472,7 +479,7 @@ module.exports = {
     .map((d) => ({ entry: d.entry, docNum: d.docNum, date: d.docDate, dueDate: d.dueDate, total: d.total, status: d.status, cardCode: d.cardCode, cardName: d.cardName })); },
   docLinks, draftLinks, poForReceipt, createGoodsReceipt,
   countOpen: async (_t, _c, kind) => db[kind].filter((d) => d.status === 'OPEN').length,
-  vendorContact, listDocs, openRequestLines, itemPriceHistory, createQuotation, writeQuotationAnswer, closeDoc, cancelDoc, createPurchaseOrder,
+  vendorContact, listDocs, openRequestLines, itemPriceHistory, closeRequestLines, createQuotation, writeQuotationAnswer, closeDoc, cancelDoc, createPurchaseOrder,
   listAgreements, getAgreement, createAgreement, setAgreementStatus,
   _db: db
 };

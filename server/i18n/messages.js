@@ -399,4 +399,7 @@ module.exports = {
   'Sem histórico de compra do item: cote com fornecedores.': { en: 'No purchase history for this item: request quotes from suppliers.', es: 'Sin historial de compra del artículo: cotice con proveedores.' },
   'Abrir mesa de consolidação': { en: 'Open consolidation desk', es: 'Abrir mesa de consolidación' },
   'Consolidação de solicitações': { en: 'Request consolidation', es: 'Consolidación de solicitudes' },
+  '{0} (solicitação {1}): em linha única por item, peça a quantidade em aberto inteira ({2} de {3})': { en: '{0} (request {1}): in one line per item, order the whole open quantity ({2} of {3})', es: '{0} (solicitud {1}): en una línea por artículo, pida toda la cantidad abierta ({2} de {3})' },
+  '{0} (solicitação {1}) já está no pedido em aprovação (rascunho {2})': { en: '{0} (request {1}) is already in an order awaiting approval (draft {2})', es: '{0} (solicitud {1}) ya está en un pedido en aprobación (borrador {2})' },
+  'Solicitação {0}: não foi possível baixar no SAP ({1}). Encerre a linha manualmente.': { en: 'Request {0}: could not be closed in SAP ({1}). Close the line manually.', es: 'Solicitud {0}: no se pudo cerrar en SAP ({1}). Cierre la línea manualmente.' },
 };

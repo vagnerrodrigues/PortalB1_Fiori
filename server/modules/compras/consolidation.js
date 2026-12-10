@@ -20,7 +20,11 @@ const round4 = (n) => Math.round(n * 10000) / 10000;
 const iso = (d) => d.toISOString().slice(0, 10);
 const days = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / DAY);
 
+const LINE_MODES = ['linked', 'merged', 'choose'];
 const DEFAULTS = {
+  // linked = uma linha por solicitação (vínculo nativo, baixa automática); merged = uma linha por item
+  // (o portal baixa as solicitações); choose = o comprador escolhe no pedido
+  lineMode: 'linked',
   windowDays: 7, // necessidade além disso: dá para segurar e juntar mais solicitações
   soonDays: 7, // necessidade até isso: urgente, não esperar
   historyMonths: 12
@@ -98,13 +102,13 @@ function build({ lines = [], history = [], agreements = [], options = {}, today 
       prEntry: Number(l.prEntry), prDocNum: l.prDocNum, prLine: Number(l.prLine), docDate: l.docDate || null, requester: l.requester || '',
       quantity: Number(l.quantity), requiredDate: l.requiredDate || null, warehouse: l.warehouse || '', costCenter: l.costCenter || '',
       freeText: l.freeText || '', estimatedPrice: l.estimatedPrice === null || l.estimatedPrice === undefined ? null : Number(l.estimatedPrice),
-      inRfq: l.inRfq || null
+      inRfq: l.inRfq || null, inOrder: l.inOrder || null
     });
   });
 
   const out = [...groups.values()].map((g) => {
     g.lines.sort((a, b) => String(a.requiredDate || '9999').localeCompare(String(b.requiredDate || '9999')) || a.prEntry - b.prEntry);
-    const free = g.lines.filter((l) => !l.inRfq);
+    const free = g.lines.filter((l) => !l.inRfq && !l.inOrder);
     const freeQty = round4(free.reduce((s, l) => s + l.quantity, 0));
     const requests = new Set(free.map((l) => l.prEntry));
     const requesters = [...new Set(free.map((l) => l.requester).filter(Boolean))];
@@ -148,7 +152,8 @@ function build({ lines = [], history = [], agreements = [], options = {}, today 
 
     return {
       ...g,
-      lineCount: g.lines.length, freeLines: free.length, inRfqLines: g.lines.length - free.length,
+      lineCount: g.lines.length, freeLines: free.length, inRfqLines: g.lines.filter((l) => l.inRfq).length,
+      inOrderLines: g.lines.filter((l) => l.inOrder).length,
       quantity: freeQty, requests: requests.size, requesters, requestNums: [...new Set(free.map((l) => l.prDocNum))],
       warehouses: [...new Set(free.map((l) => l.warehouse).filter(Boolean))],
       costCenters: [...new Set(free.map((l) => l.costCenter).filter(Boolean))],
@@ -158,7 +163,7 @@ function build({ lines = [], history = [], agreements = [], options = {}, today 
       // prioridade: valor em jogo × solicitações que deixam de virar pedidos separados; urgentes sobem
       priority: round2((estimatedValue || 0) * Math.max(requests.size, 1) * (urgency === 'late' ? 1.5 : urgency === 'soon' ? 1.2 : 1))
     };
-  }).filter((g) => g.freeLines > 0 || g.inRfqLines > 0)
+  }).filter((g) => g.freeLines > 0 || g.inRfqLines > 0 || g.inOrderLines > 0)
     .sort((a, b) => (b.consolidable - a.consolidable) || (b.priority - a.priority) || a.itemCode.localeCompare(b.itemCode));
 
   // Por fornecedor sugerido: quantos itens um pedido único cobriria (mesma filial)
@@ -167,7 +172,7 @@ function build({ lines = [], history = [], agreements = [], options = {}, today 
     const k = `${g.branch ?? 0}|${g.vendor.cardCode}`;
     const v = vendors.get(k) || { key: k, branch: g.branch, cardCode: g.vendor.cardCode, cardName: g.vendor.cardName, items: 0, requests: new Set(), estimatedValue: 0, groupKeys: [], agreement: false };
     v.items += 1;
-    g.lines.filter((l) => !l.inRfq).forEach((l) => v.requests.add(l.prEntry));
+    g.lines.filter((l) => !l.inRfq && !l.inOrder).forEach((l) => v.requests.add(l.prEntry));
     v.estimatedValue += g.estimatedValue || 0;
     v.groupKeys.push(g.key);
     if (g.suggestion === 'agreement') v.agreement = true;
@@ -182,7 +187,7 @@ function build({ lines = [], history = [], agreements = [], options = {}, today 
     consolidable: cons.length,
     openLines: out.reduce((s, g) => s + g.freeLines, 0),
     linesInConsolidable: cons.reduce((s, g) => s + g.freeLines, 0),
-    requests: new Set(out.flatMap((g) => g.lines.filter((l) => !l.inRfq).map((l) => l.prEntry))).size,
+    requests: new Set(out.flatMap((g) => g.lines.filter((l) => !l.inRfq && !l.inOrder).map((l) => l.prEntry))).size,
     estimatedValue: round2(out.reduce((s, g) => s + (g.estimatedValue || 0), 0)),
     consolidableValue: round2(cons.reduce((s, g) => s + (g.estimatedValue || 0), 0)),
     // cada grupo consolidável vira 1 documento em vez de N
@@ -225,9 +230,42 @@ function validateOrder(p, openLines, today = iso(new Date())) {
     if (x.shipDate && (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.shipDate)) || isNaN(Date.parse(x.shipDate)))) e.push(`Linha ${i + 1}: data de entrega inválida`);
     lines.push({ ...o, quantity: qty, unitPrice: x.unitPrice === '' || x.unitPrice === undefined ? null : x.unitPrice, shipDate: x.shipDate || null });
   });
+  if (p.mode === 'merged') {
+    // Linha única: a solicitação é baixada inteira pelo portal, então não dá para atender só parte da linha
+    lines.filter((l) => {
+      const o = idx.get(`${l.prEntry}:${l.prLine}`);
+      return o && Math.abs(l.quantity - o.quantity) > 1e-9;
+    }).forEach((l) => e.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}): em linha única por item, peça a quantidade em aberto inteira (${l.quantity} de ${idx.get(`${l.prEntry}:${l.prLine}`).quantity})`));
+  }
   const branches = [...new Set(lines.map((l) => String(l.branch ?? '')))];
   if (branches.length > 1) e.push('O pedido tem uma filial só: separe as solicitações de filiais diferentes');
   return { errors: e, lines, branch: lines.length ? lines[0].branch ?? null : null };
 }
 
-module.exports = { build, validateOrder, priceStats, agreementFor, DEFAULTS };
+/**
+ * Linhas do pedido em "linha única por item": junta por item + depósito (o recebimento entra num depósito só por linha).
+ * Centro de custo só vai quando é o mesmo em todas as solicitações do grupo. As solicitações de origem vão no texto da linha.
+ */
+function mergeLines(lines, dueDate) {
+  const groups = new Map();
+  lines.forEach((l) => {
+    const k = `${l.itemCode}|${l.warehouse || ''}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(l);
+  });
+  return [...groups.values()].map((ls) => {
+    const ccs = [...new Set(ls.map((l) => l.costCenter || ''))];
+    const nums = [...new Set(ls.map((l) => l.prDocNum))].sort((a, b) => a - b);
+    const priced = ls.filter((l) => l.unitPrice !== null && l.unitPrice !== undefined && l.unitPrice !== '');
+    return {
+      itemCode: ls[0].itemCode, quantity: round4(ls.reduce((s, l) => s + Number(l.quantity), 0)),
+      unitPrice: priced.length ? Number(priced[0].unitPrice) : undefined,
+      warehouse: ls[0].warehouse || undefined, costCenter: ccs.length === 1 && ccs[0] ? ccs[0] : undefined,
+      shipDate: dueDate,
+      freeText: `Solic. ${nums.join(', ')}`.slice(0, 100),
+      sources: ls.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, prDocNum: l.prDocNum }))
+    };
+  });
+}
+
+module.exports = { build, validateOrder, mergeLines, priceStats, agreementFor, DEFAULTS, LINE_MODES };

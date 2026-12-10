@@ -213,6 +213,18 @@ async function cancelDoc(tenant, ctx, kind, entry) {
   await sl.request(tenant, ctx.cookie, 'POST', `/${KINDS[kind].coll}(${Number(entry)})/Cancel`);
 }
 
+/**
+ * Baixa linhas de uma solicitação atendidas por um pedido consolidado em "linha única por item"
+ * (sem vínculo de base, o B1 não baixa sozinho). Todas as linhas abertas da solicitação: ação nativa Close.
+ * Só algumas: PATCH com LineStatus = bost_Close nas linhas.
+ */
+async function closeRequestLines(tenant, ctx, prEntry, lineNums, { all = false } = {}) {
+  if (all) return sl.request(tenant, ctx.cookie, 'POST', `/PurchaseRequests(${Number(prEntry)})/Close`);
+  return sl.request(tenant, ctx.cookie, 'PATCH', `/PurchaseRequests(${Number(prEntry)})`, {
+    DocumentLines: lineNums.map((n) => ({ LineNum: Number(n), LineStatus: 'bost_Close' }))
+  });
+}
+
 // ---------- Pedido de compra ----------
 /**
  * Pedido de compra. Linha com baseEntry = cópia nativa da oferta vencedora (preço/condições vêm da oferta).
@@ -394,7 +406,7 @@ async function setAgreementStatus(tenant, ctx, no, status) {
 }
 
 module.exports = {
-  vendorContact, listDocs, countOpen, ordersForYear, openRequestLines, itemPriceHistory,
+  vendorContact, listDocs, countOpen, ordersForYear, openRequestLines, itemPriceHistory, closeRequestLines,
   createQuotation, writeQuotationAnswer, closeDoc, cancelDoc,
   createPurchaseOrder, poForReceipt, createGoodsReceipt,
   listAgreements, getAgreement, createAgreement, setAgreementStatus

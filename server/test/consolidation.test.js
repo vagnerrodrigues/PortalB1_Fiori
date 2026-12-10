@@ -66,6 +66,15 @@ function unit() {
   v = cons.validateOrder({ cardCode: 'V1', dueDate: '2026-12-20', lines: [{ prEntry: 1, prLine: 0, quantity: 60, unitPrice: 9.5 }, { prEntry: 2, prLine: 0 }] }, open, '2026-12-10');
   assert.deepStrictEqual([v.errors, v.branch, v.lines.map((l) => l.quantity)], [[], 1, [60, 50]]);
   ok('pedido consolidado validado contra as linhas abertas: uma filial, sem passar do saldo, sem linha repetida ou baixada');
+
+  v = cons.validateOrder({ cardCode: 'V1', dueDate: '2026-12-20', mode: 'merged', lines: [{ prEntry: 1, prLine: 0, quantity: 60 }] }, open, '2026-12-10');
+  assert.ok(v.errors.some((e) => /quantidade em aberto inteira/.test(e)), 'linha única não aceita parcial');
+  const merged = cons.mergeLines([
+    { ...open[0], unitPrice: 9.5 }, { ...open[1], unitPrice: 9.5, costCenter: 'PROD' }, { ...open[0], prEntry: 7, prDocNum: 1007, warehouse: '02', unitPrice: 9.5 }
+  ], '2026-12-20');
+  assert.deepStrictEqual(merged.map((l) => [l.itemCode, l.quantity, l.warehouse, l.costCenter || null, l.freeText, l.sources.length]),
+    [['A', 150, '01', null, 'Solic. 1001, 1002', 2], ['A', 100, '02', 'ADM', 'Solic. 1007', 1]]);
+  ok('linha única por item: soma as solicitações, separa por depósito, centro de custo só se for o mesmo, origem no texto da linha');
 }
 
 async function api() {
@@ -116,8 +125,41 @@ async function api() {
     assert.strictEqual(again.status, 400);
     ok('pedido consolidado: 1 pedido, 3 linhas com vínculo à solicitação, preço do comprador, solicitações baixadas');
 
+    // Linha única por item (tenant demo: lineMode "choose")
+    assert.strictEqual(after.options.lineMode, 'choose');
+    const gm = after.groups.find((x) => x.itemCode === 'MP-0001');
+    const merged = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0001', dueDate: day(10), mode: 'merged',
+      lines: gm.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, unitPrice: 18.5 })) }, buy);
+    assert.strictEqual(merged.status, 201, JSON.stringify(merged.json));
+    assert.deepStrictEqual([merged.json.mode, merged.json.docLines, merged.json.closeErrors], ['merged', 1, []]);
+    const poM = (await call('GET', `/api/m/compras/docs/po/${merged.json.source}/${merged.json.entry}`, null, buy)).json;
+    assert.deepStrictEqual([poM.lines.length, poM.lines[0].quantity, poM.lines[0].baseEntry, /Solic\./.test(poM.lines[0].freeText)], [1, gm.quantity, null, true]);
+    const afterM = (await call('GET', '/api/m/compras/consolidation', null, buy)).json;
+    assert.ok(!afterM.groups.some((x) => x.itemCode === 'MP-0001'), 'portal encerrou as solicitações de origem');
+    ok(`linha única por item: 1 linha de ${gm.quantity} ${gm.uom} no pedido e as ${gm.requests} solicitações encerradas pelo portal`);
+
+    // Linha única acima da alçada: fica em aprovação, solicitações reservadas até o pedido ser gerado
+    const apr = await login('aprovador');
+    const gb = afterM.groups.find((x) => x.itemCode === 'MC-0100');
+    const big = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0002', dueDate: day(10), mode: 'merged',
+      lines: gb.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, unitPrice: 80 })) }, buy);
+    assert.strictEqual(big.json.source, 'draft', JSON.stringify(big.json));
+    let deskR = (await call('GET', '/api/m/compras/consolidation', null, buy)).json.groups.find((x) => x.key === gb.key);
+    assert.deepStrictEqual([deskR.inOrderLines, deskR.freeLines], [gb.lines.length, 0]);
+    const dup = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0002', dueDate: day(10),
+      lines: [{ prEntry: gb.lines[0].prEntry, prLine: gb.lines[0].prLine, unitPrice: 1 }] }, buy);
+    assert.ok(dup.status === 400 && /pedido em aprovação/.test(dup.json.error));
+    const pend = (await call('GET', '/api/m/compras/approvals', null, apr)).json.find((a) => a.draftEntry === big.json.entry || a.entry === big.json.entry);
+    assert.ok(pend, 'pedido em aprovação');
+    assert.strictEqual((await call('POST', `/api/m/compras/approvals/${pend.approvalCode}/decision`, { approve: true }, apr)).status, 200);
+    const fin = await call('POST', `/api/m/compras/docs/po/draft/${big.json.entry}/finalize`, {}, buy);
+    assert.strictEqual(fin.status, 200, JSON.stringify(fin.json));
+    deskR = (await call('GET', '/api/m/compras/consolidation', null, buy)).json.groups.find((x) => x.key === gb.key);
+    assert.ok(!deskR, 'solicitações encerradas quando o rascunho virou pedido');
+    ok('linha única em aprovação: solicitações reservadas (sem pedido em dobro) e encerradas quando o pedido é gerado');
+
     // Linha em cotação ativa não vai para pedido direto
-    const g2 = after.groups.find((x) => x.consolidable);
+    const g2 = (await call('GET', '/api/m/compras/consolidation', null, buy)).json.groups.find((x) => x.consolidable);
     const rfq = await call('POST', '/api/m/compras/rfq', { title: 'teste', deadline: day(5),
       lines: [{ ...g2.lines[0], itemCode: g2.itemCode, itemName: g2.itemName }], suppliers: [{ cardCode: 'F0002' }] }, buy);
     assert.strictEqual(rfq.status, 201, JSON.stringify(rfq.json));
@@ -164,6 +206,12 @@ function slShape() {
       assert.deepStrictEqual(body.DocumentLines[0], { BaseType: 1470000113, BaseEntry: 40, BaseLine: 1, Quantity: 5, ShipDate: undefined, UnitPrice: 9.9 });
       assert.strictEqual(body.DocumentLines[1].BaseEntry, 41);
       ok('Service Layer: um pedido com linhas copiadas de várias solicitações (BaseType 1470000113) e preço informado');
+
+      await proc.closeRequestLines({ id: 't' }, {}, 40, [0, 1], { all: true });
+      await proc.closeRequestLines({ id: 't' }, {}, 41, [2]);
+      assert.ok(calls.some((c) => c.method === 'POST' && c.p === '/PurchaseRequests(40)/Close'));
+      assert.deepStrictEqual(calls.find((c) => c.method === 'PATCH' && c.p === '/PurchaseRequests(41)').body, { DocumentLines: [{ LineNum: 2, LineStatus: 'bost_Close' }] });
+      ok('linha única: solicitação inteira atendida = Close nativo; parte das linhas = PATCH LineStatus bost_Close');
 
       const h = await proc.itemPriceHistory({ id: 't' }, {}, { since: '2026-01-01' });
       assert.deepStrictEqual([h.mode, h.rows.length, h.rows[0].price, h.rows[0].date], ['odata', 1, 3.5, '2026-11-03']);

@@ -73,6 +73,7 @@
                     <ObjectIdentifier title="{cons>itemName}" text="{cons>itemCode}{= ${cons>branchName} ? ' · ' + ${cons>branchName} : '' }" />
                     <ObjectStatus text="{cons>requestsText}" icon="{= ${cons>consolidable} ? 'sap-icon://combine' : '' }" state="{= ${cons>consolidable} ? 'Success' : 'None' }" />
                     <ObjectStatus text="{cons>inRfqText}" state="Information" icon="sap-icon://compare" visible="{= ${cons>inRfqLines} > 0 }" />
+                    <ObjectStatus text="{cons>inOrderText}" state="Warning" icon="sap-icon://pending" visible="{= ${cons>inOrderLines} > 0 }" />
                   </VBox>
                   <VBox alignItems="End">
                     <ObjectNumber number="{path: 'cons>quantity', formatter: '.fmtQty'}" unit="{cons>uom}" emphasized="true" />

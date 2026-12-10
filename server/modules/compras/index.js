@@ -17,6 +17,7 @@ const dashboard = require('./dashboard');
 const ordersCache = require('./ordersCache');
 const relations = require('./relations');
 const consolidation = require('./consolidation');
+const store = require('../../core/store');
 
 const adapter = (mock) => (mock ? require('./mock') : { ...require('./sl'), ...require('./sl-procure'), ...require('./sl-relations') });
 const KIND_OK = ['pr', 'pq', 'po', 'gr'];
@@ -325,6 +326,7 @@ module.exports = {
       const out = await b1.finalizeDraft(req.tenant, req.session.ctx, entry);
       audit(req, `${draft.kind.toUpperCase()}_FINALIZE`, { draftEntry: entry });
       notify.generated(req, b1, entry);
+      if (draft.kind === 'po') await reconcilePending(req).catch((e) => console.error('[compras] baixa das solicitações do pedido consolidado falhou:', e.message));
       res.json(out);
     }));
 
@@ -364,10 +366,57 @@ module.exports = {
       const since = new Date(Date.now() - months * 30.5 * 864e5).toISOString().slice(0, 10);
       return cached(key, 600000, () => (b1.itemPriceHistory ? b1.itemPriceHistory(req.tenant, req.session.ctx, { since }) : { mode: 'none', rows: [] }));
     };
+    // Pedido em "linha única por item" retido para aprovação: as solicitações só são baixadas quando o
+    // rascunho virar pedido. Enquanto isso as linhas ficam reservadas (data/consolidation/<empresa>/<rascunho>.json).
+    const CONS = 'consolidation';
+    async function closeSources(req, sources) {
+      const open = await b1.openRequestLines(req.tenant, req.session.ctx, {});
+      const errors = [];
+      const byPr = new Map();
+      sources.forEach((x) => { if (!byPr.has(x.prEntry)) byPr.set(x.prEntry, []); byPr.get(x.prEntry).push(Number(x.prLine)); });
+      for (const [prEntry, lineNums] of byPr) {
+        const stillOpen = open.filter((l) => Number(l.prEntry) === Number(prEntry)).map((l) => Number(l.prLine));
+        const toClose = lineNums.filter((n) => stillOpen.includes(n));
+        if (!toClose.length) continue;
+        const all = stillOpen.every((n) => toClose.includes(n));
+        try {
+          await b1.closeRequestLines(req.tenant, req.session.ctx, prEntry, toClose, { all });
+        } catch (e) {
+          const num = (sources.find((x) => Number(x.prEntry) === Number(prEntry)) || {}).prDocNum || prEntry;
+          errors.push(`Solicitação ${num}: não foi possível baixar no SAP (${e.message}). Encerre a linha manualmente.`);
+        }
+      }
+      return errors;
+    }
+    async function reconcilePending(req) {
+      const pend = store.list(CONS, req.tenant.id).filter((x) => x.status === 'PENDING');
+      for (const rec of pend) {
+        let st = null;
+        try { st = (await b1.getRequest(req.tenant, req.session.ctx, 'draft', rec.draftEntry, 'po')).status; } catch (e) { if (e.status === 404) st = 'CANCELLED'; }
+        if (st === 'GENERATED') {
+          rec.closeErrors = await closeSources(req, rec.sources);
+          rec.status = 'DONE';
+        } else if (['REJECTED', 'CANCELLED'].includes(st)) {
+          rec.status = 'DROPPED';
+        } else continue;
+        rec.updatedAt = new Date().toISOString();
+        store.put(CONS, req.tenant.id, rec.draftEntry, rec);
+        audit(req, rec.status === 'DONE' ? 'PO_CONSOLIDATE_CLOSE_PR' : 'PO_CONSOLIDATE_RELEASE_PR', { draftEntry: rec.draftEntry, sources: rec.sources.length, errors: rec.closeErrors });
+      }
+      const reserved = new Map();
+      store.list(CONS, req.tenant.id).filter((x) => x.status === 'PENDING')
+        .forEach((x) => x.sources.forEach((l) => reserved.set(`${l.prEntry}:${l.prLine}`, x.draftEntry)));
+      return reserved;
+    }
+    const openWithReservations = async (req, branch) => {
+      const reserved = await reconcilePending(req);
+      return (await rfq.sources(req, branch)).map((l) => ({ ...l, inOrder: reserved.get(`${l.prEntry}:${l.prLine}`) || null }));
+    };
+
     r.get('/consolidation', buyerOnly, wrap(async (req, res) => {
       const branch = req.query.branch && /^\d+$/.test(String(req.query.branch)) ? Number(req.query.branch) : null;
       // Em sequência: a sessão do Service Layer atende uma chamada por vez
-      const lines = await rfq.sources(req, branch);
+      const lines = await openWithReservations(req, branch);
       const prices = await priceHistory(req, req.query.refresh === '1').catch((e) => {
         console.error('[compras] histórico de preços falhou:', e.message);
         return { mode: 'error', rows: [] };
@@ -378,22 +427,36 @@ module.exports = {
     }));
     r.post('/consolidation/order', buyerOnly, wrap(async (req, res) => {
       const p = req.body || {};
-      const open = await rfq.sources(req, null);
-      const v = consolidation.validateOrder(p, open);
-      const quoting = v.lines.filter((l) => l.inRfq);
-      quoting.forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está na cotação nº ${l.inRfq}: gere o pedido pela cotação`));
+      const opt = consolidationOptions(req.tenant);
+      const lineMode = consolidation.LINE_MODES.includes(opt.lineMode) ? opt.lineMode : 'linked';
+      const mode = lineMode === 'choose' ? (p.mode === 'merged' ? 'merged' : 'linked') : lineMode;
+      const open = await openWithReservations(req, null);
+      const v = consolidation.validateOrder({ ...p, mode }, open);
+      v.lines.filter((l) => l.inRfq).forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está na cotação nº ${l.inRfq}: gere o pedido pela cotação`));
+      v.lines.filter((l) => l.inOrder).forEach((l) => v.errors.push(`${l.itemName || l.itemCode} (solicitação ${l.prDocNum}) já está no pedido em aprovação (rascunho ${l.inOrder})`));
       if (v.errors.length) return res.status(400).json({ error: v.errors.join('; '), errors: v.errors });
       const nums = [...new Set(v.lines.map((l) => l.prDocNum))].sort((a, b) => a - b);
-      const comments = String(p.comments || '').trim() || `Pedido consolidado (Portal) - Solicitações ${nums.join(', ')}`.slice(0, 254);
+      const comments = (String(p.comments || '').trim() || `Pedido consolidado (Portal) - Solicitações ${nums.join(', ')}`).slice(0, 254);
+      const docLines = mode === 'merged'
+        ? consolidation.mergeLines(v.lines, p.dueDate).map(({ sources, ...l }) => l)
+        : v.lines.map((l) => ({ baseKind: 'pr', baseEntry: l.prEntry, baseLine: l.prLine, quantity: l.quantity, unitPrice: l.unitPrice,
+          shipDate: l.shipDate || p.dueDate }));
       const result = await b1.createPurchaseOrder(req.tenant, req.session.ctx, req.session.user, {
         cardCode: String(p.cardCode), branch: v.branch, dueDate: p.dueDate, numAtCard: String(p.numAtCard || '').slice(0, 100) || undefined,
-        comments: comments.slice(0, 254),
-        lines: v.lines.map((l) => ({ baseKind: 'pr', baseEntry: l.prEntry, baseLine: l.prLine, quantity: l.quantity, unitPrice: l.unitPrice,
-          shipDate: l.shipDate || p.dueDate }))
+        comments, lines: docLines
       });
-      audit(req, 'PO_CONSOLIDATE', { ...result, cardCode: p.cardCode, requests: nums, lines: v.lines.length });
+      // Linha única: sem vínculo de base, o portal baixa as solicitações (já, ou quando o rascunho for aprovado e gerado)
+      let closeErrors = [];
+      const sources = v.lines.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, prDocNum: l.prDocNum }));
+      if (mode === 'merged' && result.source === 'draft') {
+        store.put(CONS, req.tenant.id, result.entry, { draftEntry: result.entry, status: 'PENDING', sources, createdAt: new Date().toISOString(),
+          createdBy: req.session.user.userCode });
+      } else if (mode === 'merged') {
+        closeErrors = await closeSources(req, sources);
+      }
+      audit(req, 'PO_CONSOLIDATE', { ...result, mode, cardCode: p.cardCode, requests: nums, lines: v.lines.length, docLines: docLines.length, closeErrors });
       if (result.source === 'draft') notify.approvalRequested(req, b1, result.entry);
-      res.status(201).json({ ...result, requests: nums, lines: v.lines.length });
+      res.status(201).json({ ...result, mode, requests: nums, lines: v.lines.length, docLines: docLines.length, closeErrors });
     }));
 
     // ---------- Recebimento de mercadorias ----------

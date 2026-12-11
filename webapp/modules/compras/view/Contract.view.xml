@@ -1,54 +1,108 @@
-<mvc:View controllerName="portal.b1.modules.compras.controller.Contract"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-  <Page title="{parts: [{value: 'contractTitle'}, 'ag>/agreementNo'], formatter: '.formatter.txt'}" showNavButton="true" navButtonPress=".onNavBack">
-    <content>
-      <ObjectHeader title="{ag>/description}" responsive="true" backgroundDesign="Transparent"
-        number="{path: 'ag>/usedAmount', formatter: '.formatter.money'}" numberUnit="{i18n>contractUsedAmount}">
-        <statuses>
-          <ObjectStatus text="{parts: [{value: 'agSt_'}, 'ag>/status'], formatter: '.formatter.prefixed'}" state="{path: 'ag>/status', formatter: '.formatter.agState'}" />
-          <ObjectStatus title="{i18n>contractConsumption}" text="{path: 'ag>/consumption', formatter: '.formatter.pct'}"
-            state="{path: 'ag>/consumption', formatter: '.formatter.consumptionState'}" />
-        </statuses>
-        <ObjectAttribute title="{i18n>supplier}" text="{ag>/cardCode} - {ag>/cardName}" />
-        <ObjectAttribute title="{i18n>contractValidity}" text="{parts: ['ag>/startDate', 'ag>/endDate'], formatter: '.formatter.period'}" />
-        <ObjectAttribute title="{i18n>contractPlannedAmount}" text="{path: 'ag>/plannedAmount', formatter: '.formatter.money'}" />
-        <ObjectAttribute title="{i18n>contractMethod}" text="{= ${ag>/method} === 'monetary' ? ${i18n>contractMonetary} : ${i18n>contractByItem} }" />
-        <ObjectAttribute title="{i18n>remarks}" text="{ag>/remarks}" visible="{= !!${ag>/remarks} }" />
-      </ObjectHeader>
-      <Table items="{ag>/lines}" headerText="{i18n>items}" class="sapUiResponsiveContentPadding">
-        <columns>
-          <Column><Text text="{i18n>item}" /></Column>
-          <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" visible="{= ${ag>/method} !== 'monetary' }"><Text text="{i18n>orderPrice}" /></Column>
-          <Column hAlign="End" visible="{= ${ag>/method} !== 'monetary' }"><Text text="{i18n>contractPlannedQty}" /></Column>
-          <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" visible="{= ${ag>/method} !== 'monetary' }"><Text text="{i18n>contractUsedQty}" /></Column>
-          <Column hAlign="End" visible="{= ${ag>/method} !== 'monetary' }"><Text text="{i18n>contractOpenQty}" /></Column>
-          <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>contractPlannedAmount}" /></Column>
-          <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>contractUsedAmount}" /></Column>
-        </columns>
-        <items>
-          <ColumnListItem>
-            <ObjectIdentifier title="{ag>itemCode}" text="{ag>itemName}" />
-            <ObjectNumber number="{path: 'ag>unitPrice', formatter: '.formatter.money'}" />
-            <ObjectNumber number="{ag>plannedQty}" unit="{ag>uom}" />
-            <ObjectNumber number="{ag>usedQty}" unit="{ag>uom}" />
-            <ObjectNumber number="{ag>openQty}" unit="{ag>uom}" state="{= ${ag>openQty} > 0 ? 'Success' : 'Error' }" emphasized="true" />
-            <ObjectNumber number="{path: 'ag>plannedAmount', formatter: '.formatter.money'}" />
-            <ObjectNumber number="{path: 'ag>usedAmount', formatter: '.formatter.money'}" />
-          </ColumnListItem>
-        </items>
-      </Table>
-    </content>
-    <footer>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:dp="sap.f" controllerName="portal.b1.modules.compras.controller.Contract">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true" showFooter="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{parts: [{value: 'contractTitle'}, 'ag>/agreementNo'], formatter: '.formatter.txt'}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{parts: [{value: 'contractTitle'}, 'ag>/agreementNo'], formatter: '.formatter.txt'}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <HBox class="pbDpObjectRow" alignItems="Center" justifyContent="SpaceBetween">
+            <VBox class="pbDpMeta">
+              <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+              <Text text="{ag>/description}" class="pbDpObject"/>
+              <HBox alignItems="Center" wrap="Wrap" class="pbDpMetaLine">
+                <ObjectStatus inverted="true" class="pbDpMetaStatus" text="{parts: [{value: 'agSt_'}, 'ag>/status'], formatter: '.formatter.prefixed'}" state="{path: 'ag>/status', formatter: '.formatter.agState'}" />
+                <ObjectStatus inverted="true" class="pbDpMetaStatus" title="{i18n>contractConsumption}" text="{path: 'ag>/consumption', formatter: '.formatter.pct'}" state="{path: 'ag>/consumption', formatter: '.formatter.consumptionState'}" />
+              </HBox>
+            </VBox>
+            <VBox class="pbTitleCard" alignItems="End">
+              <Text text="{i18n>contractUsedAmount}" class="pbTitleCardLabel"/>
+              <Text text="{path: 'ag>/usedAmount', formatter: '.formatter.money'}" class="pbTitleCardValue"/>
+            </VBox>
+          </HBox>
+        </dp:expandedContent>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:content>
+      <VBox class="pbDpContent" renderType="Bare">
+        <FlexBox wrap="Wrap" class="pb-facts" renderType="Bare">
+          <VBox class="pb-fact" renderType="Bare">
+            <Label text="{i18n>supplier}" class="pb-fact-label"/>
+            <Text text="{ag>/cardCode} - {ag>/cardName}" class="pb-fact-value"/>
+          </VBox>
+          <VBox class="pb-fact" renderType="Bare">
+            <Label text="{i18n>contractValidity}" class="pb-fact-label"/>
+            <Text text="{parts: ['ag>/startDate', 'ag>/endDate'], formatter: '.formatter.period'}" class="pb-fact-value"/>
+          </VBox>
+          <VBox class="pb-fact" renderType="Bare">
+            <Label text="{i18n>contractPlannedAmount}" class="pb-fact-label"/>
+            <Text text="{path: 'ag>/plannedAmount', formatter: '.formatter.money'}" class="pb-fact-value"/>
+          </VBox>
+          <VBox class="pb-fact" renderType="Bare">
+            <Label text="{i18n>contractMethod}" class="pb-fact-label"/>
+            <Text text="{= ${ag>/method} === 'monetary' ? ${i18n>contractMonetary} : ${i18n>contractByItem} }" class="pb-fact-value"/>
+          </VBox>
+          <VBox class="pb-fact" renderType="Bare" visible="{= !!${ag>/remarks} }">
+            <Label text="{i18n>remarks}" class="pb-fact-label"/>
+            <Text text="{ag>/remarks}" class="pb-fact-value"/>
+          </VBox>
+        </FlexBox>
+        <Table items="{ag>/lines}" headerText="{i18n>items}" class="sapUiResponsiveContentPadding">
+          <columns>
+            <Column>
+              <Text text="{i18n>item}"/>
+            </Column>
+            <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" visible="{= ${ag>/method} !== 'monetary' }">
+              <Text text="{i18n>orderPrice}"/>
+            </Column>
+            <Column hAlign="End" visible="{= ${ag>/method} !== 'monetary' }">
+              <Text text="{i18n>contractPlannedQty}"/>
+            </Column>
+            <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true" visible="{= ${ag>/method} !== 'monetary' }">
+              <Text text="{i18n>contractUsedQty}"/>
+            </Column>
+            <Column hAlign="End" visible="{= ${ag>/method} !== 'monetary' }">
+              <Text text="{i18n>contractOpenQty}"/>
+            </Column>
+            <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true">
+              <Text text="{i18n>contractPlannedAmount}"/>
+            </Column>
+            <Column hAlign="End" minScreenWidth="Tablet" demandPopin="true">
+              <Text text="{i18n>contractUsedAmount}"/>
+            </Column>
+          </columns>
+          <items>
+            <ColumnListItem>
+              <ObjectIdentifier title="{ag>itemCode}" text="{ag>itemName}"/>
+              <ObjectNumber number="{path: 'ag>unitPrice', formatter: '.formatter.money'}"/>
+              <ObjectNumber number="{ag>plannedQty}" unit="{ag>uom}"/>
+              <ObjectNumber number="{ag>usedQty}" unit="{ag>uom}"/>
+              <ObjectNumber number="{ag>openQty}" unit="{ag>uom}" state="{= ${ag>openQty} > 0 ? 'Success' : 'Error' }" emphasized="true"/>
+              <ObjectNumber number="{path: 'ag>plannedAmount', formatter: '.formatter.money'}"/>
+              <ObjectNumber number="{path: 'ag>usedAmount', formatter: '.formatter.money'}"/>
+            </ColumnListItem>
+          </items>
+        </Table>
+      </VBox>
+    </dp:content>
+    <dp:footer>
       <OverflowToolbar>
-        <Button text="{i18n>contractTerminate}" icon="sap-icon://locked" press=".onStatus('TERMINATED')"
-          visible="{= ${ag>/status} === 'ACTIVE' || ${ag>/status} === 'ONHOLD' }" />
-        <ToolbarSpacer />
-        <Button text="{i18n>contractHold}" icon="sap-icon://pause" press=".onStatus('ONHOLD')" visible="{= ${ag>/status} === 'ACTIVE' }" />
-        <Button text="{i18n>contractActivate}" icon="sap-icon://accept" press=".onStatus('ACTIVE')"
-          visible="{= ${ag>/status} === 'ONHOLD' || ${ag>/status} === 'DRAFT' }" />
-        <Button text="{i18n>contractNewOrder}" type="Emphasized" icon="sap-icon://sales-order" press=".onNewOrder"
-          visible="{= ${ag>/status} === 'ACTIVE' }" />
+        <Button text="{i18n>contractTerminate}" icon="sap-icon://locked" press=".onStatus('TERMINATED')" visible="{= ${ag>/status} === 'ACTIVE' || ${ag>/status} === 'ONHOLD' }"/>
+        <ToolbarSpacer/>
+        <Button text="{i18n>contractHold}" icon="sap-icon://pause" press=".onStatus('ONHOLD')" visible="{= ${ag>/status} === 'ACTIVE' }"/>
+        <Button text="{i18n>contractActivate}" icon="sap-icon://accept" press=".onStatus('ACTIVE')" visible="{= ${ag>/status} === 'ONHOLD' || ${ag>/status} === 'DRAFT' }"/>
+        <Button text="{i18n>contractNewOrder}" type="Emphasized" icon="sap-icon://sales-order" press=".onNewOrder" visible="{= ${ag>/status} === 'ACTIVE' }"/>
       </OverflowToolbar>
-    </footer>
-  </Page>
+    </dp:footer>
+  </dp:DynamicPage>
 </mvc:View>

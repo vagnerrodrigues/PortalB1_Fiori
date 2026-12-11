@@ -1,33 +1,67 @@
-<mvc:View controllerName="portal.b1.modules.compras.controller.Orders"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-  <Page title="{i18n>ordersTitle}" showNavButton="true" navButtonPress=".onNavBack">
-    <headerContent>
-      <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh" />
-      <Button icon="sap-icon://add" text="{i18n>orderNew}" type="Emphasized" press=".onNew" />
-    </headerContent>
-    <subHeader>
-      <OverflowToolbar>
-        <SegmentedButton selectedKey="{view>/status}" selectionChange=".onRefresh">
-          <items>
-            <SegmentedButtonItem key="open" text="{i18n>open}" />
-            <SegmentedButtonItem key="closed" text="{i18n>closed}" />
-            <SegmentedButtonItem key="all" text="{i18n>all}" />
-          </items>
-        </SegmentedButton>
-        <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>search}" />
-      </OverflowToolbar>
-    </subHeader>
-    <List id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
-      <ObjectListItem title="{parts: ['list>kind', 'list>source', 'list>docNum', 'list>entry'], formatter: '.formatter.kindTitle'}"
-        type="Navigation" press=".onOpen" number="{path: 'list>total', formatter: '.formatter.money'}">
-        <firstStatus>
-          <ObjectStatus text="{parts: ['list>kind', 'list>status'], formatter: '.formatter.docStatusText'}"
-            state="{path: 'list>status', formatter: '.formatter.statusState'}" />
-        </firstStatus>
-        <ObjectAttribute text="{list>cardCode} - {list>cardName}" />
-        <ObjectAttribute text="{i18n>docDate}: {path: 'list>docDate', formatter: '.formatter.date'} · {i18n>dueDate}: {path: 'list>dueDate', formatter: '.formatter.date'}" />
-        <ObjectAttribute text="{list>comments}" visible="{= !!${list>comments}}" />
-      </ObjectListItem>
-    </List>
-  </Page>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:dp="sap.f" controllerName="portal.b1.modules.compras.controller.Orders">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{i18n>ordersTitle}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{i18n>ordersTitle}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+        <dp:actions>
+          <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh"/>
+          <Button icon="sap-icon://add" text="{i18n>orderNew}" type="Emphasized" press=".onNew"/>
+        </dp:actions>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:header>
+      <dp:DynamicPageHeader pinnable="false" class="pbDpFilters">
+        <OverflowToolbar>
+          <SegmentedButton selectedKey="{view>/status}" selectionChange=".onRefresh">
+            <items>
+              <SegmentedButtonItem key="open" text="{i18n>open}"/>
+              <SegmentedButtonItem key="closed" text="{i18n>closed}"/>
+              <SegmentedButtonItem key="all" text="{i18n>all}"/>
+            </items>
+          </SegmentedButton>
+          <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>search}"/>
+        </OverflowToolbar>
+      </dp:DynamicPageHeader>
+    </dp:header>
+        <dp:content>
+      <Table id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30" sticky="ColumnHeaders" class="pbTable">
+        <columns>
+          <Column width="13rem"><Text text="{i18n>colDocument}"/></Column>
+          <Column ><Text text="{i18n>supplier}"/></Column>
+          <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>docDate}"/></Column>
+          <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>dueDate}"/></Column>
+          <Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colStatus}"/></Column>
+          <Column width="9rem" hAlign="End"><Text text="{i18n>colTotal}"/></Column>
+        </columns>
+        <items>
+          <ColumnListItem type="Navigation" press=".onOpen">
+            <VBox>
+              <Text text="{parts: ['list>kind', 'list>source', 'list>docNum', 'list>entry'], formatter: '.formatter.kindTitle'}" class="pbCellStrong"/>
+              <Text text="{list>comments}" visible="{= !!${list>comments}}" maxLines="1" class="pbCellNote"/>
+            </VBox>
+            <ObjectIdentifier title="{list>cardName}" text="{list>cardCode}"/>
+            <Text text="{path: 'list>docDate', formatter: '.formatter.date'}"/>
+            <Text text="{path: 'list>dueDate', formatter: '.formatter.date'}"/>
+            <ObjectStatus text="{parts: ['list>kind', 'list>status'], formatter: '.formatter.docStatusText'}" state="{path: 'list>status', formatter: '.formatter.statusState'}"/>
+            <ObjectNumber number="{path: 'list>total', formatter: '.formatter.money'}" emphasized="true"/>
+          </ColumnListItem>
+        </items>
+      </Table>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

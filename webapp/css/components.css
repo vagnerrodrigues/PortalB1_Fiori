@@ -1,0 +1,190 @@
+/* =====================================================================
+   Portal B1 — Design System · componentes das páginas
+   ---------------------------------------------------------------------
+   Camada única que dá às telas do portal o mesmo padrão Fiori/Horizon:
+   página = sap.f.DynamicPage com a classe "pbDp" (ver to_dynamic e as views).
+
+     .pbDp              página padrão (cabeçalho, filtros, conteúdo, rodapé)
+     .pbDpHeading       voltar + título        .pbDpSub   descrição da página
+     .pbDpCrumbs        breadcrumbs            .pbDpFilters  filtros/abas do cabeçalho
+     .pbDpContent       pilha do conteúdo (cartões com espaçamento regular)
+     .pbSection         título de seção dentro de um cartão
+     .pb-stats / .pb-stat  cartões de indicador (cabeçalho de detalhe)
+     .pbStatus*         selo de status (pílula)
+
+   Regras:
+   - Cores, espaço, raio e sombra só por tokens (tokens.css).
+   - Seletores .sap* aqui só para dar a aparência de cartão/tabela aos controles
+     UI5 dentro de .pbDp; nunca soltos (não vazam para diálogos ou para o shell).
+   ===================================================================== */
+
+/* ---------- Página ---------- */
+.pbDp.sapFDynamicPage { background: var(--pb-bg); }
+.pbDp .sapFDynamicPageTitle { background: var(--pb-surface); box-shadow: none; border-bottom: 1px solid var(--pb-border); }
+.pbDp .sapFDynamicPageTitleWrapper { padding-top: var(--pb-s3); padding-bottom: var(--pb-s3); }
+.pbDpHeading { gap: var(--pb-s2); min-width: 0; }
+.pbDpTitle.sapMTitle { font-size: var(--pb-fs-2xl); font-weight: 700; line-height: 1.25; color: var(--pb-text); letter-spacing: -0.01em; }
+.pbDpSub.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-sm); margin-top: var(--pb-s1); }
+.pbDpBack.sapMBtn .sapMBtnInner { width: 2rem; min-width: 2rem; height: 2rem; border-radius: var(--pb-r-pill); border: 1px solid var(--pb-border); background: var(--pb-surface); }
+.pbDpBack.sapMBtn:hover .sapMBtnInner { background: var(--pb-surface-2); border-color: var(--pb-border-strong); }
+.pbDpBack.sapMBtn .sapMBtnIcon { color: var(--pb-text); font-size: var(--pb-fs-sm); }
+.pbDpCrumbs.sapMBreadcrumbs { margin-bottom: var(--pb-s1); }
+.pbDpCrumbs .sapMLnk, .pbDpCrumbs .sapMBreadcrumbsCurrentLocation { font-size: var(--pb-fs-sm); }
+.pbDpCrumbs .sapMLnk { color: var(--pb-text-2); }
+.pbDpCrumbs .sapMLnk:hover { color: var(--pb-primary); }
+.pbDpCrumbs .sapMBreadcrumbsCurrentLocation .sapMText { color: var(--pb-text); font-weight: 600; }
+
+/* Filtros/abas no cabeçalho: faixa limpa, sem caixa */
+.pbDp .sapFDynamicPageHeader { background: var(--pb-surface); border-bottom: 1px solid var(--pb-border); box-shadow: none; }
+.pbDp .sapFDynamicPageHeaderContent { padding-top: var(--pb-s2); padding-bottom: var(--pb-s2); }
+.pbDpFilters .sapMTB { background: transparent; border: 0; padding: 0; height: auto; min-height: 2.5rem; }
+.pbDpFilters .sapMTB .sapMSF { max-width: 32rem; }
+
+/* Conteúdo */
+.pbDp .sapFDynamicPageContentWrapper { background: var(--pb-bg); }
+.pbDp .sapFDynamicPageContent { padding: var(--pb-s5) var(--pb-s8) var(--pb-s8); }
+.pbDpContent { display: flex; flex-direction: column; gap: var(--pb-s4); }
+.pbDpContent > .sapUiHiddenPlaceholder { display: none; }
+@media (max-width: 1024px) { .pbDp .sapFDynamicPageContent { padding: var(--pb-s4); } }
+@media (max-width: 600px) { .pbDp .sapFDynamicPageContent { padding: var(--pb-s3) var(--pb-s2); } }
+
+/* ---------- Cartão: listas, tabelas, formulários, painéis e abas do conteúdo ---------- */
+.pbDp .sapFDynamicPageContent > .sapMList,
+.pbDpContent > .sapMList,
+.pbDpContent > .sapUiForm,
+.pbDp .sapFDynamicPageContent > .sapUiForm,
+.pbDpContent > .sapMPanel,
+.pbDp .sapFDynamicPageContent > .sapMITB > .sapMITBContent > .sapMList,
+.pbDpContent > .sapMITB > .sapMITBContent > .sapMList,
+.pbCard {
+  background: var(--pb-surface); border: 1px solid var(--pb-border); border-radius: var(--pb-r-lg);
+  box-shadow: var(--pb-shadow-1); overflow: hidden; box-sizing: border-box;
+}
+.pbDpContent > .sapMList, .pbDpContent > .sapUiForm, .pbDpContent > .sapMPanel { margin: 0 !important; }
+.pbDp .sapMList .sapMListUl, .pbDp .sapMList .sapMListItems { background: transparent; }
+.pbDp .sapMList .sapMListNoData { padding: var(--pb-s8) var(--pb-s4); color: var(--pb-text-2); }
+.pbDp .sapMList > .sapMListHdrTBar, .pbDp .sapMList .sapMListInfoTBar { background: var(--pb-surface); border-bottom: 1px solid var(--pb-border); padding: 0 var(--pb-s4); }
+.pbDp .sapMListHdrTBar .sapMTitle, .pbSection.sapMTitle { font-size: var(--pb-fs-lg); font-weight: 700; color: var(--pb-text); }
+
+/* Formulários: seções com título e respiro */
+.pbDp .sapUiForm { padding: var(--pb-s4) var(--pb-s5) var(--pb-s5); }
+.pbDp .sapUiForm .sapUiFormTitle, .pbDp .sapUiForm .sapUiFormTitleH4 { border-bottom: 0; padding-left: 0; }
+.pbDp .sapUiForm .sapUiFormTitle .sapMTitle { font-size: var(--pb-fs-lg); font-weight: 700; color: var(--pb-text); }
+.pbDp .sapUiForm .sapMLabel { color: var(--pb-text-2); font-weight: 600; }
+.pbDp .sapUiFormResGridCont + .sapUiFormResGridCont { margin-top: var(--pb-s4); }
+
+/* Painéis */
+.pbDp .sapMPanel > .sapMPanelHeadingDiv .sapMPanelHdr, .pbDp .sapMPanel .sapMPanelWrappingDiv { background: var(--pb-surface); border-bottom: 1px solid var(--pb-border); }
+.pbDp .sapMPanel .sapMPanelHdr, .pbDp .sapMPanel .sapMPanelWrappingDiv .sapMTitle { color: var(--pb-text); font-weight: 700; }
+.pbDp .sapMPanel > .sapMPanelContent { background: var(--pb-surface); border-bottom: 0; }
+
+/* ---------- Tabelas ---------- */
+.pbDp .sapMListTbl .sapMListTblHeader, .pbDp .sapMListTbl .sapMListTblHeaderCell { background: var(--pb-surface-2); }
+.pbDp .sapMListTbl .sapMListTblHeaderCell, .pbDp .sapMListTbl .sapMListTblHeaderCell .sapMText, .pbDp .sapMListTbl .sapMListTblHeaderCell .sapMLabel {
+  color: var(--pb-text-2); font-size: var(--pb-fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.pbDp .sapMListTbl .sapMListTblCell { padding-top: var(--pb-s2); padding-bottom: var(--pb-s2); vertical-align: middle; }
+.pbDp .sapMListTbl .sapMLIB { border-bottom-color: var(--pb-border); }
+.pbDp .sapMListTbl .sapMLIB:last-child { border-bottom: 0; }
+.pbDp .sapMLIB.sapMLIBActionable:hover, .pbDp .sapMLIBHoverable:hover { background: var(--pb-surface-2); }
+.pbDp .sapMListTbl .sapMObjectIdentifierTitle { font-weight: 700; }
+.pbDp .sapMListTbl .sapMObjectNumberText { font-weight: 700; color: var(--pb-text); }
+
+/* Lista de objetos (enquanto houver ObjectListItem): mais compacta e hierarquizada */
+.pbDp .sapMObjLItem { padding: var(--pb-s3) var(--pb-s5) !important; }
+.pbDp .sapMObjLItem .sapMObjLTitle { color: var(--pb-text); font-weight: 700; font-size: var(--pb-fs-md); }
+.pbDp .sapMObjLItem .sapMObjLNumber .sapMObjectNumberText { color: var(--pb-text); font-weight: 700; font-size: var(--pb-fs-lg); }
+.pbDp .sapMObjLItem .sapMObjAttrText, .pbDp .sapMObjLItem .sapMObjectAttributeText { color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+
+/* ---------- Status como pílula ---------- */
+.pbDp .sapMObjStatus.sapMObjStatusSuccess, .pbDp .sapMObjStatus.sapMObjStatusWarning, .pbDp .sapMObjStatus.sapMObjStatusError, .pbDp .sapMObjStatus.sapMObjStatusInformation {
+  display: inline-flex; align-items: center; padding: 0.0625rem 0.5rem; border-radius: var(--pb-r-pill); }
+.pbDp .sapMObjStatus.sapMObjStatusSuccess { background: var(--pb-positive-soft); }
+.pbDp .sapMObjStatus.sapMObjStatusWarning { background: var(--pb-warning-soft); }
+.pbDp .sapMObjStatus.sapMObjStatusError { background: var(--pb-critical-soft); }
+.pbDp .sapMObjStatus.sapMObjStatusInformation { background: var(--pb-info-soft); }
+.pbDp .sapMObjStatus .sapMObjStatusText { font-weight: 700; font-size: var(--pb-fs-xs); }
+.pbDp .sapMObjStatus.sapMObjStatusActive { padding: 0; background: transparent; }
+
+/* ---------- Abas (IconTabBar) ---------- */
+.pbDp .sapMITH { background: var(--pb-surface); box-shadow: inset 0 -1px 0 var(--pb-border); border-radius: var(--pb-r-lg) var(--pb-r-lg) 0 0; padding: 0 var(--pb-s4); }
+.pbDp .sapMITBContent { background: transparent; padding: var(--pb-s4) 0 0; }
+.pbDp .sapMITBFilter .sapMITBText { font-weight: 600; }
+.pbDp .sapMITBSelected .sapMITBText { font-weight: 700; }
+.pbDp .sapMITBFilter .sapMITBCount { font-size: var(--pb-fs-xs); font-weight: 700; color: var(--pb-text-2); }
+
+/* ---------- Botões segmentados como pílulas ---------- */
+.pbDp .sapMSegB { background: var(--pb-neutral-soft); border-radius: var(--pb-r-md); padding: 0.1875rem; border: 0 !important; width: auto !important; display: inline-flex; box-shadow: none !important; }
+.pbDp .sapMSegB .sapMSegBBtn { width: auto !important; border: 0 !important; background: transparent !important; border-radius: calc(var(--pb-r-md) - 2px) !important; color: var(--pb-text-2) !important; font-weight: 600; padding: 0 var(--pb-s2); }
+.pbDp .sapMSegB .sapMSegBBtnInner, .pbDp .sapMSegB .sapMSegBBtnInnerWrapper { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.pbDp .sapMSegB .sapMSegBBtn.sapMSegBBtnSel { background: var(--pb-surface) !important; color: var(--pb-text) !important; font-weight: 700; box-shadow: var(--pb-shadow-1) !important; }
+
+/* ---------- Cabeçalho de objeto (detalhes) ---------- */
+.pbDp .sapMOH, .pbDp .sapMOHR { background: var(--pb-surface) !important; border: 1px solid var(--pb-border); border-radius: var(--pb-r-lg); box-shadow: var(--pb-shadow-1); }
+.pbDp .sapMOH .sapMOHTitle, .pbDp .sapMOHR .sapMOHRTitle { color: var(--pb-text); font-weight: 700; }
+
+/* ---------- Indicadores (cartões horizontais) ---------- */
+.pb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--pb-s4); }
+.pb-stat { display: flex; gap: var(--pb-s3); align-items: center; padding: var(--pb-s4) var(--pb-s5); background: var(--pb-surface); border: 1px solid var(--pb-border); border-radius: var(--pb-r-lg); box-shadow: var(--pb-shadow-1); min-width: 0; }
+.pb-stat-icon { flex: 0 0 auto; width: 2.75rem; height: 2.75rem; border-radius: var(--pb-r-lg); display: flex; align-items: center; justify-content: center; background: var(--pb-primary-soft); }
+.pb-stat-icon .sapUiIcon { color: var(--pb-primary) !important; font-size: 1.25rem; }
+.pb-stat-pos .pb-stat-icon { background: var(--pb-positive-soft); } .pb-stat-pos .pb-stat-icon .sapUiIcon { color: var(--pb-positive) !important; }
+.pb-stat-warn .pb-stat-icon { background: var(--pb-warning-soft); } .pb-stat-warn .pb-stat-icon .sapUiIcon { color: var(--pb-warning) !important; }
+.pb-stat-body { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.pb-stat-label.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-sm); font-weight: 600; }
+.pb-stat-value.sapMText { color: var(--pb-text); font-size: var(--pb-fs-xl); font-weight: 700; line-height: 1.2; }
+.pb-stat-note.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-xs); }
+
+/* ---------- Rodapé de ações (flutuante) ---------- */
+.pbDp .sapFDynamicPageActualFooterControl, .pbDp .sapFDynamicPageFooter .sapMTB { border-radius: var(--pb-r-lg); }
+.pbDp .sapFDynamicPageFooter .sapMTB { box-shadow: var(--pb-shadow-3); }
+
+/* ---------- Diálogos e mensagens ---------- */
+.sapMDialog.sapMDialog { border-radius: var(--pb-r-lg); overflow: hidden; }
+.sapMDialog .sapMDialogTitleGroup .sapMTitle, .sapMDialog .sapMBar .sapMTitle { font-weight: 700; color: var(--pb-text); }
+.sapMMessageToast { border-radius: var(--pb-r-lg); }
+
+/* Botão do Beto não cobre a barra de ações das páginas com rodapé */
+.pbShell:has(.pbDp.sapFDynamicPageWithFooter:not(.sapMNavItemHidden)),
+.pbShell:has(.sapMNavItem:not(.sapMNavItemHidden) .pbDp .sapFDynamicPageFooter:not(.sapUiHidden)) { --pbFabB: 5.5rem; }
+
+/* Células de tabela: texto principal e observação */
+.pbCellStrong.sapMText { font-weight: 700; color: var(--pb-text); }
+.pbCellNote.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-xs); }
+
+/* ---------- Cabeçalho de objeto no título (cotação e detalhes) ---------- */
+.pbDpMeta { gap: var(--pb-s1); margin-top: var(--pb-s1); }
+.pbDpObject.sapMText { color: var(--pb-text); font-size: var(--pb-fs-md); font-weight: 600; }
+.pbDpMetaLine { gap: var(--pb-s2); color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+.pbDpMetaLine .sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+.pbDpMetaIcon.sapUiIcon { color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+.pbDpMetaSep.sapMText { color: var(--pb-text-3); }
+.pbDpMetaStatus { margin-left: var(--pb-s2); }
+.pbTitleCard { padding: var(--pb-s3) var(--pb-s5); border-radius: var(--pb-r-lg); background: var(--pb-primary-softer); border: 1px solid var(--pb-primary-soft); min-width: 15rem; }
+.pbTitleCardLabel.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-sm); font-weight: 600; }
+.pbTitleCardValue.sapMText { color: var(--pb-navy); font-size: var(--pb-fs-2xl); font-weight: 700; line-height: 1.2; }
+.pbTitleCardNote.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-xs); }
+.pbFooterNote.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-xs); margin-right: var(--pb-s2); }
+
+/* ---------- Mapa de cotação ---------- */
+.pbCritBar.sapMTB { padding: 0 var(--pb-s4); height: 3rem; margin-bottom: var(--pb-s3); }
+.pbMap.sapMList { background: var(--pb-surface); border: 1px solid var(--pb-border); border-radius: var(--pb-r-lg); box-shadow: var(--pb-shadow-1); overflow: hidden; }
+.pbMap .sapMListTblHeaderCell { vertical-align: bottom; }
+.pbMapSup.sapMText { font-weight: 700; color: var(--pb-text); text-align: right; text-transform: none; letter-spacing: 0; font-size: var(--pb-fs-sm); }
+.pbMapCell { padding: var(--pb-s2) var(--pb-s3); border-radius: var(--pb-r-md); border: 2px solid transparent; position: relative; transition: background var(--pb-dur) var(--pb-ease), border-color var(--pb-dur) var(--pb-ease); }
+.pbMapChosen { border-color: var(--pb-primary); background: var(--pb-primary-softer); box-shadow: var(--pb-shadow-1); }
+.pbMapChosen::before { content: "✓"; position: absolute; top: -0.5rem; left: -0.5rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--pb-primary); color: #FFFFFF; font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.pbMapEmpty.sapMText { color: var(--pb-text-3); font-style: italic; }
+.pbWinnerCell { gap: var(--pb-s1); }
+.pbWinner.sapMObjStatus { max-width: 100%; }
+.pbWinner .sapMObjStatusText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbTabs > .sapMITH { margin-bottom: 0; }
+
+.pbDpObjectRow { gap: var(--pb-s5); width: 100%; }
+.pbDpObjectRow > .pbDpMeta { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 40rem) { .pbDpObjectRow { flex-wrap: wrap; } .pbTitleCard { width: 100%; align-items: flex-start !important; } }
+
+/* ---------- Fatos do registro (substitui ObjectAttribute em detalhes) ---------- */
+.pb-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--pb-s4) var(--pb-s5); padding: var(--pb-s4) var(--pb-s5); background: var(--pb-surface); border: 1px solid var(--pb-border); border-radius: var(--pb-r-lg); box-shadow: var(--pb-shadow-1); margin-bottom: var(--pb-s4); }
+.pb-fact { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.pb-fact-label.sapMLabel { color: var(--pb-text-2); font-size: var(--pb-fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; }
+.pb-fact-value.sapMText { color: var(--pb-text); font-size: var(--pb-fs-md); overflow-wrap: anywhere; }

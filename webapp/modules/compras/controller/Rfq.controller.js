@@ -20,9 +20,10 @@ sap.ui.define([
   "sap/m/HBox",
   "sap/m/List",
   "sap/m/CustomListItem",
-  "sap/m/Title"
+  "sap/m/Title",
+  "sap/ui/core/util/File"
 ], function (BaseController, JSONModel, MessageBox, Dialog, Button, CheckBox, Text, Label, DatePicker,
-  Table, Column, ColumnListItem, VBox, ObjectIdentifier, ObjectNumber, ObjectStatus, Select, Item, HBox, List, CustomListItem, Title) {
+  Table, Column, ColumnListItem, VBox, ObjectIdentifier, ObjectNumber, ObjectStatus, Select, Item, HBox, List, CustomListItem, Title, File) {
   "use strict";
 
   /**
@@ -69,6 +70,7 @@ sap.ui.define([
       oView.setProperty("/bestSingleName", oSingle ? fnName(oSingle.cardCode) : "—");
       oView.setProperty("/syncErrors", aErr.join(" · "));
       oView.setProperty("/pendingSync", o.suppliers.some(function (s) { return s.sync === "PENDING" || s.sync === "ERROR"; }));
+      oView.setProperty("/loadedAt", new Date().toLocaleString({ pt: "pt-BR", en: "en-US", es: "es-ES" }[window.__pbLang] || "pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
       this._names = {};
       o.suppliers.forEach(function (s) { this._names[s.cardCode] = s.cardName; }.bind(this));
       this._selection = {};
@@ -134,14 +136,16 @@ sap.ui.define([
           oCell.addStyleClass("pbMapCell").data("sup", s.cardCode).data("key", String(l.key));
           aCells.push(oCell);
         }.bind(this));
+        // Vencedor: selo verde com o fornecedor escolhido + troca pela lista
+        var oWin = new ObjectStatus({ icon: "sap-icon://competitor", state: "Success", inverted: true }).addStyleClass("pbWinner");
         var oSel = new Select({ width: "100%", enabled: !bLocked, selectedKey: this._selection[l.key] || "", change: this._onWinner.bind(this, l.key) });
         oSel.addItem(new Item({ key: "", text: this.text("rfqNoBuy") }));
         l.offers.filter(function (x) { return x.quoted; }).sort(function (a, b) { return a.unitPrice - b.unitPrice; }).forEach(function (x) {
           oSel.addItem(new Item({ key: x.cardCode, text: this._names[x.cardCode] + " · " + fmt.money(x.unitPrice) }));
         }.bind(this));
         oSel.setSelectedKey(this._selection[l.key] || "");
-        aCells.push(oSel);
-        oTable.addItem(new ColumnListItem({ cells: aCells }));
+        aCells.push(new VBox({ items: [oWin, oSel] }).addStyleClass("pbWinnerCell"));
+        oTable.addItem(new ColumnListItem({ cells: aCells }).data("key", String(l.key)).data("win", oWin));
       }.bind(this));
       oBox.addItem(oTable);
       this._mapTable = oTable;
@@ -258,23 +262,55 @@ sap.ui.define([
     _recalc: function () {
       var o = this.getModel("rfq").getData();
       var sel = this._selection;
-      var fTotal = 0, oVendors = {}, iWinners = 0;
+      var fTotal = 0, oVendors = {}, iWinners = 0, aDays = [];
       o.map.lines.forEach(function (l) {
         var of = l.offers.filter(function (x) { return x.cardCode === sel[l.key]; })[0];
-        if (of && of.quoted) { fTotal += of.total; oVendors[of.cardCode] = true; iWinners++; }
+        if (of && of.quoted) {
+          fTotal += of.total; oVendors[of.cardCode] = true; iWinners++;
+          if (of.leadDays !== null && of.leadDays !== undefined) { aDays.push(of.leadDays); }
+        }
       });
+      var fAvg = aDays.length ? Math.round((aDays.reduce(function (a, b) { return a + b; }, 0) / aDays.length) * 10) / 10 : null;
       var oView = this.getModel("view");
       oView.setProperty("/selected", Math.round(fTotal * 100) / 100);
       oView.setProperty("/winners", iWinners);
       oView.setProperty("/vendors", Object.keys(oVendors).length);
       oView.setProperty("/selectedInfo", this.text("rfqSelInfo", [iWinners, o.lines.length, Object.keys(oVendors).length]));
+      oView.setProperty("/avgDaysText", fAvg === null ? "—" : this.text("rfqDays", [String(fAvg).replace(".", window.__pbLang === "en" ? "." : ",")]));
       if (this._mapTable) {
         this._mapTable.getItems().forEach(function (oRow) {
           oRow.getCells().forEach(function (c) {
             if (c.data("sup")) { c.toggleStyleClass("pbMapChosen", sel[Number(c.data("key"))] === c.data("sup")); }
           });
-        });
+          var oWin = oRow.data("win");
+          var sWin = sel[Number(oRow.data("key"))];
+          if (oWin) { oWin.setText(sWin ? this._names[sWin] || sWin : ""); oWin.setVisible(!!sWin); }
+        }.bind(this));
       }
+    },
+
+    /** Exporta o mapa de cotação (CSV para Excel pt-BR: ponto e vírgula, vírgula decimal). */
+    onExport: function () {
+      var o = this.getModel("rfq").getData();
+      if (!o.map) { return; }
+      var sel = this._selection || {};
+      var aSup = o.suppliers.filter(function (s) { return !!s.pq; });
+      var num = function (v) { return v === null || v === undefined ? "" : String(Math.round(v * 10000) / 10000).replace(".", ","); };
+      var csv = function (v) { v = v === null || v === undefined ? "" : String(v); return /[";\n]/.test(v) ? "\"" + v.replace(/"/g, "\"\"") + "\"" : v; };
+      var head = [this.text("item"), this.text("quantity"), this.text("uom"), this.text("kind_pr")];
+      aSup.forEach(function (s) { head.push(s.cardName + " - " + this.text("rfqUnitPrice"), s.cardName + " - " + this.text("colTotal"), s.cardName + " - " + this.text("rfqDelivery")); }.bind(this));
+      head.push(this.text("rfqWinner"));
+      var rows = [head];
+      o.map.lines.forEach(function (l) {
+        var r = [l.itemCode + " - " + (l.itemName || ""), num(l.quantity), l.uom || "", l.prDocNum || ""];
+        aSup.forEach(function (s) {
+          var of = l.offers.filter(function (x) { return x.cardCode === s.cardCode; })[0];
+          r.push(of && of.quoted ? num(of.unitPrice) : "", of && of.quoted ? num(of.total) : "", of && of.deliveryDate ? of.deliveryDate : "");
+        });
+        r.push(sel[l.key] ? this._names[sel[l.key]] || sel[l.key] : "");
+        rows.push(r);
+      }.bind(this));
+      File.save(rows.map(function (r) { return r.map(csv).join(";"); }).join("\r\n"), this.text("rfqExportFile", [o.id]), "csv", "text/csv", "utf-8", true);
     },
 
     // ---------- ações da cotação ----------

@@ -9,96 +9,12 @@
 
 /* Menu lateral e cabeçalho: ver shell.css */
 
-/* ---------- Páginas (área de conteúdo) ---------- */
-.pbPages .sapMPage > section, .pbPages .sapMPage .sapMPageEnableScrolling { background: var(--pbBg) !important; }
-.pbPages .sapMPage > .sapMPageHeader .sapMIBar.sapMHeader-CTX { height: 3.5rem !important; box-shadow: none !important; border-bottom: 1px solid var(--pbLine) !important; background: #FFFFFF !important; }
-.pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarChild { margin-top: 0; }
-.pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarLeft, .pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarRight, .pbPages .sapMPage > .sapMPageHeader .sapMIBar .sapMBarMiddle { height: 3.5rem; align-items: center; display: flex; }
-.pbPages .sapMPage > .sapMPageHeader .sapMIBar.sapMHeader-CTX .sapMTitle { color: var(--pbInk) !important; font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.015em; }
-.pbPages .sapMPage > .sapMPageHeader .sapMBtn .sapMBtnInner { border-radius: 999px; }
-.pbPages .sapMPage > .sapMPageHeader .sapMBtnBack .sapMBtnInner, .pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child .sapMBtnInner { border: 1px solid var(--pbLine) !important; background: #FFFFFF !important; }
-
-/* sub-cabeçalho (filtros Abertos / Fechados / Todos): pílulas */
-.pbPages .sapMPage > .sapMPageSubHeader .sapMIBar { background: transparent !important; box-shadow: none !important; border: 0 !important; height: 3.5rem !important; padding: 0 1.5rem; }
-.pbPages .sapMPage > .sapMPageSubHeader { background: var(--pbBg); }
-.pbPages .sapMPage > .sapMPageSubHeader .sapMIBar .sapMBarPH, .pbPages .sapMPage > .sapMPageSubHeader .sapMTBStandard { height: 3.5rem; align-items: center; }
-.pbPages .sapMPageSubHeader .sapMSegB, .pbPages .sapMPage section .sapMTB .sapMSegB { background: #E9EBF5; border-radius: 0.75rem; padding: 0.1875rem; border: 0; height: auto; }
-.pbPages .sapMPageSubHeader .sapMSegB, .pbPages .sapMPage section .sapMTB .sapMSegB { width: auto !important; display: inline-flex; }
-.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtn, .pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtn { width: auto !important; border: 0 !important; background: transparent !important; border-radius: 0.5625rem !important; color: #4A4B6A !important; font-weight: 600; padding: 0 0.375rem; }
-.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtnInner, .pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtnInnerWrapper,
-.pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtnInner, .pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtnInnerWrapper { background: transparent !important; border: 0 !important; box-shadow: none !important; }
-.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtn.sapMSegBBtnSel, .pbPages .sapMPage section .sapMTB .sapMSegB .sapMSegBBtn.sapMSegBBtnSel { background: #FFFFFF !important; color: var(--pbInk) !important; font-weight: 700; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.08), 0 2px 8px rgba(20, 18, 70, 0.06) !important; }
-.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtn:hover:not(.sapMSegBBtnSel) { color: var(--pbInk) !important; }
-.pbPages .sapMPageSubHeader .sapMSegB .sapMSegBBtnFocusable:focus::before { border-radius: 0.5625rem !important; }
-.pbPages .sapMPageSubHeader .sapMSF, .pbPages .sapMPageSubHeader .sapMInputBaseContentWrapper { border-radius: 0.75rem; }
-
-/* listas e tabelas que são o conteúdo da tela viram um cartão */
-.pbPages .sapMPage section > .sapMList,
-.pbPages .sapMPage section > .sapMListTblCnt,
-.pbPages .sapMITBContent > .sapMList,
-.pbPages .sapMPage section > .sapMIconTabBar .sapMITBContent > .sapMList {
-  margin: 0 1.5rem 1.5rem; width: auto !important; background: #FFFFFF; border: 1px solid var(--pbLine); border-radius: var(--pbRadius); box-shadow: var(--pbShadow); overflow: hidden; }
-.pbPages .sapMPage section > .sapMList:first-child { margin-top: 1rem; }
-.pbPages .sapMPage section > .sapMList .sapMListUl, .pbPages .sapMPage section > .sapMList .sapMListItems { background: transparent; }
-.pbPages .sapMPage section > .sapMList .sapMLIB { background: #FFFFFF; border-bottom-color: #EEEFF6 !important; transition: background 0.12s; }
-.pbPages .sapMPage section > .sapMList .sapMLIB:last-child { border-bottom: 0 !important; }
-.pbPages .sapMPage section > .sapMList .sapMLIB.sapMLIBActionable:hover, .pbPages .sapMPage section > .sapMList .sapMLIBHoverable:hover { background: #F7F8FD !important; }
-.pbPages .sapMPage section > .sapMList .sapMLIB:focus { outline-offset: -3px; }
-.pbPages .sapMPage section > .sapMList .sapMListNoData { padding: 2.5rem 1rem; color: var(--pbMuted); }
-
-/* ObjectListItem (pedidos, ofertas, solicitações…) */
-.pbPages .sapMObjLItem { padding: 1rem 1.25rem !important; }
-.pbPages .sapMObjLItem .sapMObjLTitle { color: var(--pbInk); font-weight: 700; font-size: 0.9375rem; }
-.pbPages .sapMObjLItem .sapMObjLNumber .sapMObjectNumberText { color: var(--pbInk); font-weight: 800; font-size: 1.0625rem; letter-spacing: -0.01em; }
-.pbPages .sapMObjLItem .sapMObjLAttrRow .sapMObjectAttributeText, .pbPages .sapMObjLItem .sapMObjAttrText,
-.pbPages .sapMObjLItem .sapMObjectAttributeDiv .sapMText { color: var(--pbMuted); font-size: 0.8125rem; }
-.pbPages .sapMObjLItem .sapMObjLAttrRow:first-of-type .sapMObjectAttributeText { color: #3D3E5C; font-weight: 600; }
-.pbPages .sapMObjLItem .sapMObjStatus .sapMObjStatusText { font-weight: 700; font-size: 0.75rem; }
-.pbPages .sapMObjLItem .sapMObjStatusInformation, .pbPages .sapMObjLItem .sapMObjStatus.sapMObjStatusNone:not(:empty) { }
-.pbPages .sapMObjLItem .sapMLIBImgNav, .pbPages .sapMObjLItem .sapMLIBIconDet { color: #A3A5C2; }
-
-/* status como "selo" arredondado */
-.pbPages .sapMObjLItem .sapMObjStatus:not(.sapMObjStatusNone) { display: block !important; width: fit-content !important; margin-left: auto; padding: 0.125rem 0.625rem; border-radius: 999px; margin-top: 0.25rem; }
-.pbPages .sapMObjLItem .sapMObjStatusSuccess { background: #E7F7EF; }
-.pbPages .sapMObjLItem .sapMObjStatusWarning { background: #FFF4E0; }
-.pbPages .sapMObjLItem .sapMObjStatusError { background: #FDECEC; }
-.pbPages .sapMObjLItem .sapMObjStatusInformation { background: #EAF0FF; }
-
-/* tabelas */
-.pbPages .sapMListTbl .sapMListTblHeader, .pbPages .sapMListTbl .sapMListTblHeaderCell { background: #F8F9FC !important; }
-.pbPages .sapMListTbl .sapMListTblHeaderCell, .pbPages .sapMListTbl .sapMListTblHeaderCell .sapMText, .pbPages .sapMListTbl .sapMListTblHeaderCell .sapMLabel {
-  color: #6A6B88 !important; font-size: 0.75rem !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: 0.04em; }
-.pbPages .sapMListTbl .sapMListTblCell { padding-top: 0.75rem; padding-bottom: 0.75rem; }
-.pbPages .sapMListTbl .sapMLIB { border-bottom-color: #EEEFF6 !important; }
-
-/* barras de ferramentas dentro do conteúdo (título + busca acima de tabela) */
-.pbPages .sapMPage section > .sapMList > .sapMListHdrTBar, .pbPages .sapMPage section > .sapMList .sapMListInfoTBar { background: #FFFFFF !important; border-bottom: 1px solid #EEEFF6 !important; padding: 0 1rem; height: 3.25rem; }
-.pbPages .sapMListHdrTBar .sapMTitle { color: var(--pbInk); font-weight: 800; font-size: 1rem; }
-
-/* painéis, formulários e IconTabBar */
-.pbPages .sapMPanel { background: #FFFFFF; border: 1px solid var(--pbLine); border-radius: var(--pbRadius); box-shadow: var(--pbShadow); overflow: hidden; margin-bottom: 1rem; }
-.pbPages .sapMPanel > .sapMPanelHdr, .pbPages .sapMPanel > .sapMPanelHeadingDiv .sapMPanelHdr, .pbPages .sapMPanel .sapMPanelWrappingDiv { background: #FFFFFF !important; border-bottom: 1px solid #EEEFF6 !important; }
-.pbPages .sapMPanel .sapMPanelHdr, .pbPages .sapMPanel .sapMPanelHdr .sapMTitle, .pbPages .sapMPanel .sapMPanelWrappingDiv .sapMTitle { color: var(--pbInk); font-weight: 800; }
-.pbPages .sapMPanel > .sapMPanelContent { background: #FFFFFF; border-bottom: 0; }
-.pbPages .sapMITH { background: #FFFFFF !important; box-shadow: 0 1px 0 var(--pbLine) !important; padding: 0 1.25rem; }
-.pbPages .sapMITBContent { background: transparent !important; }
-.pbPages .sapMITBFilter .sapMITBText { font-weight: 600; }
-.pbPages .sapMITBSelected .sapMITBText { font-weight: 800; }
-
-/* ObjectHeader / detalhes */
-.pbPages .sapMOH, .pbPages .sapMOHR { background: #FFFFFF !important; border-bottom: 1px solid var(--pbLine); }
-.pbPages .sapMOH .sapMOHTitle, .pbPages .sapMOHR .sapMOHRTitle { color: var(--pbInk); font-weight: 800; }
-
-/* rodapé de ações */
-.pbPages .sapMPageFooter .sapMIBar { background: rgba(255, 255, 255, 0.92) !important; backdrop-filter: blur(8px); box-shadow: 0 -1px 0 var(--pbLine), 0 -8px 24px rgba(20, 18, 70, 0.05) !important; border: 0 !important; }
+/* Páginas do portal (sap.f.DynamicPage): ver components.css */
 
 /* botões e campos */
 .sapMBtnInner { font-weight: 600; }
 .sapMBtnEmphasized .sapMBtnInner, .sapMBtnInner.sapMBtnEmphasized { box-shadow: 0 1px 2px rgba(20, 18, 70, 0.12), 0 4px 12px color-mix(in srgb, var(--sapBrandColor, #070070) 22%, transparent); }
 .sapMInputBaseContentWrapper, .sapMSlt, .sapMSF .sapMSFF { border-radius: 0.625rem !important; }
-.sapMDialog { border-radius: 1rem !important; overflow: hidden; }
-.sapMDialog .sapMDialogTitleGroup .sapMTitle, .sapMDialog .sapMBar .sapMTitle { font-weight: 800; color: var(--pbInk); }
-.sapMMessageToast { border-radius: 0.75rem; }
 
 /* =====================================================================
    Login (duas colunas)
@@ -167,39 +83,6 @@
   .pbLoginFormWrap { flex: 1 1 100%; align-items: flex-start; padding-top: 3rem; }
   .pbLoginLogoMobile { display: block; }
 }
-
-/* cabeçalho/sub-cabeçalho mais altos: reposiciona o conteúdo da página */
-.pbPages .sapMPage.sapMPageWithHeader > section { top: 3.5rem !important; }
-.pbPages .sapMPage.sapMPageWithSubHeader:not(.sapMPageWithHeader) > section { top: 3.5rem !important; }
-.pbPages .sapMPage.sapMPageWithHeader.sapMPageWithSubHeader > section { top: 7rem !important; }
-.pbPages .sapMPage > .sapMPageHeader, .pbPages .sapMPage > .sapMPageHeader .sapMIBar { height: 3.5rem !important; }
-.pbPages .sapMPage > .sapMPageSubHeader { height: 3.5rem; }
-/* botão voltar: círculo suave */
-.pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child .sapMBtnInner { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; border-radius: 999px !important; border: 1px solid var(--pbLine) !important; background: #FFFFFF !important; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05); }
-.pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child:hover .sapMBtnInner { background: #F1F2FA !important; }
-.pbPages .sapMPage > .sapMPageHeader .sapMBarLeft > .sapMBtn:first-child .sapMBtnIcon { color: var(--pbInk) !important; font-size: 0.875rem; }
-.pbPages .sapMBtnInner.sapMBtnBack { width: 2.25rem !important; height: 2.25rem !important; min-width: 2.25rem !important; padding: 0 !important; display: inline-flex !important; align-items: center; justify-content: center;
-  border-radius: 999px !important; border: 1px solid var(--pbLine) !important; background: #FFFFFF !important; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05) !important; outline: none !important; }
-.pbPages .sapMBtnInner.sapMBtnBack::before, .pbPages .sapMBtnInner.sapMBtnBack::after { border-radius: 999px !important; }
-.pbPages .sapMBtnInner.sapMBtnBack .sapMBtnIcon { position: static !important; margin: 0 !important; line-height: 1 !important; width: auto !important; color: var(--pbInk) !important; font-size: 0.875rem !important; }
-.pbPages .sapMBtn:hover > .sapMBtnInner.sapMBtnBack { background: #F1F2FA !important; }
-
-/* botões segmentados em todo o conteúdo: mesmo estilo de pílulas */
-.pbPages .sapMSegB:not(.pbPills) { background: #E9EBF5; border-radius: 0.75rem; padding: 0.1875rem; border: 0 !important; width: auto !important; display: inline-flex; box-shadow: none !important; }
-.pbPages .sapMSegB:not(.pbPills) .sapMSegBBtn { width: auto !important; border: 0 !important; background: transparent !important; border-radius: 0.5625rem !important; color: #4A4B6A !important; font-weight: 600; padding: 0 0.375rem; }
-.pbPages .sapMSegB:not(.pbPills) .sapMSegBBtnInner, .pbPages .sapMSegB:not(.pbPills) .sapMSegBBtnInnerWrapper { background: transparent !important; border: 0 !important; box-shadow: none !important; }
-.pbPages .sapMSegB:not(.pbPills) .sapMSegBBtn.sapMSegBBtnSel { background: #FFFFFF !important; color: var(--pbInk) !important; font-weight: 700; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.08), 0 2px 8px rgba(20, 18, 70, 0.06) !important; }
-/* foco do mouse não desenha moldura; teclado continua com anel */
-.pbPages .sapMSegB .sapMSegBBtnFocusable:focus:not(:focus-visible)::before, .pbPages .sapMSegB .sapMSegBBtnFocusable:focus:not(:focus-visible)::after { display: none !important; }
-.pbPages .sapMSegB .sapMSegBBtnFocusable:focus-visible::before { border-radius: 0.5625rem !important; }
-.pbPages .sapMBtn:focus:not(:focus-visible) .sapMBtnInner::before, .pbPages .sapMBtn:focus:not(:focus-visible) .sapMBtnInner::after { display: none !important; }
-.pbPages .sapMBtn:focus:not(:focus-visible) > .sapMBtnInner.sapMFocusable { outline: none !important; }
-
-/* IconTabBar (abas) como faixa branca limpa */
-.pbPages .sapMITB { margin: 0 1rem; }
-.pbPages .sapMITH { border-radius: var(--pbRadius) var(--pbRadius) 0 0; }
-.pbPages .sapMITBFilter .sapMITBCount { font-size: 0.6875rem; font-weight: 700; color: var(--pbMuted); }
-.pbPages .sapMBtn:not(:focus-visible) > .sapMBtnInner.sapMBtnBack::before { border: 0 !important; display: none !important; }
 
 /* logo de parceiro (SAP) */
 .pbLoginPartner { height: 1.125rem; opacity: 0.55; filter: grayscale(0.4); width: auto; margin-left: 1rem; padding-left: 1rem; border-left: 1px solid #D5D8EA; }

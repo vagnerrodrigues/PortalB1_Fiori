@@ -56,10 +56,24 @@ sap.ui.define([
   var SHORT = { "new": "navSubNew", offers: "navSubOffers", contracts: "navSubContracts", approvals: "navSubApprovals" };
   var MODULE_KEY = { beto: "beto", parceiros: "fornecedores", relatorios: "relatorios", despesas: "despesas", ia: "ia", moedas: "moedas", admin: "config" };
 
+  /**
+   * Breadcrumbs de cada tela: rotas "mãe" entre o Início e a tela atual (o título da página é o último nível).
+   * Texto do link = crumb_<rota>; descrição da página (abaixo do título) = sub_<rota>. Tudo no i18n.
+   */
+  var CRUMBS = {
+    "compras.new": ["compras.mine"], "compras.rfqNew": ["compras.rfqs"], "compras.rfq": ["compras.rfqs"],
+    "compras.orderNew": ["compras.orders"], "compras.contractNew": ["compras.contracts"], "compras.contract": ["compras.contracts"],
+    "compras.receive": ["compras.receipts"], "despesas.new": ["despesas.mine"], "despesas.detail": ["despesas.mine"],
+    "parceiros.new": ["parceiros.list"], "parceiros.detail": ["parceiros.list"], "relatorios.run": ["relatorios.list"]
+  };
+  var DETAIL_PARENT = { solicitacao: "compras.mine", oferta: "compras.offers", pedido: "compras.orders", recebimento: "compras.receipts" };
+
   return BaseController.extend("portal.b1.controller.App", {
     onInit: function () {
       this.getView().addStyleClass(this.getOwnerComponent().getContentDensityClass());
       this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false, chatOpen: false, isAdmin: false }), "shell");
+      // Cabeçalho padrão das páginas (DynamicPage): breadcrumbs + descrição, pela rota atual
+      this.setModel(new JSONModel({ crumbs: [], sub: "" }), "nav");
       this._chat = new BetoChat(this);
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && this.byId("shell") && this.byId("shell").hasStyleClass("pbChatOpen")) { this._setChat(false); }
@@ -176,12 +190,23 @@ sap.ui.define([
       var bLogin = sName === "login";
       this.byId("shell").toggleStyleClass("pbNoShell", bLogin);
       if (bLogin) { return; }
+      this._setCrumbs(sName, oEvent.getParameter("arguments") || {});
       var sKey = ROUTE_KEY[sName] || MODULE_KEY[sName.split(".")[0]];
       if (sKey) { this.getModel("shell").setProperty("/selectedKey", sKey); }
       // Tela de um subitem (ex.: Contratos): abre o grupo "Compras" para o item selecionado aparecer
       if (sKey && sKey.indexOf("compras.") === 0) {
         this._navItems().forEach(function (it) { if (it.getKey() === "compras") { it.setExpanded(true); } });
       }
+    },
+
+    _setCrumbs: function (sName, oArgs) {
+      var oBundle = this.getOwnerComponent().getModel("i18n").getResourceBundle();
+      var t = function (k) { return oBundle.hasText(k) ? oBundle.getText(k) : ""; };
+      var aParents = sName === "compras.detail" ? [DETAIL_PARENT[oArgs.kind] || "compras.mine"] : (CRUMBS[sName] || []);
+      var aCrumbs = sName === "home" ? [] : [{ text: t("crumb_home"), route: "home" }].concat(aParents.map(function (r) {
+        return { text: t("crumb_" + r.replace(".", "_")), route: r };
+      }));
+      this.getModel("nav").setData({ crumbs: aCrumbs, sub: t("sub_" + sName.replace(".", "_")) });
     },
 
     onNavSelect: function (oEvent) {

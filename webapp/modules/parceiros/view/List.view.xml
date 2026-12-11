@@ -1,36 +1,69 @@
-<mvc:View controllerName="portal.b1.modules.parceiros.controller.List"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-  <Page title="{i18n>bpListTitle}" showNavButton="true" navButtonPress=".onNavBack">
-    <headerContent>
-      <Button icon="sap-icon://add-contact" text="{i18n>bpNew}" type="Emphasized" press=".onNew" />
-    </headerContent>
-    <subHeader>
-      <OverflowToolbar>
-        <SearchField id="search" placeholder="{i18n>bpSearch}" search=".onSearch" liveChange=".onLiveSearch" width="100%">
-          <layoutData><OverflowToolbarLayoutData minWidth="12rem" shrinkable="true" priority="NeverOverflow" /></layoutData>
-        </SearchField>
-        <SegmentedButton selectedKey="{bp>/type}" selectionChange=".onSearch">
-          <items>
-            <SegmentedButtonItem key="" text="{i18n>bpAll}" />
-            <SegmentedButtonItem key="customer" text="{i18n>bpCustomers}" />
-            <SegmentedButtonItem key="supplier" text="{i18n>bpSuppliers}" />
-            <SegmentedButtonItem key="lead" text="{i18n>bpLeads}" />
-          </items>
-        </SegmentedButton>
-      </OverflowToolbar>
-    </subHeader>
-    <List items="{bp>/items}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
-      <ObjectListItem title="{bp>cardName}" type="Navigation" press=".onOpen"
-        number="{= ${bp>type} === 'lead' ? '' : ${path: 'bp>balance', formatter: '.formatter.money'} }">
-        <firstStatus>
-          <ObjectStatus text="{path: 'bp>type', formatter: '.formatter.bpType'}" state="{path: 'bp>type', formatter: '.formatter.bpTypeState'}" />
-        </firstStatus>
-        <secondStatus>
-          <ObjectStatus text="{i18n>bpInactive}" state="Error" visible="{= !${bp>active} }" />
-        </secondStatus>
-        <ObjectAttribute text="{bp>cardCode}{= ${bp>tradeName} ? ' · ' + ${bp>tradeName} : ''}" />
-        <ObjectAttribute text="{bp>city}{= ${bp>phone} ? ' · ' + ${bp>phone} : ''}" />
-      </ObjectListItem>
-    </List>
-  </Page>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:dp="sap.f" controllerName="portal.b1.modules.parceiros.controller.List">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{i18n>bpListTitle}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{i18n>bpListTitle}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+        <dp:actions>
+          <Button icon="sap-icon://add-contact" text="{i18n>bpNew}" type="Emphasized" press=".onNew"/>
+        </dp:actions>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:header>
+      <dp:DynamicPageHeader pinnable="false" class="pbDpFilters">
+        <OverflowToolbar>
+          <SearchField id="search" placeholder="{i18n>bpSearch}" search=".onSearch" liveChange=".onLiveSearch" width="100%">
+            <layoutData>
+              <OverflowToolbarLayoutData minWidth="12rem" shrinkable="true" priority="NeverOverflow"/>
+            </layoutData>
+          </SearchField>
+          <SegmentedButton selectedKey="{bp>/type}" selectionChange=".onSearch">
+            <items>
+              <SegmentedButtonItem key="" text="{i18n>bpAll}"/>
+              <SegmentedButtonItem key="customer" text="{i18n>bpCustomers}"/>
+              <SegmentedButtonItem key="supplier" text="{i18n>bpSuppliers}"/>
+              <SegmentedButtonItem key="lead" text="{i18n>bpLeads}"/>
+            </items>
+          </SegmentedButton>
+        </OverflowToolbar>
+      </dp:DynamicPageHeader>
+    </dp:header>
+        <dp:content>
+      <Table items="{bp>/items}" noDataText="{i18n>noData}" growing="true" growingThreshold="30" sticky="ColumnHeaders" class="pbTable">
+        <columns>
+          <Column ><Text text="{i18n>colPartner}"/></Column>
+          <Column width="9rem"><Text text="{i18n>colType}"/></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colCity}"/></Column>
+          <Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colPhone}"/></Column>
+          <Column width="10rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colBalance}"/></Column>
+        </columns>
+        <items>
+          <ColumnListItem type="Navigation" press=".onOpen">
+            <ObjectIdentifier title="{bp>cardName}" text="{bp>cardCode}{= ${bp>tradeName} ? ' · ' + ${bp>tradeName} : ''}"/>
+            <VBox>
+              <ObjectStatus text="{path: 'bp>type', formatter: '.formatter.bpType'}" state="{path: 'bp>type', formatter: '.formatter.bpTypeState'}"/>
+              <ObjectStatus text="{i18n>bpInactive}" state="Error" visible="{= !${bp>active} }"/>
+            </VBox>
+            <Text text="{bp>city}"/>
+            <Text text="{bp>phone}"/>
+            <ObjectNumber number="{= ${bp>type} === 'lead' ? '' : ${path: 'bp>balance', formatter: '.formatter.money'} }" emphasized="true"/>
+          </ColumnListItem>
+        </items>
+      </Table>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

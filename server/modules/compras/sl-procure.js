@@ -160,6 +160,125 @@ async function itemPriceHistory(tenant, ctx, { since } = {}) {
   return { mode: 'odata', rows };
 }
 
+// ---------- Campos fiscais de linhas criadas sem vínculo de base ----------
+/**
+ * Linha criada sem copiar da solicitação (pasta de anexos inacessível, linha única por item) não herda os campos
+ * fiscais, e o SAP preenche padrões que podem não existir (reforma tributária: CST de CBS "00").
+ * Ordem (o de baixo ganha):
+ *   1. linha da solicitação de origem: código de imposto, utilização, CFOP e CST/CBS/IBS;
+ *   2. último pedido de compra do item (já aceito pelo SAP): CST/CBS/IBS/classificação; sem o item, o pedido mais recente;
+ *   3. tenants.json → defaults.lineDefaults (nomes de campo do Service Layer), definido pelo administrador.
+ */
+const TAX_FIELD = /^(TaxCode|Usage|CFOPCode|CSTCode)$|^CST|CBS|IBS|ClassTrib/i;
+const REFORM_FIELD = /^CST.*(CBS|IBS)|CBS|IBS|ClassTrib/i;
+const pick = (line, re) => Object.fromEntries(Object.entries(line || {})
+  .filter(([k, v]) => re.test(k) && v !== null && v !== undefined && v !== '' && typeof v !== 'object'));
+
+async function prTaxFields(tenant, ctx, refs) {
+  const out = new Map();
+  const entries = [...new Set(refs.filter((r) => r && r.prEntry).map((r) => Number(r.prEntry)))];
+  for (const e of entries) {
+    try {
+      const d = await sl.request(tenant, ctx.cookie, 'GET', `/PurchaseRequests(${e})?$select=DocumentLines`);
+      // Da solicitação só código de imposto, utilização e CFOP: o CST de CBS/IBS da solicitação costuma vir "00" (inválido)
+      (d.DocumentLines || []).forEach((l) => {
+        const f = pick(l, TAX_FIELD);
+        Object.keys(f).filter((k) => REFORM_FIELD.test(k)).forEach((k) => delete f[k]);
+        out.set(`${e}:${l.LineNum}`, f);
+      });
+    } catch (err) {
+      if (err.status === 401) throw err;
+      console.warn(`[compras] campos fiscais da solicitação ${e} não lidos: ${err.message}`);
+    }
+  }
+  return out;
+}
+
+/** Campos da reforma tributária do último pedido de compra aceito: por item, e o mais recente como reserva. */
+async function lastPoReformFields(tenant, ctx) {
+  try {
+    const docs = await sl.getAll(tenant, ctx.cookie,
+      "/PurchaseOrders?$select=DocEntry,DocumentLines&$filter=Cancelled eq 'tNO'&$orderby=DocEntry desc", 30, 10);
+    const byItem = new Map();
+    let any = null;
+    docs.forEach((d) => (d.DocumentLines || []).forEach((l) => {
+      const f = pick(l, REFORM_FIELD);
+      if (!Object.keys(f).length) return;
+      if (!any) any = f;
+      if (l.ItemCode && !byItem.has(l.ItemCode)) byItem.set(l.ItemCode, f);
+    }));
+    return { byItem, any: any || {}, count: byItem.size };
+  } catch (err) {
+    if (err.status === 401) throw err;
+    console.warn(`[compras] campos fiscais do último pedido não lidos: ${err.message}`);
+    return { byItem: new Map(), any: {}, count: 0 };
+  }
+}
+
+async function taxContext(tenant, ctx, refs) {
+  return { pr: await prTaxFields(tenant, ctx, refs), po: await lastPoReformFields(tenant, ctx) };
+}
+
+/** Linha sem base: solicitação < último pedido do item < padrões da empresa; campos da linha sempre valem. */
+function withTax(tenant, tc, ref, line) {
+  const defaults = ((tenant && tenant.defaults) || {}).lineDefaults || {};
+  const fromPr = ref && ref.prEntry ? tc.pr.get(`${Number(ref.prEntry)}:${Number(ref.prLine)}`) || {} : {};
+  const fromPo = tc.po.byItem.get(line.ItemCode) || tc.po.any;
+  const clean = Object.fromEntries(Object.entries(line).filter(([, v]) => v !== undefined));
+  const out = { ...fromPr, ...fromPo, ...defaults, ...clean };
+  const src = Object.keys(defaults).some((k) => REFORM_FIELD.test(k)) ? 'padrão da empresa'
+    : Object.keys(fromPo).length ? (tc.po.byItem.has(line.ItemCode) ? 'último pedido do item' : 'pedido mais recente') : 'nenhuma (padrão do SAP)';
+  Object.defineProperty(out, '_taxSource', { value: src, enumerable: false });
+  Object.defineProperty(out, '_poCount', { value: tc.po.count, enumerable: false });
+  return out;
+}
+
+/** Texto curto dos campos fiscais enviados, para a mensagem de erro (o usuário não precisa abrir o log). */
+function taxSummary(lines) {
+  const l = lines[0] || {};
+  const f = pick(l, REFORM_FIELD);
+  const vals = Object.keys(f).length ? Object.entries(f).map(([k, v]) => `${k}=${v}`).join(', ') : 'nenhum campo da reforma enviado';
+  return `campos fiscais enviados: ${vals}; origem: ${l._taxSource || '-'}; pedidos lidos com CST: ${l._poCount ?? '-'}`;
+}
+/**
+ * Cria o documento; se o SAP recusar um campo da reforma com "Linked value XX does not exist" (o SAP preenche um
+ * padrão que não existe na tabela, ex.: CST de CBS "00"), tenta de novo mandando esse campo vazio e depois nulo.
+ * Sem sucesso, o erro diz o que foi enviado (o usuário não precisa abrir o log).
+ */
+async function createWithTaxInfo(tenant, ctx, kind, body, match) {
+  const attempts = [undefined, '', null];
+  let lastErr = null;
+  let cur = body;
+  for (const blank of attempts) {
+    try {
+      const r = await base.createDocument(tenant, ctx, kind, cur, match);
+      if (blank !== undefined) console.warn(`[compras] ${kind}: SAP aceitou campos da reforma ${blank === '' ? 'vazios' : 'nulos'} (${lastErr && lastErr.message})`);
+      return r;
+    } catch (e) {
+      lastErr = e;
+      const m = /\[DocumentLines\.(\w+)\].*Linked value/i.exec(e.message || '');
+      if (!m || !REFORM_FIELD.test(m[1])) break;
+      // todos os campos da reforma do mesmo tipo (CBS e IBS) vão juntos, vazios ou nulos
+      const fields = new Set([m[1], ...Object.keys(pick(cur.DocumentLines[0], REFORM_FIELD))]);
+      if (/CBS/i.test(m[1])) fields.add(m[1].replace(/CBS/i, 'IBS'));
+      const next = attempts[attempts.indexOf(blank) + 1];
+      if (next === undefined) break;
+      cur = { ...cur, DocumentLines: cur.DocumentLines.map((l) => {
+        const c = Object.assign(Object.create(Object.getPrototypeOf(l)), l);
+        Object.defineProperty(c, '_taxSource', { value: l._taxSource, enumerable: false });
+        Object.defineProperty(c, '_poCount', { value: l._poCount, enumerable: false });
+        fields.forEach((f) => { c[f] = next; });
+        return c;
+      }) };
+    }
+  }
+  if (/CST|CBS|IBS|Linked value/i.test(lastErr.message)) {
+    lastErr.message = `${lastErr.message} (${taxSummary(body.DocumentLines)}; tentado também vazio e nulo). ` +
+      'O CST de CBS/IBS da reforma tributária não está parametrizado no SAP desta empresa: peça ao consultor fiscal para cadastrar os CST de CBS/IBS ou informe o padrão em tenants.json (defaults.lineDefaults).';
+  }
+  throw lastErr;
+}
+
 // ---------- Oferta de compra (cotação) ----------
 /**
  * Cria a Oferta de compra de um fornecedor. Linhas vindas de solicitação usam BaseType/BaseEntry/BaseLine
@@ -167,6 +286,12 @@ async function itemPriceHistory(tenant, ctx, { since } = {}) {
  */
 async function createQuotation(tenant, ctx, p) {
   const series = p.branch ? await base.seriesForBranch(tenant, ctx, Number(p.branch), 'pq') : undefined;
+  const plain = (l) => ({
+    ItemCode: l.itemCode, Quantity: Number(l.quantity), UnitPrice: 0, RequiredDate: l.requiredDate || p.requiredDate,
+    WarehouseCode: l.warehouse || undefined, CostingCode: l.costCenter || undefined,
+    FreeText: (l.prEntry ? [`Solic. ${l.prDocNum || l.prEntry}`, l.freeText].filter(Boolean).join(' - ') : l.freeText || '').slice(0, 100) || undefined
+  });
+  const taxMap = p.unlinked ? await taxContext(tenant, ctx, p.lines) : null;
   const body = {
     CardCode: p.cardCode,
     DocDate: today(),
@@ -175,7 +300,7 @@ async function createQuotation(tenant, ctx, p) {
     BPL_IDAssignedToInvoice: p.branch ? Number(p.branch) : undefined,
     Series: series,
     Comments: String(p.comments || '').slice(0, 254) || undefined,
-    DocumentLines: p.lines.map((l) => (l.prEntry ? {
+    DocumentLines: p.lines.map((l) => (p.unlinked ? withTax(tenant, taxMap, l, plain(l)) : l.prEntry ? {
       BaseType: Number(KINDS.pr.obj), BaseEntry: Number(l.prEntry), BaseLine: Number(l.prLine),
       Quantity: Number(l.quantity), UnitPrice: 0, RequiredDate: l.requiredDate || undefined
     } : {
@@ -183,7 +308,9 @@ async function createQuotation(tenant, ctx, p) {
       WarehouseCode: l.warehouse || undefined, CostingCode: l.costCenter || undefined, FreeText: l.freeText || undefined
     }))
   };
-  return base.createDocument(tenant, ctx, 'pq', body, (d) => d.CardCode === p.cardCode);
+  // p.unlinked: sem vínculo com a solicitação (pasta de anexos do SAP inacessível, 131-102); origem no texto da linha
+  if (p.unlinked) console.warn('[compras] oferta sem vínculo, campos fiscais por linha:', JSON.stringify(body.DocumentLines.map((l) => pick(l, TAX_FIELD))));
+  return (p.unlinked ? createWithTaxInfo : base.createDocument)(tenant, ctx, 'pq', body, (d) => d.CardCode === p.cardCode);
 }
 
 /** Grava a resposta do fornecedor na Oferta de compra (preço, entrega, validade, condições). */
@@ -232,6 +359,8 @@ async function closeRequestLines(tenant, ctx, prEntry, lineNums, { all = false }
  */
 async function createPurchaseOrder(tenant, ctx, user, p) {
   const series = p.branch ? await base.seriesForBranch(tenant, ctx, Number(p.branch), 'po') : undefined;
+  const plainLines = p.lines.filter((l) => !l.baseEntry);
+  const taxMap = plainLines.length ? await taxContext(tenant, ctx, plainLines.map((l) => l.taxFrom)) : null;
   const body = {
     CardCode: p.cardCode,
     DocDate: today(),
@@ -248,7 +377,7 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
       ...(l.baseKind === 'pr' && l.unitPrice !== undefined && l.unitPrice !== null && l.unitPrice !== '' ? { UnitPrice: Number(l.unitPrice) } : {}),
       // Pedido consolidado consumindo contrato guarda-chuva: vínculo com a solicitação + com o contrato
       ...(l.agreementNo ? { AgreementNo: Number(l.agreementNo), AgreementRowNumber: l.agreementLine !== undefined && l.agreementLine !== null ? Number(l.agreementLine) : undefined } : {})
-    } : {
+    } : withTax(tenant, taxMap, l.taxFrom, {
       ItemCode: l.itemCode,
       Quantity: Number(l.quantity),
       UnitPrice: l.unitPrice !== undefined && l.unitPrice !== null && l.unitPrice !== '' ? Number(l.unitPrice) : undefined,
@@ -258,9 +387,9 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
       FreeText: l.freeText || undefined,
       AgreementNo: l.agreementNo ? Number(l.agreementNo) : undefined,
       AgreementRowNumber: l.agreementNo && l.agreementLine !== undefined && l.agreementLine !== null ? Number(l.agreementLine) : undefined
-    }))
+    })))
   };
-  return base.createDocument(tenant, ctx, 'po', body, (d) => d.CardCode === p.cardCode);
+  return (taxMap ? createWithTaxInfo : base.createDocument)(tenant, ctx, 'po', body, (d) => d.CardCode === p.cardCode);
 }
 
 // ---------- Recebimento de mercadorias (OPDN) ----------

@@ -20,6 +20,12 @@ sap.ui.define([
       return this.getOwnerComponent().getModel("i18n").getResourceBundle().getText(sKey, aArgs);
     },
 
+    /** Breadcrumb do cabeçalho padrão: volta para a tela do nível clicado. */
+    onCrumb: function (oEvent) {
+      var o = oEvent.getSource().getBindingContext("nav").getObject();
+      this.getRouter().navTo(o.route);
+    },
+
     onNavBack: function () {
       if (History.getInstance().getPreviousHash() !== undefined) {
         window.history.go(-1);

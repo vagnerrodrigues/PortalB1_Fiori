@@ -1,49 +1,69 @@
-<mvc:View controllerName="portal.b1.modules.compras.controller.Contracts"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-  <Page title="{i18n>contractsTitle}" showNavButton="true" navButtonPress=".onNavBack">
-    <headerContent>
-      <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh" />
-      <Button icon="sap-icon://add" text="{i18n>contractNew}" type="Emphasized" press=".onNew" />
-    </headerContent>
-    <subHeader>
-      <OverflowToolbar>
-        <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>search}" />
-      </OverflowToolbar>
-    </subHeader>
-    <Table id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
-      <columns>
-        <Column sortIndicator="{= ${view>/sort} === 'agreementNo' ? ${view>/dir} : 'None' }">
-          <Button text="{i18n>contractDesc}" type="Transparent" press=".onSort('agreementNo')" class="pbSortHdr" />
-        </Column>
-        <Column minScreenWidth="Tablet" demandPopin="true" sortIndicator="{= ${view>/sort} === 'cardName' ? ${view>/dir} : 'None' }">
-          <Button text="{i18n>supplier}" type="Transparent" press=".onSort('cardName')" class="pbSortHdr" />
-        </Column>
-        <Column minScreenWidth="Tablet" demandPopin="true" sortIndicator="{= ${view>/sort} === 'endDate' ? ${view>/dir} : 'None' }">
-          <Button text="{i18n>contractValidity}" type="Transparent" press=".onSort('endDate')" class="pbSortHdr" />
-        </Column>
-        <Column hAlign="End" minScreenWidth="Desktop" demandPopin="true" sortIndicator="{= ${view>/sort} === 'plannedAmount' ? ${view>/dir} : 'None' }">
-          <Button text="{i18n>contractPlannedAmount}" type="Transparent" press=".onSort('plannedAmount')" class="pbSortHdr" />
-        </Column>
-        <Column width="12rem" minScreenWidth="Tablet" demandPopin="true" sortIndicator="{= ${view>/sort} === 'consumption' ? ${view>/dir} : 'None' }">
-          <Button text="{i18n>contractConsumption}" type="Transparent" press=".onSort('consumption')" class="pbSortHdr" />
-        </Column>
-        <Column width="8rem" sortIndicator="{= ${view>/sort} === 'status' ? ${view>/dir} : 'None' }">
-          <Button text="{i18n>rfqStatus}" type="Transparent" press=".onSort('status')" class="pbSortHdr" />
-        </Column>
-      </columns>
-      <items>
-        <ColumnListItem type="Navigation" press=".onOpen">
-          <ObjectIdentifier title="{list>agreementNo} - {list>description}" text="{= ${list>method} === 'monetary' ? ${i18n>contractMonetary} : ${i18n>contractByItem} }" />
-          <Text text="{list>cardCode} - {list>cardName}" />
-          <Text text="{parts: ['list>startDate', 'list>endDate'], formatter: '.formatter.period'}" />
-          <ObjectNumber number="{path: 'list>plannedAmount', formatter: '.formatter.money'}" />
-          <ProgressIndicator percentValue="{path: 'list>consumption', formatter: '.formatter.pctValue'}"
-            displayValue="{path: 'list>consumption', formatter: '.formatter.pct'}" state="{path: 'list>consumption', formatter: '.formatter.consumptionState'}"
-            displayOnly="true" class="pbAgBar" />
-          <ObjectStatus text="{parts: [{value: 'agSt_'}, 'list>status'], formatter: '.formatter.prefixed'}"
-            state="{path: 'list>status', formatter: '.formatter.agState'}" />
-        </ColumnListItem>
-      </items>
-    </Table>
-  </Page>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:dp="sap.f" controllerName="portal.b1.modules.compras.controller.Contracts">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{i18n>contractsTitle}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{i18n>contractsTitle}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+        <dp:actions>
+          <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh"/>
+          <Button icon="sap-icon://add" text="{i18n>contractNew}" type="Emphasized" press=".onNew"/>
+        </dp:actions>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:header>
+      <dp:DynamicPageHeader pinnable="false" class="pbDpFilters">
+        <OverflowToolbar>
+          <SearchField liveChange=".onSearch" width="100%" placeholder="{i18n>search}"/>
+        </OverflowToolbar>
+      </dp:DynamicPageHeader>
+    </dp:header>
+    <dp:content>
+      <Table id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
+        <columns>
+          <Column sortIndicator="{= ${view>/sort} === 'agreementNo' ? ${view>/dir} : 'None' }">
+            <Button text="{i18n>contractDesc}" type="Transparent" press=".onSort('agreementNo')" class="pbSortHdr"/>
+          </Column>
+          <Column minScreenWidth="Tablet" demandPopin="true" sortIndicator="{= ${view>/sort} === 'cardName' ? ${view>/dir} : 'None' }">
+            <Button text="{i18n>supplier}" type="Transparent" press=".onSort('cardName')" class="pbSortHdr"/>
+          </Column>
+          <Column minScreenWidth="Tablet" demandPopin="true" sortIndicator="{= ${view>/sort} === 'endDate' ? ${view>/dir} : 'None' }">
+            <Button text="{i18n>contractValidity}" type="Transparent" press=".onSort('endDate')" class="pbSortHdr"/>
+          </Column>
+          <Column hAlign="End" minScreenWidth="Desktop" demandPopin="true" sortIndicator="{= ${view>/sort} === 'plannedAmount' ? ${view>/dir} : 'None' }">
+            <Button text="{i18n>contractPlannedAmount}" type="Transparent" press=".onSort('plannedAmount')" class="pbSortHdr"/>
+          </Column>
+          <Column width="12rem" minScreenWidth="Tablet" demandPopin="true" sortIndicator="{= ${view>/sort} === 'consumption' ? ${view>/dir} : 'None' }">
+            <Button text="{i18n>contractConsumption}" type="Transparent" press=".onSort('consumption')" class="pbSortHdr"/>
+          </Column>
+          <Column width="8rem" sortIndicator="{= ${view>/sort} === 'status' ? ${view>/dir} : 'None' }">
+            <Button text="{i18n>rfqStatus}" type="Transparent" press=".onSort('status')" class="pbSortHdr"/>
+          </Column>
+        </columns>
+        <items>
+          <ColumnListItem type="Navigation" press=".onOpen">
+            <ObjectIdentifier title="{list>agreementNo} - {list>description}" text="{= ${list>method} === 'monetary' ? ${i18n>contractMonetary} : ${i18n>contractByItem} }"/>
+            <Text text="{list>cardCode} - {list>cardName}"/>
+            <Text text="{parts: ['list>startDate', 'list>endDate'], formatter: '.formatter.period'}"/>
+            <ObjectNumber number="{path: 'list>plannedAmount', formatter: '.formatter.money'}"/>
+            <ProgressIndicator percentValue="{path: 'list>consumption', formatter: '.formatter.pctValue'}" displayValue="{path: 'list>consumption', formatter: '.formatter.pct'}" state="{path: 'list>consumption', formatter: '.formatter.consumptionState'}" displayOnly="true" class="pbAgBar"/>
+            <ObjectStatus text="{parts: [{value: 'agSt_'}, 'list>status'], formatter: '.formatter.prefixed'}" state="{path: 'list>status', formatter: '.formatter.agState'}"/>
+          </ColumnListItem>
+        </items>
+      </Table>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

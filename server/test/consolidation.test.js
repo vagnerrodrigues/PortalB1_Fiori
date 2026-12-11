@@ -193,6 +193,43 @@ async function api() {
       lines: [{ prEntry: g2.lines[0].prEntry, prLine: g2.lines[0].prLine }] }, buy);
     assert.ok(blocked.status === 400 && /cotação nº/.test(blocked.json.error));
     ok('linha que já está em cotação online aparece marcada e não vira pedido direto');
+
+    // Pasta de anexos do SAP inacessível (mensagem 131-102): cotação e pedido saem sem vínculo e o portal baixa as solicitações
+    const mdb = require('../modules/compras/mock')._db;
+    const newPr = async (qty) => (await call('POST', '/api/m/compras/purchase-requests', { requiredDate: day(12),
+      lines: [{ itemCode: 'TI-0501', quantity: qty, costCenter: 'TI', warehouse: '03' }] }, req)).json;
+    const [p1, p2, p3, p4] = [await newPr(1), await newPr(2), await newPr(3), await newPr(4)];
+    [p1, p2, p3, p4].forEach((x) => { mdb.pr.find((d) => d.entry === x.entry).attachmentEntry = 99; });
+    mdb.flags.noAttachmentFolder = true;
+    try {
+      const rfqA = await call('POST', '/api/m/compras/rfq', { title: 'anexo', deadline: day(5),
+        lines: [p1, p2].map((x) => ({ prEntry: x.entry, prDocNum: x.docNum, prLine: 0, itemCode: 'TI-0501', itemName: 'Monitor', uom: 'UN', quantity: x === p1 ? 1 : 2 })),
+        suppliers: [{ cardCode: 'F0003' }] }, buy);
+      assert.strictEqual(rfqA.status, 201, JSON.stringify(rfqA.json));
+      assert.ok(rfqA.json.suppliers[0].pq.unlinked);
+      const pqDoc = (await call('GET', `/api/m/compras/docs/pq/doc/${rfqA.json.suppliers[0].pq.entry}`, null, buy)).json;
+      assert.ok(pqDoc.lines.every((l) => !l.baseEntry && /Solic\./.test(l.freeText)));
+      await call('POST', `/api/m/compras/rfq/${rfqA.json.id}/suppliers/F0003/answer`, { lines: rfqA.json.lines.map((l) => ({ key: l.key, quoted: true, unitPrice: 900 })) }, buy);
+      const aw = await call('POST', `/api/m/compras/rfq/${rfqA.json.id}/award`, {}, buy);
+      assert.strictEqual(aw.status, 200, JSON.stringify(aw.json));
+      const open1 = (await call('GET', '/api/m/compras/rfq/sources', null, buy)).json;
+      assert.ok(![p1.entry, p2.entry].some((e) => open1.some((l) => l.prEntry === e)), 'solicitações baixadas pelo portal após o pedido');
+      ok('pasta de anexos do SAP inacessível: cotação sai sem vínculo (origem no texto) e o pedido adjudicado baixa as solicitações');
+
+      const gA = (await call('GET', '/api/m/compras/consolidation', null, buy)).json.groups.find((x) => x.itemCode === 'TI-0501');
+      const linesA = gA.lines.filter((l) => [p3.entry, p4.entry].includes(l.prEntry));
+      const poA = await call('POST', '/api/m/compras/consolidation/order', { cardCode: 'F0003', dueDate: day(10), mode: 'linked',
+        lines: linesA.map((l) => ({ prEntry: l.prEntry, prLine: l.prLine, unitPrice: 600 })) }, buy);
+      assert.strictEqual(poA.status, 201, JSON.stringify(poA.json));
+      assert.deepStrictEqual([poA.json.unlinked, poA.json.docLines, poA.json.closeErrors], [true, 2, []]);
+      const poDocA = (await call('GET', `/api/m/compras/docs/po/${poA.json.source}/${poA.json.entry}`, null, buy)).json;
+      assert.ok(poDocA.lines.every((l) => !l.baseEntry && l.unitPrice === 600 && /Solic\./.test(l.freeText)));
+      const open2 = (await call('GET', '/api/m/compras/rfq/sources', null, buy)).json;
+      assert.ok(![p3.entry, p4.entry].some((e) => open2.some((l) => l.prEntry === e)));
+      ok('pedido consolidado com a pasta de anexos inacessível: sai sem vínculo, uma linha por solicitação, e o portal baixa as solicitações');
+    } finally {
+      mdb.flags.noAttachmentFolder = false;
+    }
   } finally {
     server.close();
   }
@@ -206,12 +243,20 @@ function slShape() {
     calls.push({ method, p, body });
     if (p.startsWith('/Drafts?')) return { value: [] };
     if (method === 'POST' && p === '/PurchaseOrders') return { DocEntry: 70, DocNum: 9070 };
+    if (method === 'POST' && p === '/PurchaseQuotations') return { DocEntry: 12, DocNum: 5012 };
+    if (method === 'GET' && p.startsWith('/PurchaseRequests(40)')) {
+      return { DocumentLines: [{ LineNum: 2, ItemCode: 'A1', Quantity: 5, TaxCode: 'C01', Usage: 9, CSTforCBS: '00', CSTforIBS: '00', CBSClassification: '000001', FreeText: null, DocumentLinesBinAllocations: [] }] };
+    }
     if (/\/List$/.test(p.split('?')[0])) throw new sl.SLError(400, -1, "Table 'OPOR' not accessible");
     if (p.startsWith('/SQLQueries(')) throw new sl.SLError(404, -1, 'not found');
     return {};
   };
   sl.getAll = async (t, c, p) => {
     calls.push({ method: 'GET', p });
+    if (p.startsWith('/PurchaseOrders?') && p.includes('$orderby=DocEntry desc') && !p.includes('DocDate ge')) {
+      return [{ DocEntry: 9, DocumentLines: [{ ItemCode: 'Z9', CSTforCBS: '200', CSTforIBS: '200' }] },
+        { DocEntry: 8, DocumentLines: [{ ItemCode: 'B9', CSTforCBS: '410', CSTforIBS: '410', TaxCode: 'X' }] }];
+    }
     if (p.startsWith('/PurchaseOrders?')) {
       return [{ DocEntry: 5, DocDate: '2026-11-03T00:00:00Z', CardCode: 'F1', CardName: 'Forn 1',
         DocumentLines: [{ ItemCode: 'A1', Price: 3.5, Quantity: 10 }, { ItemCode: 'A2', Price: 0, Quantity: 1 }, { ItemCode: null, Price: 9, Quantity: 1 }] }];
@@ -241,6 +286,47 @@ function slShape() {
       assert.ok(calls.some((c) => c.method === 'POST' && c.p === '/PurchaseRequests(40)/Close'));
       assert.deepStrictEqual(calls.find((c) => c.method === 'PATCH' && c.p === '/PurchaseRequests(41)').body, { DocumentLines: [{ LineNum: 2, LineStatus: 'bost_Close' }] });
       ok('linha única: solicitação inteira atendida = Close nativo; parte das linhas = PATCH LineStatus bost_Close');
+
+      calls.length = 0;
+      await proc.createQuotation({ id: 't' }, {}, { cardCode: 'F1', requiredDate: '2026-12-20', validUntil: '2026-12-15', unlinked: true,
+        lines: [{ prEntry: 40, prDocNum: 1040, prLine: 2, itemCode: 'A1', quantity: 5, warehouse: '01' }] });
+      const pqL = calls.find((c) => c.p === '/PurchaseQuotations').body.DocumentLines[0];
+      assert.deepStrictEqual([pqL.BaseType, pqL.ItemCode, pqL.Quantity, pqL.WarehouseCode, pqL.FreeText], [undefined, 'A1', 5, '01', 'Solic. 1040']);
+      assert.deepStrictEqual([pqL.CSTforCBS, pqL.CSTforIBS, pqL.CBSClassification, pqL.TaxCode, pqL.Usage], ['200', '200', undefined, 'C01', 9]);
+      ok('Service Layer: oferta sem vínculo: código de imposto e utilização da solicitação; CST de CBS/IBS do último pedido aceito (a solicitação tinha "00")');
+
+      calls.length = 0;
+      await proc.createPurchaseOrder({ id: 't', defaults: { lineDefaults: { CSTforCBS: '000', CSTforIBS: '000' } } }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20',
+        lines: [{ itemCode: 'A1', quantity: 5, unitPrice: 2, taxFrom: { prEntry: 40, prLine: 2 } }, { itemCode: 'B9', quantity: 1, unitPrice: 3 }] });
+      const poLs = calls.find((c) => c.p === '/PurchaseOrders').body.DocumentLines;
+      assert.deepStrictEqual([poLs[0].CSTforCBS, poLs[0].TaxCode, poLs[1].CSTforCBS, poLs[1].CSTforIBS, poLs[1].TaxCode], ['000', 'C01', '000', '000', undefined]);
+      calls.length = 0;
+      await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20', lines: [{ itemCode: 'B9', quantity: 1, unitPrice: 3 }] });
+      assert.strictEqual(calls.find((c) => c.p === '/PurchaseOrders').body.DocumentLines[0].CSTforCBS, '410');
+      calls.length = 0;
+      const reqPrev = sl.request;
+      sl.request = async (t, c, method, p2, body) => {
+        if (method === 'POST' && p2 === '/PurchaseOrders') { calls.push({ method, p: p2, body }); throw new sl.SLError(400, -1, "[DocumentLines.CSTforCBS][line: 1] , 'Linked value 00 does not exist'"); }
+        return reqPrev(t, c, method, p2, body);
+      };
+      const errTax = await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20', lines: [{ itemCode: 'B9', quantity: 1, unitPrice: 3 }] }).catch((e) => e);
+      sl.request = reqPrev;
+      assert.ok(/CSTforCBS=410/.test(errTax.message) && /último pedido do item/.test(errTax.message), errTax.message);
+      // SAP aceita o campo vazio: a segunda tentativa passa
+      calls.length = 0;
+      sl.request = async (t, c, method, p2, body) => {
+        if (method === 'POST' && p2 === '/PurchaseOrders') {
+          calls.push({ method, p: p2, body });
+          if (body.DocumentLines[0].CSTforCBS !== '') throw new sl.SLError(400, -1, "[DocumentLines.CSTforCBS][line: 1] , 'Linked value 00 does not exist'");
+          return { DocEntry: 71, DocNum: 9071 };
+        }
+        return reqPrev(t, c, method, p2, body);
+      };
+      const okBlank = await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20', lines: [{ itemCode: 'NOVO', quantity: 1, unitPrice: 3 }] });
+      sl.request = reqPrev;
+      const tries = calls.filter((c) => c.p === '/PurchaseOrders').map((c) => [c.body.DocumentLines[0].CSTforCBS, c.body.DocumentLines[0].CSTforIBS]);
+      assert.deepStrictEqual([okBlank.docNum, tries.length, tries[1]], [9071, 2, ['', '']]);
+      ok('pedido sem base: padrão da empresa (lineDefaults) ganha; sem padrão, CST do último pedido do mesmo item; SAP recusando o "00" → tenta CST de CBS/IBS vazio; erro final mostra o que foi enviado');
 
       const h = await proc.itemPriceHistory({ id: 't' }, {}, { since: '2026-01-01' });
       assert.deepStrictEqual([h.mode, h.rows.length, h.rows[0].price, h.rows[0].date], ['odata', 1, 3.5, '2026-11-03']);

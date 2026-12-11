@@ -1,151 +1,256 @@
 <mvc:View controllerName="portal.b1.controller.Home"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
-  <Page showHeader="false" class="pbHome">
+  <!--
+    Dashboard executivo. Dados reais do painel do comprador (/api/m/compras/dashboard, por período),
+    dos contadores dos módulos e do Beto. Componentes visuais "pb-*" (home.css + tokens.css).
+  -->
+  <Page id="homePage" showHeader="false" class="pbHome">
     <content>
-      <!-- Faixa de boas-vindas (imagem configurável em branding.json: heroImage) -->
-      <HBox renderType="Bare" class="pbHero">
-        <VBox renderType="Bare" class="pbHeroText">
-          <Title text="{home>/hello}" level="H1" class="pbHello" />
-          <Text text="{i18n>homeTagline}" class="pbHeroSub" />
-          <Text text="{home>/subtitle}" class="pbMuted pbSmall pbHeroDate" />
-        </VBox>
-        <core:HTML content="{home>/heroImg}" />
-      </HBox>
+      <VBox renderType="Bare" class="pb-page">
 
-      <VBox renderType="Bare" class="pbHomeWrap">
-        <FlexBox justifyContent="End" alignItems="Center" visible="{home>/buyer}" class="pbYearRow">
-          <Text text="{i18n>homeYear}" class="pbMuted pbSmall" />
-          <SegmentedButton selectedKey="{home>/year}" selectionChange=".onYear" items="{home>/years}" class="pbYears pbPills">
-            <items><SegmentedButtonItem key="{home>key}" text="{home>key}" /></items>
-          </SegmentedButton>
-          <Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>refresh}" press=".onRefresh" />
+        <!-- Cabeçalho da página: saudação integrada + filtros do período -->
+        <FlexBox renderType="Bare" class="pb-pagehead" wrap="Wrap" alignItems="End" justifyContent="SpaceBetween">
+          <VBox renderType="Bare" class="pb-pagehead-text">
+            <Title text="{home>/hello}" level="H1" class="pb-h1" wrapping="true" />
+            <Text text="{home>/subtitle}" class="pb-sub" />
+          </VBox>
+          <HBox renderType="Bare" class="pb-filterbar" visible="{home>/buyer}">
+            <SegmentedButton id="periodMode" selectedKey="{home>/period/mode}" selectionChange=".onPeriodMode" class="pb-seg"
+              ariaDescribedBy="periodLine">
+              <items>
+                <SegmentedButtonItem key="6" text="{i18n>homeChart6}" />
+                <SegmentedButtonItem key="12" text="{i18n>homeChart12}" />
+                <SegmentedButtonItem key="year" text="{i18n>homeYear}" />
+                <SegmentedButtonItem key="custom" text="{i18n>homeChartCustom}" />
+              </items>
+            </SegmentedButton>
+            <Select id="yearSel" selectedKey="{home>/year}" change=".onYear" items="{home>/years}" width="6.5rem"
+              visible="{= ${home>/period/mode} === 'year' }" class="pb-yearsel" tooltip="{i18n>homeYear}">
+              <core:Item key="{home>key}" text="{home>key}" />
+            </Select>
+            <Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>refresh}" press=".onRefresh" class="pb-iconbtn" />
+          </HBox>
+        </FlexBox>
+        <Text id="periodLine" text="{home>/period/line}" class="pb-periodline" visible="{= ${home>/buyer} &amp;&amp; !!${home>/period/line} }" />
+
+        <MessageStrip text="{i18n>homeDashError}" type="Warning" showIcon="true" visible="{home>/error}" class="pb-strip" />
+
+        <!-- 1. Indicadores -->
+        <FlexBox id="kpis" renderType="Bare" class="pb-grid pb-grid-kpi" visible="{home>/buyer}">
+          <VBox id="kpiSpend" renderType="Bare" class="pb-card pb-kpi">
+            <HBox renderType="Bare" class="pb-kpi-head">
+              <core:Icon src="sap-icon://cart" class="pb-kpi-icon pb-tone-info" decorative="true" />
+              <Text text="{i18n>hxSpend}" class="pb-kpi-label" />
+              <core:Icon src="sap-icon://navigation-right-arrow" class="pb-kpi-go" decorative="true" />
+            </HBox>
+            <Text text="{home>/kpi/spend/value}" tooltip="{home>/kpi/spend/full}" class="pb-kpi-value" wrapping="false" />
+            <Text text="{home>/kpi/spend/sub}" class="pb-kpi-sub" />
+            <HBox renderType="Bare" class="pb-kpi-foot">
+              <ObjectStatus text="{home>/kpi/spend/delta/text}" icon="{home>/kpi/spend/delta/icon}" state="{home>/kpi/spend/delta/state}"
+                visible="{= !!${home>/kpi/spend/delta/text} }" class="pb-delta" />
+              <Text text="{home>/kpi/spend/cmp}" class="pb-kpi-cmp" />
+            </HBox>
+            <core:HTML content="{home>/kpi/spend/spark}" />
+          </VBox>
+
+          <VBox id="kpiOpen" renderType="Bare" class="pb-card pb-kpi">
+            <HBox renderType="Bare" class="pb-kpi-head">
+              <core:Icon src="sap-icon://pending" class="pb-kpi-icon pb-tone-info" decorative="true" />
+              <Text text="{i18n>dashOpen}" class="pb-kpi-label" />
+              <ObjectStatus text="{home>/kpi/open/crit/text}" state="{home>/kpi/open/crit/state}" inverted="true" class="pb-chip"
+                visible="{= !!${home>/kpi/open/crit/text} }" />
+            </HBox>
+            <Text text="{home>/kpi/open/value}" class="pb-kpi-value" wrapping="false" />
+            <Text text="{home>/kpi/open/sub}" class="pb-kpi-sub" />
+            <HBox renderType="Bare" class="pb-kpi-foot">
+              <ObjectStatus text="{home>/kpi/open/lateText}" state="{home>/kpi/open/lateState}" icon="{home>/kpi/open/lateIcon}" class="pb-delta" />
+            </HBox>
+            <core:HTML content="{home>/kpi/open/bar}" />
+          </VBox>
+
+          <VBox id="kpiSaving" renderType="Bare" class="pb-card pb-kpi">
+            <HBox renderType="Bare" class="pb-kpi-head">
+              <core:Icon src="sap-icon://lead" class="pb-kpi-icon pb-tone-positive" decorative="true" />
+              <Text text="{i18n>dashSaving}" class="pb-kpi-label" />
+              <core:Icon src="sap-icon://navigation-right-arrow" class="pb-kpi-go" decorative="true" />
+            </HBox>
+            <Text text="{home>/kpi/saving/value}" tooltip="{home>/kpi/saving/full}" class="pb-kpi-value" wrapping="false" />
+            <Text text="{home>/kpi/saving/sub}" class="pb-kpi-sub" />
+            <HBox renderType="Bare" class="pb-kpi-foot">
+              <Text text="{home>/kpi/saving/foot}" class="pb-kpi-cmp" />
+            </HBox>
+          </VBox>
+
+          <VBox id="kpiContracts" renderType="Bare" class="pb-card pb-kpi">
+            <HBox renderType="Bare" class="pb-kpi-head">
+              <core:Icon src="sap-icon://customer-and-contacts" class="pb-kpi-icon pb-tone-navy" decorative="true" />
+              <Text text="{i18n>dashContracts}" class="pb-kpi-label" />
+              <core:Icon src="sap-icon://navigation-right-arrow" class="pb-kpi-go" decorative="true" />
+            </HBox>
+            <Text text="{home>/kpi/contracts/value}" class="pb-kpi-value" wrapping="false" />
+            <Text text="{home>/kpi/contracts/sub}" class="pb-kpi-sub" />
+            <core:HTML content="{home>/kpi/contracts/bar}" />
+            <HBox renderType="Bare" class="pb-kpi-foot">
+              <ObjectStatus text="{home>/kpi/contracts/expText}" state="{home>/kpi/contracts/expState}" icon="sap-icon://appointment-2" class="pb-delta" />
+            </HBox>
+          </VBox>
         </FlexBox>
 
-        <MessageStrip text="{i18n>homeDashError}" type="Warning" showIcon="true" visible="{home>/dash/error}" class="sapUiSmallMarginBottom" />
-
-        <!-- Indicadores (painel do comprador) -->
-        <FlexBox class="pbKpis" visible="{home>/buyer}" busy="{home>/dash/busy}" busyIndicatorDelay="0" wrap="Wrap" alignItems="Stretch">
-          <VBox id="kpiSpend" renderType="Bare" class="pbCard pbKpi">
-            <HBox alignItems="Center" class="pbKpiTop"><core:Icon src="sap-icon://cart" class="pbKpiIcon pbIcBlue" /><Text text="{home>/dash/spendTitle}" /></HBox>
-            <Text text="{home>/dash/spend}" class="pbKpiValue" wrapping="false" tooltip="{home>/dash/spend}" />
-            <Text text="{home>/dash/spendSub}" class="pbMuted pbSmall" />
-            <ObjectStatus text="{home>/dash/spendDelta/text}" state="{home>/dash/spendDelta/state}" icon="{home>/dash/spendDelta/icon}" visible="{= !!${home>/dash/spendDelta/text} }" class="pbTrend" />
-            <core:HTML content="{home>/dash/spark}" />
-          </VBox>
-          <VBox id="kpiOpen" renderType="Bare" class="pbCard pbKpi">
-            <HBox alignItems="Center" class="pbKpiTop"><core:Icon src="sap-icon://sales-order" class="pbKpiIcon pbIcViolet" /><Text text="{i18n>dashOpen}" /></HBox>
-            <Text text="{home>/dash/open}" class="pbKpiValue" wrapping="false" />
-            <Text text="{home>/dash/openSub}" class="pbMuted pbSmall" />
-            <ObjectStatus text="{home>/dash/lateText}" state="{= ${home>/dash/late} > 0 ? 'Error' : 'Success' }"
-              icon="{= ${home>/dash/late} > 0 ? 'sap-icon://alert' : 'sap-icon://accept' }" class="pbTrend" />
-            <core:HTML content="{home>/dash/lateBar}" />
-          </VBox>
-          <VBox id="kpiSaving" renderType="Bare" class="pbCard pbKpi">
-            <HBox alignItems="Center" class="pbKpiTop"><core:Icon src="sap-icon://lead" class="pbKpiIcon pbIcGreen" /><Text text="{i18n>dashSaving}" /></HBox>
-            <Text text="{home>/dash/saving}" class="pbKpiValue" wrapping="false" />
-            <Text text="{home>/dash/savingSub}" class="pbMuted pbSmall" />
-            <Text text="{home>/dash/rfqText}" class="pbMuted pbSmall pbKpiFoot" />
-          </VBox>
-          <VBox id="kpiContracts" renderType="Bare" class="pbCard pbKpi" visible="{home>/dash/hasContracts}">
-            <HBox alignItems="Center" class="pbKpiTop"><core:Icon src="sap-icon://appointment-2" class="pbKpiIcon pbIcOrange" /><Text text="{i18n>dashContracts}" /></HBox>
-            <Text text="{home>/dash/contracts}" class="pbKpiValue" wrapping="false" />
-            <Text text="{home>/dash/consumedText}" class="pbMuted pbSmall" />
-            <core:HTML content="{home>/dash/consumedBar}" />
-            <ObjectStatus text="{home>/dash/expiringText}" state="{= ${home>/dash/expiring} > 0 ? 'Warning' : 'None' }" icon="sap-icon://appointment-2" class="pbKpiFoot" />
-          </VBox>
-          <VBox id="kpiVendors" renderType="Bare" class="pbCard pbVendors">
-            <HBox justifyContent="SpaceBetween" alignItems="Center" class="pbVendorsHead">
-              <HBox alignItems="Center"><core:Icon src="sap-icon://horizontal-bar-chart" class="pbVendorsIcon" /><Title text="{i18n>dashTopVendors}" level="H2" /></HBox>
-              <Link text="{i18n>homeSeeAll}" press=".onOrders" class="pbOnDarkLink" />
-            </HBox>
-            <VBox items="{home>/dash/vendors}" renderType="Bare">
-              <VBox renderType="Bare" class="pbVendor">
-                <HBox alignItems="Center" renderType="Bare" class="pbVendorRow">
-                  <Text text="{home>rank}" class="pbRank" />
-                  <Text text="{home>cardName}" tooltip="{home>cardName}" wrapping="false" class="pbVendorName" />
-                  <Text text="{home>totalText}" wrapping="false" class="pbVendorValue" />
+        <!-- 2. Visão de compras + ranking de fornecedores -->
+        <FlexBox id="middle" renderType="Bare" class="pb-grid pb-grid-main" visible="{home>/buyer}">
+          <VBox id="chartCard" renderType="Bare" class="pb-card pb-panel">
+            <FlexBox renderType="Bare" class="pb-panel-head" wrap="Wrap" alignItems="Start" justifyContent="SpaceBetween">
+              <VBox renderType="Bare">
+                <Title text="{i18n>homeChartTitle}" level="H2" class="pb-h2" />
+                <core:HTML content="{home>/chart/legend}" />
+              </VBox>
+              <VBox renderType="Bare" class="pb-chart-sum">
+                <Text text="{home>/chart/total}" tooltip="{home>/chart/totalFull}" class="pb-chart-total" wrapping="false" />
+                <HBox renderType="Bare" class="pb-kpi-foot">
+                  <ObjectStatus text="{home>/chart/delta/text}" state="{home>/chart/delta/state}" icon="{home>/chart/delta/icon}"
+                    visible="{= !!${home>/chart/delta/text} }" class="pb-delta" />
+                  <Text text="{home>/chart/deltaLabel}" class="pb-kpi-cmp" />
                 </HBox>
-                <core:HTML content="{home>bar}" />
               </VBox>
+            </FlexBox>
+            <core:HTML content="{home>/chart/html}" />
+          </VBox>
+
+          <VBox id="kpiVendors" renderType="Bare" class="pb-card pb-panel">
+            <FlexBox renderType="Bare" class="pb-panel-head" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween">
+              <Title text="{i18n>dashTopVendors}" level="H2" class="pb-h2" />
+              <Link text="{i18n>homeSeeAll}" press=".onOrders" class="pb-link" />
+            </FlexBox>
+            <SegmentedButton selectedKey="{home>/rank/mode}" selectionChange=".onRankMode" class="pb-seg pb-seg-sm" width="100%">
+              <items>
+                <SegmentedButtonItem key="value" text="{i18n>hxRankValue}" />
+                <SegmentedButtonItem key="count" text="{i18n>hxRankCount}" />
+                <SegmentedButtonItem key="ticket" text="{i18n>hxRankTicket}" />
+              </items>
+            </SegmentedButton>
+            <VBox renderType="Bare" items="{home>/rank/items}" class="pb-rank">
+              <HBox renderType="Bare" class="pb-rank-row">
+                <Text text="{home>rank}" class="pb-rank-pos" />
+                <VBox renderType="Bare" class="pb-rank-main">
+                  <HBox renderType="Bare" class="pb-rank-line">
+                    <Text text="{home>name}" tooltip="{home>name}" wrapping="false" class="pb-rank-name" />
+                    <Text text="{home>valueText}" wrapping="false" class="pb-rank-value" />
+                  </HBox>
+                  <core:HTML content="{home>bar}" />
+                  <Text text="{home>meta}" wrapping="false" class="pb-rank-meta" />
+                </VBox>
+              </HBox>
             </VBox>
-            <Text text="{i18n>homeNoData}" visible="{= !${home>/dash/vendors/length} }" class="pbOnDarkMuted" />
+            <Text text="{home>/rank/empty}" visible="{= !!${home>/rank/empty} }" class="pb-empty-text" />
+            <Text text="{home>/rank/note}" visible="{= !!${home>/rank/note} }" class="pb-note" />
           </VBox>
         </FlexBox>
 
-        <!-- Visão de compras + alertas -->
-        <FlexBox id="middle" class="pbMiddle" wrap="Wrap" alignItems="Stretch">
-          <VBox renderType="Bare" class="pbCard pbPanel pbChartPanel" visible="{home>/buyer}" busy="{home>/dash/busy}" busyIndicatorDelay="0">
-            <FlexBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="pbPanelHead">
-              <HBox alignItems="Center"><core:Icon src="sap-icon://cart" class="pbPanelIcon" /><Title text="{i18n>homeChartTitle}" level="H2" /></HBox>
-              <SegmentedButton id="chartMode" selectedKey="{home>/chart/mode}" selectionChange=".onChartMode" class="pbFilters pbPills">
-                <items>
-                  <SegmentedButtonItem key="6" text="{i18n>homeChart6}" />
-                  <SegmentedButtonItem key="12" text="{i18n>homeChart12}" />
-                  <SegmentedButtonItem key="custom" text="{i18n>homeChartCustom}" icon="sap-icon://slim-arrow-down" />
-                </items>
-              </SegmentedButton>
+        <!-- 3. Alertas e pendências + Beto Intelligence -->
+        <FlexBox renderType="Bare" class="pb-grid pb-grid-attn" id="attn">
+          <VBox id="alertsCard" renderType="Bare" class="pb-card pb-panel">
+            <FlexBox renderType="Bare" class="pb-panel-head" alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap">
+              <Title text="{i18n>alertsTitle}" level="H2" class="pb-h2" />
+              <HBox renderType="Bare" class="pb-chips">
+                <ObjectStatus text="{alerts>/sum/critical}" state="Error" inverted="true" class="pb-chip" visible="{= !!${alerts>/sum/critical} }" />
+                <ObjectStatus text="{alerts>/sum/warning}" state="Warning" inverted="true" class="pb-chip" visible="{= !!${alerts>/sum/warning} }" />
+                <ObjectStatus text="{alerts>/sum/info}" state="Information" inverted="true" class="pb-chip" visible="{= !!${alerts>/sum/info} }" />
+              </HBox>
             </FlexBox>
-            <core:HTML content="{home>/chart/legend}" />
-            <FlexBox wrap="Wrap" alignItems="Center" class="pbChartArea">
-              <core:HTML content="{home>/chart/bars}" />
-              <VBox class="pbChartSummary">
-                <Text text="{home>/chart/total}" class="pbChartTotal" wrapping="false" tooltip="{home>/chart/totalFull}" />
-                <Text text="{home>/chart/totalLabel}" class="pbMuted pbSmall" />
-                <ObjectStatus text="{home>/chart/delta/text}" state="{home>/chart/delta/state}" icon="{home>/chart/delta/icon}" visible="{= !!${home>/chart/delta/text} }" class="pbChartDelta" />
-                <Text text="{home>/chart/deltaLabel}" class="pbMuted pbSmall" />
-              </VBox>
-            </FlexBox>
-          </VBox>
-
-          <VBox renderType="Bare" class="pbCard pbPanel pbAlerts" busy="{home>/alertsBusy}" busyIndicatorDelay="0">
-            <HBox justifyContent="SpaceBetween" alignItems="Center" class="pbPanelHead">
-              <HBox alignItems="Center"><core:Icon src="sap-icon://bell" class="pbPanelIcon" /><Title text="{i18n>alertsTitle}" level="H2" /></HBox>
-              <Text text="{alerts>/totalText}" class="pbMuted pbSmall" />
-            </HBox>
-            <List items="{alerts>/items}" showSeparators="Inner" noDataText="{i18n>alertsNone}" class="pbAlertList">
-              <CustomListItem type="Active" press=".onAlert">
-                <HBox alignItems="Center" class="pbAlert">
-                  <core:Icon src="{alerts>icon}" color="{alerts>color}" backgroundColor="{alerts>bg}" size="0.9375rem" class="pbAlertIcon" decorative="true" />
-                  <VBox class="pbAlertText">
-                    <FormattedText htmlText="{alerts>html}" />
-                    <Text text="{alerts>detail}" class="pbMuted pbSmall" visible="{= !!${alerts>detail} }" />
+            <List id="alertList" items="{alerts>/items}" showSeparators="None" noDataText="{i18n>alertsNone}" class="pb-alerts"
+              busy="{home>/alertsBusy}" busyIndicatorDelay="300" ariaLabelledBy="alertsCard">
+              <CustomListItem type="Active" press=".onAlert" highlight="{alerts>state}">
+                <HBox renderType="Bare" class="pb-alert">
+                  <core:Icon src="{alerts>icon}" color="{alerts>color}" backgroundColor="{alerts>bg}" class="pb-alert-icon" decorative="true" />
+                  <VBox renderType="Bare" class="pb-alert-text">
+                    <HBox renderType="Bare" class="pb-alert-line">
+                      <Text text="{alerts>count}" class="pb-alert-count" wrapping="false" />
+                      <Text text="{alerts>label}" class="pb-alert-label" />
+                    </HBox>
+                    <Text text="{alerts>detail}" class="pb-alert-detail" visible="{= !!${alerts>detail} }" />
                   </VBox>
-                  <core:Icon src="sap-icon://navigation-right-arrow" class="pbChevron" />
+                  <Text text="{alerts>levelText}" class="pb-alert-level" wrapping="false" />
+                  <core:Icon src="sap-icon://navigation-right-arrow" class="pb-chev" decorative="true" />
                 </HBox>
               </CustomListItem>
             </List>
           </VBox>
+
+          <VBox id="betoCard" renderType="Bare" class="pb-card pb-panel pb-beto" visible="{home>/beto/visible}">
+            <FlexBox renderType="Bare" class="pb-panel-head" alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap">
+              <HBox renderType="Bare" class="pb-beto-brand">
+                <Text text="B" class="pb-beto-logo" />
+                <VBox renderType="Bare">
+                  <Title text="{i18n>biTitle}" level="H2" class="pb-h2" />
+                  <Text text="{i18n>biSub}" class="pb-beto-sub" />
+                </VBox>
+              </HBox>
+              <HBox renderType="Bare" class="pb-chips">
+                <Text text="{i18n>biBadge}" class="pb-tag" tooltip="{i18n>biBadgeHint}" />
+                <Link text="{i18n>biOpen}" press=".onBeto" visible="{home>/beto/hasModule}" class="pb-link" />
+              </HBox>
+            </FlexBox>
+
+            <VBox renderType="Bare" items="{home>/beto/items}" class="pb-insights">
+              <VBox renderType="Bare" class="pb-insight">
+                <HBox renderType="Bare" class="pb-insight-head">
+                  <core:Icon src="{home>icon}" color="{home>color}" backgroundColor="{home>bg}" class="pb-insight-icon" decorative="true" />
+                  <Text text="{home>category}" class="pb-insight-cat" />
+                  <ObjectStatus text="{i18n>biPlanned}" state="None" inverted="true" class="pb-chip" visible="{home>planned}" />
+                </HBox>
+                <Text text="{home>title}" class="pb-insight-title" />
+                <Text text="{home>text}" class="pb-insight-text" />
+                <HBox renderType="Bare" class="pb-insight-foot">
+                  <Text text="{home>rule}" class="pb-insight-rule" visible="{= !!${home>rule} }" />
+                  <Link text="{home>link}" press=".onInsight" visible="{= !!${home>route} }" class="pb-link" />
+                </HBox>
+              </VBox>
+            </VBox>
+            <Text text="{i18n>biEmpty}" visible="{= !${home>/beto/items/length} }" class="pb-empty-text" />
+
+            <!-- Recomendações gerenciais (Beto, priorizadas por impacto) -->
+            <VBox renderType="Bare" class="pb-recs" visible="{home>/beto/hasModule}">
+              <Title text="{i18n>biRecsTitle}" level="H3" class="pb-h3" />
+              <List items="{home>/beto/recs}" showSeparators="Inner" noDataText="{i18n>biRecsNone}" class="pb-reclist">
+                <CustomListItem type="Active" press=".onRec">
+                  <HBox renderType="Bare" class="pb-rec">
+                    <core:Icon src="sap-icon://lightbulb" class="pb-rec-icon" decorative="true" />
+                    <Text text="{home>title}" class="pb-rec-title" />
+                    <Text text="{home>impact}" class="pb-rec-impact" wrapping="false" />
+                    <core:Icon src="sap-icon://navigation-right-arrow" class="pb-chev" decorative="true" />
+                  </HBox>
+                </CustomListItem>
+              </List>
+            </VBox>
+            <Text text="{i18n>biFoot}" class="pb-note" />
+          </VBox>
         </FlexBox>
 
-        <!-- Ações rápidas -->
-        <HBox alignItems="Center" class="pbSectionTitle">
-          <core:HTML content="&lt;svg class=&quot;pbBolt&quot; viewBox=&quot;0 0 24 24&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M13 2 4 14h7l-1 8 9-12h-7z&quot;/&gt;&lt;/svg&gt;" />
-          <Title text="{i18n>homeQuick}" level="H2" />
-        </HBox>
-        <List items="{home>/actions}" showSeparators="None" class="pbTileGrid" noDataText="{i18n>homeNoActions}">
+        <!-- 4. Ações rápidas -->
+        <Title text="{i18n>homeQuick}" level="H2" class="pb-h2 pb-section" />
+        <List items="{home>/actions}" showSeparators="None" class="pb-tiles" noDataText="{i18n>homeNoActions}">
           <CustomListItem type="Active" press=".onTile">
-            <VBox class="pbAction">
-              <core:Icon src="{home>icon}" class="pbActionIcon" />
-              <HBox justifyContent="SpaceBetween" alignItems="Center">
-                <Text text="{home>title}" class="pbActionTitle" />
-                <core:Icon src="sap-icon://navigation-right-arrow" class="pbChevron" />
-              </HBox>
-              <Text text="{home>subtitle}" class="pbMuted pbSmall" />
-            </VBox>
+            <HBox renderType="Bare" class="pb-tile">
+              <core:Icon src="{home>icon}" class="pb-tile-icon" decorative="true" />
+              <VBox renderType="Bare" class="pb-tile-text">
+                <Text text="{home>title}" class="pb-tile-title" wrapping="false" />
+                <Text text="{home>subtitle}" class="pb-tile-sub" wrapping="false" />
+              </VBox>
+            </HBox>
           </CustomListItem>
         </List>
 
-        <!-- Demais telas de cada módulo (o launchpad anterior continua acessível) -->
-        <VBox items="{home>/modules}" class="pbAllModules">
-          <VBox>
-            <Title text="{home>title}" level="H3" class="pbModuleTitle" />
-            <List items="{path: 'home>tiles', templateShareable: false}" showSeparators="None" class="pbTileGrid pbTileGridSmall">
+        <!-- Demais telas de cada módulo -->
+        <VBox renderType="Bare" items="{home>/modules}" class="pb-modules">
+          <VBox renderType="Bare">
+            <Title text="{home>title}" level="H3" class="pb-h3 pb-section" />
+            <List items="{path: 'home>tiles', templateShareable: false}" showSeparators="None" class="pb-tiles pb-tiles-sm">
               <CustomListItem type="Active" press=".onTile">
-                <HBox alignItems="Center" class="pbMiniTile">
-                  <core:Icon src="{home>icon}" class="pbMiniIcon" />
-                  <VBox class="pbMiniText">
-                    <Text text="{home>title}" class="pbActionTitle" wrapping="false" />
-                    <Text text="{home>subtitle}" class="pbMuted pbSmall" wrapping="false" />
+                <HBox renderType="Bare" class="pb-tile">
+                  <core:Icon src="{home>icon}" class="pb-tile-icon" decorative="true" />
+                  <VBox renderType="Bare" class="pb-tile-text">
+                    <Text text="{home>title}" class="pb-tile-title" wrapping="false" />
+                    <Text text="{home>subtitle}" class="pb-tile-sub" wrapping="false" />
                   </VBox>
                 </HBox>
               </CustomListItem>

@@ -2,6 +2,7 @@
   {
     "id": "demo",
     "name": "Empresa Demo Ltda",
+    "environment": "Homologação",
     "serviceLayerUrl": "https://seu-servidor-b1:50000/b1s/v1",
     "companyDB": "SBODEMOBR",
     "defaultLanguage": "pt",

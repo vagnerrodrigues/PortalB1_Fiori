@@ -1,47 +1,75 @@
-<mvc:View controllerName="portal.b1.modules.beto.controller.Inbox"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
-  <Page title="{i18n>betoTitle}" showNavButton="true" navButtonPress=".onNavBack">
-    <headerContent>
-      <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh" />
-      <Button icon="sap-icon://media-play" text="{i18n>betoRunNow}" type="Emphasized" press=".onRun" visible="{beto>/roles/admin}" enabled="{= !${beto>/health/running} }" />
-    </headerContent>
-    <content>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:dp="sap.f" controllerName="portal.b1.modules.beto.controller.Inbox">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{i18n>betoTitle}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{i18n>betoTitle}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+        <dp:actions>
+          <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh"/>
+          <Button icon="sap-icon://media-play" text="{i18n>betoRunNow}" type="Emphasized" press=".onRun" visible="{beto>/roles/admin}" enabled="{= !${beto>/health/running} }"/>
+        </dp:actions>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:content>
       <VBox class="sapUiSmallMargin">
-        <MessageStrip text="{i18n>betoStageInfo}" type="Information" showIcon="true" class="sapUiSmallMarginBottom" />
+        <MessageStrip text="{i18n>betoStageInfo}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
         <FlexBox wrap="Wrap" class="pbBetoStats">
-          <VBox class="pbCard pbBetoStat"><Text text="{i18n>betoPending}" class="pbMuted pbSmall" /><Text text="{= String(${beto>/health/recommendations/PENDENTE} || 0) }" class="pbBetoNum" /></VBox>
-          <VBox class="pbCard pbBetoStat"><Text text="{i18n>betoAccepted}" class="pbMuted pbSmall" /><Text text="{= String(${beto>/health/recommendations/ACEITA} || 0) }" class="pbBetoNum" /></VBox>
-          <VBox class="pbCard pbBetoStat"><Text text="{i18n>betoLastRun}" class="pbMuted pbSmall" /><Text text="{beto>/lastRunText}" class="pbBetoMid" /></VBox>
-          <VBox class="pbCard pbBetoStat"><Text text="{i18n>betoAudit}" class="pbMuted pbSmall" />
-            <ObjectStatus text="{= ${beto>/health/audit/ok} ? ${i18n>betoAuditOk} : ${i18n>betoAuditBroken} }" state="{= ${beto>/health/audit/ok} ? 'Success' : 'Error' }"
-              icon="{= ${beto>/health/audit/ok} ? 'sap-icon://shield' : 'sap-icon://alert' }" /></VBox>
+          <VBox class="pbCard pbBetoStat">
+            <Text text="{i18n>betoPending}" class="pbMuted pbSmall"/>
+            <Text text="{= String(${beto>/health/recommendations/PENDENTE} || 0) }" class="pbBetoNum"/>
+          </VBox>
+          <VBox class="pbCard pbBetoStat">
+            <Text text="{i18n>betoAccepted}" class="pbMuted pbSmall"/>
+            <Text text="{= String(${beto>/health/recommendations/ACEITA} || 0) }" class="pbBetoNum"/>
+          </VBox>
+          <VBox class="pbCard pbBetoStat">
+            <Text text="{i18n>betoLastRun}" class="pbMuted pbSmall"/>
+            <Text text="{beto>/lastRunText}" class="pbBetoMid"/>
+          </VBox>
+          <VBox class="pbCard pbBetoStat">
+            <Text text="{i18n>betoAudit}" class="pbMuted pbSmall"/>
+            <ObjectStatus text="{= ${beto>/health/audit/ok} ? ${i18n>betoAuditOk} : ${i18n>betoAuditBroken} }" state="{= ${beto>/health/audit/ok} ? 'Success' : 'Error' }" icon="{= ${beto>/health/audit/ok} ? 'sap-icon://shield' : 'sap-icon://alert' }"/>
+          </VBox>
         </FlexBox>
-
         <IconTabBar expandable="false" class="sapUiResponsiveContentPadding pbBetoTabs" headerBackgroundDesign="Transparent">
           <items>
             <IconTabFilter text="{i18n>betoTabRecs}" count="{= String(${beto>/recs/length}) }" key="recs">
               <SegmentedButton selectedKey="{beto>/status}" selectionChange=".onStatus" class="sapUiSmallMarginBottom">
                 <items>
-                  <SegmentedButtonItem key="PENDENTE" text="{i18n>betoPending}" />
-                  <SegmentedButtonItem key="ADIADA" text="{i18n>betoSnoozed}" />
-                  <SegmentedButtonItem key="" text="{i18n>all}" />
+                  <SegmentedButtonItem key="PENDENTE" text="{i18n>betoPending}"/>
+                  <SegmentedButtonItem key="ADIADA" text="{i18n>betoSnoozed}"/>
+                  <SegmentedButtonItem key="" text="{i18n>all}"/>
                 </items>
               </SegmentedButton>
               <List items="{beto>/recs}" noDataText="{i18n>betoNoRecs}" class="pbBetoList">
                 <CustomListItem type="Active" press=".onOpen">
                   <HBox alignItems="Start" class="pbBetoRec">
-                    <core:Icon src="sap-icon://lightbulb" class="pbBetoRecIcon" />
+                    <core:Icon src="sap-icon://lightbulb" class="pbBetoRecIcon"/>
                     <VBox class="pbBetoRecText">
                       <HBox alignItems="Center" wrap="Wrap" class="pbBetoRecHead">
-                        <ObjectStatus text="{beto>severityText}" state="{beto>severityState}" inverted="true" />
-                        <ObjectStatus text="{beto>statusText}" state="{beto>statusState}" />
-                        <Text text="{beto>impactText}" class="pbBetoImpact" visible="{= !!${beto>impactText} }" />
+                        <ObjectStatus text="{beto>severityText}" state="{beto>severityState}" inverted="true"/>
+                        <ObjectStatus text="{beto>statusText}" state="{beto>statusState}"/>
+                        <Text text="{beto>impactText}" class="pbBetoImpact" visible="{= !!${beto>impactText} }"/>
                       </HBox>
-                      <Text text="{beto>title}" class="pbActionTitle" />
-                      <Text text="{beto>explanation}" class="pbMuted pbSmall" maxLines="2" />
-                      <Text text="{beto>meta}" class="pbMuted pbSmall" />
+                      <Text text="{beto>title}" class="pbActionTitle"/>
+                      <Text text="{beto>explanation}" class="pbMuted pbSmall" maxLines="2"/>
+                      <Text text="{beto>meta}" class="pbMuted pbSmall"/>
                     </VBox>
-                    <core:Icon src="sap-icon://navigation-right-arrow" class="pbChevron" />
+                    <core:Icon src="sap-icon://navigation-right-arrow" class="pbChevron"/>
                   </HBox>
                 </CustomListItem>
               </List>
@@ -49,62 +77,92 @@
             <IconTabFilter text="{i18n>betoTabRuns}" key="runs">
               <Table items="{beto>/runs}" noDataText="{i18n>betoNoRuns}">
                 <columns>
-                  <Column><Text text="{i18n>betoColStart}" /></Column>
-                  <Column><Text text="{i18n>betoColTrigger}" /></Column>
-                  <Column><Text text="{i18n>betoColStatus}" /></Column>
-                  <Column hAlign="End"><Text text="{i18n>betoColFindings}" /></Column>
-                  <Column hAlign="End"><Text text="{i18n>betoColNew}" /></Column>
-                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>betoColSteps}" /></Column>
+                  <Column>
+                    <Text text="{i18n>betoColStart}"/>
+                  </Column>
+                  <Column>
+                    <Text text="{i18n>betoColTrigger}"/>
+                  </Column>
+                  <Column>
+                    <Text text="{i18n>betoColStatus}"/>
+                  </Column>
+                  <Column hAlign="End">
+                    <Text text="{i18n>betoColFindings}"/>
+                  </Column>
+                  <Column hAlign="End">
+                    <Text text="{i18n>betoColNew}"/>
+                  </Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true">
+                    <Text text="{i18n>betoColSteps}"/>
+                  </Column>
                 </columns>
                 <items>
                   <ColumnListItem>
-                    <Text text="{beto>startedText}" />
-                    <Text text="{beto>trigger}{= ${beto>actor} ? ' · ' + ${beto>actor} : '' }" />
-                    <ObjectStatus text="{beto>status}" state="{= ${beto>status} === 'CONCLUIDO' ? 'Success' : ${beto>status} === 'EXECUTANDO' ? 'Information' : 'Error' }" />
-                    <Text text="{beto>findings}" />
-                    <Text text="{beto>newRecs}" />
-                    <Text text="{beto>stepsText}" />
+                    <Text text="{beto>startedText}"/>
+                    <Text text="{beto>trigger}{= ${beto>actor} ? ' · ' + ${beto>actor} : '' }"/>
+                    <ObjectStatus text="{beto>status}" state="{= ${beto>status} === 'CONCLUIDO' ? 'Success' : ${beto>status} === 'EXECUTANDO' ? 'Information' : 'Error' }"/>
+                    <Text text="{beto>findings}"/>
+                    <Text text="{beto>newRecs}"/>
+                    <Text text="{beto>stepsText}"/>
                   </ColumnListItem>
                 </items>
               </Table>
             </IconTabFilter>
             <IconTabFilter text="{i18n>betoTabData}" key="data">
               <VBox class="sapUiSmallMarginBottom" visible="{beto>/roles/admin}">
-                <Title text="{i18n>betoConnTitle}" level="H3" />
-                <Text text="{i18n>betoConnHelp}" class="pbMuted pbSmall sapUiTinyMarginBottom" />
-                <Text text="{beto>/conn/info}" class="pbSmall" />
+                <Title text="{i18n>betoConnTitle}" level="H3"/>
+                <Text text="{i18n>betoConnHelp}" class="pbMuted pbSmall sapUiTinyMarginBottom"/>
+                <Text text="{beto>/conn/info}" class="pbSmall"/>
                 <FlexBox wrap="Wrap" alignItems="End" class="pbBetoConn">
-                  <VBox><Label text="{i18n>user}" labelFor="betoUser" /><Input id="betoUser" value="{beto>/conn/userName}" width="14rem" /></VBox>
-                  <VBox><Label text="{i18n>password}" labelFor="betoPass" /><Input id="betoPass" type="Password" value="{beto>/conn/password}" width="14rem" placeholder="{= ${beto>/conn/configured} ? '(guardada; digite para trocar)' : '' }" /></VBox>
-                  <Button text="{i18n>betoConnSave}" type="Emphasized" press=".onSaveConn" enabled="{= !!${beto>/conn/password} }" />
-                  <Button text="{i18n>betoConnTest}" press=".onTestConn" enabled="{beto>/conn/configured}" />
+                  <VBox>
+                    <Label text="{i18n>user}" labelFor="betoUser"/>
+                    <Input id="betoUser" value="{beto>/conn/userName}" width="14rem"/>
+                  </VBox>
+                  <VBox>
+                    <Label text="{i18n>password}" labelFor="betoPass"/>
+                    <Input id="betoPass" type="Password" value="{beto>/conn/password}" width="14rem" placeholder="{= ${beto>/conn/configured} ? '(guardada; digite para trocar)' : '' }"/>
+                  </VBox>
+                  <Button text="{i18n>betoConnSave}" type="Emphasized" press=".onSaveConn" enabled="{= !!${beto>/conn/password} }"/>
+                  <Button text="{i18n>betoConnTest}" press=".onTestConn" enabled="{beto>/conn/configured}"/>
                 </FlexBox>
-                <Text text="{beto>/conn/testText}" class="pbMuted pbSmall sapUiTinyMarginTop" />
+                <Text text="{beto>/conn/testText}" class="pbMuted pbSmall sapUiTinyMarginTop"/>
                 <HBox wrap="Wrap" items="{beto>/conn/tables}" class="pbBetoConn">
-                  <ObjectStatus title="{beto>tables}" text="{beto>how}" state="{beto>state}" class="sapUiSmallMarginEnd" />
+                  <ObjectStatus title="{beto>tables}" text="{beto>how}" state="{beto>state}" class="sapUiSmallMarginEnd"/>
                 </HBox>
               </VBox>
               <HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginTop">
-                <Title text="{i18n>betoWhTitle}" level="H3" />
-                <Button text="{i18n>betoSyncNow}" icon="sap-icon://synchronize" press=".onSync" visible="{beto>/roles/admin}" enabled="{= !${beto>/health/running} }" />
+                <Title text="{i18n>betoWhTitle}" level="H3"/>
+                <Button text="{i18n>betoSyncNow}" icon="sap-icon://synchronize" press=".onSync" visible="{beto>/roles/admin}" enabled="{= !${beto>/health/running} }"/>
               </HBox>
               <Table items="{beto>/wh}" noDataText="{i18n>betoWhEmpty}">
                 <columns>
-                  <Column><Text text="{i18n>betoColData}" /></Column>
-                  <Column hAlign="End"><Text text="{i18n>betoColTotal}" /></Column>
-                  <Column hAlign="End"><Text text="{i18n>betoColRead}" /></Column>
-                  <Column><Text text="{i18n>betoColMode}" /></Column>
-                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>betoColLast}" /></Column>
-                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>betoColStatus}" /></Column>
+                  <Column>
+                    <Text text="{i18n>betoColData}"/>
+                  </Column>
+                  <Column hAlign="End">
+                    <Text text="{i18n>betoColTotal}"/>
+                  </Column>
+                  <Column hAlign="End">
+                    <Text text="{i18n>betoColRead}"/>
+                  </Column>
+                  <Column>
+                    <Text text="{i18n>betoColMode}"/>
+                  </Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true">
+                    <Text text="{i18n>betoColLast}"/>
+                  </Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true">
+                    <Text text="{i18n>betoColStatus}"/>
+                  </Column>
                 </columns>
                 <items>
                   <ColumnListItem>
-                    <Text text="{beto>name}" />
-                    <Text text="{beto>total}" />
-                    <Text text="{beto>rows}" />
-                    <Text text="{beto>mode}" />
-                    <Text text="{beto>last} · {beto>ms} ms · até {beto>watermark}" />
-                    <ObjectStatus text="{= ${beto>ok} ? 'OK' : ${beto>error} }" state="{= ${beto>ok} ? 'Success' : 'Error' }" />
+                    <Text text="{beto>name}"/>
+                    <Text text="{beto>total}"/>
+                    <Text text="{beto>rows}"/>
+                    <Text text="{beto>mode}"/>
+                    <Text text="{beto>last} · {beto>ms} ms · até {beto>watermark}"/>
+                    <ObjectStatus text="{= ${beto>ok} ? 'OK' : ${beto>error} }" state="{= ${beto>ok} ? 'Success' : 'Error' }"/>
                   </ColumnListItem>
                 </items>
               </Table>
@@ -114,11 +172,11 @@
                 <CustomListItem>
                   <HBox alignItems="Center" justifyContent="SpaceBetween" class="pbBetoRec">
                     <VBox class="pbBetoRecText">
-                      <Text text="{beto>name} · v{beto>version}" class="pbActionTitle" />
-                      <Text text="{beto>description}" class="pbMuted pbSmall" />
-                      <Text text="{beto>meta}" class="pbMuted pbSmall" />
+                      <Text text="{beto>name} · v{beto>version}" class="pbActionTitle"/>
+                      <Text text="{beto>description}" class="pbMuted pbSmall"/>
+                      <Text text="{beto>meta}" class="pbMuted pbSmall"/>
                     </VBox>
-                    <Switch state="{beto>enabled}" enabled="{beto>/roles/admin}" change=".onSkillToggle" customTextOn="{i18n>switchYes}" customTextOff="{i18n>switchNo}" />
+                    <Switch state="{beto>enabled}" enabled="{beto>/roles/admin}" change=".onSkillToggle" customTextOn="{i18n>switchYes}" customTextOff="{i18n>switchNo}"/>
                   </HBox>
                 </CustomListItem>
               </List>
@@ -126,6 +184,6 @@
           </items>
         </IconTabBar>
       </VBox>
-    </content>
-  </Page>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

@@ -181,7 +181,7 @@ sap.ui.define([
         lines: d.lines.map(function (l) {
           return l.manual
             ? { itemCode: l.itemCode, itemName: l.itemName, uom: l.uom, quantity: l.quantity, requiredDate: l.requiredDate }
-            : { prEntry: l.prEntry, prDocNum: l.prDocNum, prLine: l.prLine, itemCode: l.itemCode, itemName: l.itemName, uom: l.uom,
+            : { prEntry: l.prEntry, prDocNum: l.prDocNum, prLine: l.prLine, requester: l.requester, itemCode: l.itemCode, itemName: l.itemName, uom: l.uom,
               quantity: l.quantity, requiredDate: l.requiredDate, warehouse: l.warehouse, costCenter: l.costCenter, freeText: l.freeText };
         }),
         suppliers: d.suppliers.map(function (s) { return { cardCode: s.cardCode, email: (s.email || "").trim() || undefined }; })

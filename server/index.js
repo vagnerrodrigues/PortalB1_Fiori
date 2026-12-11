@@ -112,6 +112,18 @@ function describe(tenant, user) {
 app.get('/api/health', (req, res) => res.json({ ok: true, mode: MOCK ? 'mock' : 'service-layer', modules: registry.map((m) => m.id) }));
 
 // Marca da tela de login: global ou da empresa escolhida (?tenant=)
+// Logo enviada em Configurações (pública: aparece no login). Cache longo; a URL muda (?v=) quando a logo muda.
+app.get('/api/branding/logo/:tenant/:kind', (req, res) => {
+  const t = tenantById(String(req.params.tenant));
+  if (!t || !branding.LOGO_KINDS.includes(req.params.kind)) return res.status(404).end();
+  const file = branding.logoPath(t.id, req.params.kind);
+  if (!require('fs').existsSync(file)) return res.status(404).end();
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Content-Security-Policy', "default-src 'none'");
+  res.sendFile(file);
+});
+
 app.get('/api/branding', (req, res) => {
   const t = req.query.tenant ? tenantById(String(req.query.tenant)) : null;
   res.json(t ? branding.forTenant(t) : branding.loadGlobal());

@@ -188,3 +188,14 @@
 .pb-fact { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
 .pb-fact-label.sapMLabel { color: var(--pb-text-2); font-size: var(--pb-fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; }
 .pb-fact-value.sapMText { color: var(--pb-text); font-size: var(--pb-fs-md); overflow-wrap: anywhere; }
+
+/* ---------- Configurações: logo ---------- */
+.pbLogoPanel { margin-top: var(--pb-s4); }
+.pbLogoHint.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+.pbLogoGrid { display: grid; grid-template-columns: minmax(0, 32rem); gap: var(--pb-s5); margin-top: var(--pb-s4); }
+.pbLogoSlot { display: flex; flex-direction: column; gap: var(--pb-s2); }
+.pbLogoPreview { height: 7rem; border-radius: var(--pb-r-lg); border: 1px dashed var(--pb-border); padding: var(--pb-s3) var(--pb-s5); }
+.pbLogoOnLight { background: #FFFFFF; }
+.pbLogoImg { max-height: 100%; max-width: 100%; }
+.pbLogoImg img, img.pbLogoImg { max-height: 4.5rem; max-width: 100%; object-fit: contain; }
+.pbLogoActions { gap: var(--pb-s2); }

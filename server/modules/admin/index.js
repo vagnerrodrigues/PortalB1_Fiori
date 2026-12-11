@@ -23,13 +23,26 @@ module.exports = {
     const r = express.Router();
 
     r.get('/settings', (req, res) => {
-      res.json({ ...settings.publicView(req.tenant.id), defaultProductName: branding.loadGlobal().productName });
+      res.json({ ...settings.publicView(req.tenant.id), defaultProductName: branding.loadGlobal().productName, defaultCompany: branding.loadGlobal().company });
     });
 
     r.put('/settings', wrap(async (req, res) => {
       const out = settings.save(req.tenant.id, req.body || {});
       audit(req, 'SETTINGS_SAVE', { email: out.email.enabled, host: out.email.host, productName: out.general.productName });
-      res.json({ ...out, branding: branding.forTenant(req.tenant), defaultProductName: branding.loadGlobal().productName });
+      res.json({ ...out, branding: branding.forTenant(req.tenant), defaultProductName: branding.loadGlobal().productName, defaultCompany: branding.loadGlobal().company });
+    }));
+
+    // Logo do portal (login, menu, e-mails da cotação). PNG gerado pela tela (já recortado e redimensionado).
+    r.put('/settings/logo/:kind', wrap(async (req, res) => {
+      branding.saveLogo(req.tenant.id, req.params.kind, req.body && req.body.dataUrl);
+      audit(req, 'SETTINGS_LOGO', { kind: req.params.kind });
+      res.json({ branding: branding.forTenant(req.tenant) });
+    }));
+    r.delete('/settings/logo/:kind', wrap(async (req, res) => {
+      if (!branding.LOGO_KINDS.includes(req.params.kind)) return res.status(400).json({ error: 'Tipo de logo inválido' });
+      branding.removeLogo(req.tenant.id, req.params.kind);
+      audit(req, 'SETTINGS_LOGO_RESET', { kind: req.params.kind });
+      res.json({ branding: branding.forTenant(req.tenant) });
     }));
 
     // E-mail de teste com a configuração GRAVADA (salve antes de testar)

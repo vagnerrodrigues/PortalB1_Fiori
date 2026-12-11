@@ -1,4 +1,4 @@
-<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:dp="sap.f" controllerName="portal.b1.modules.admin.controller.Settings">
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:dp="sap.f" xmlns:u="sap.ui.unified" controllerName="portal.b1.modules.admin.controller.Settings">
   <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true" showFooter="true">
     <dp:title>
       <dp:DynamicPageTitle>
@@ -30,6 +30,10 @@
               <Input value="{cfg>/general/productName}" maxLength="40" placeholder="{cfg>/defaultProductName}"/>
               <Label text=""/>
               <Text text="{i18n>admProductNameHint}" class="sapUiTinyMarginBottom"/>
+              <Label text="{i18n>admCompanyName}"/>
+              <Input value="{cfg>/general/companyName}" maxLength="60" placeholder="{cfg>/defaultCompany}"/>
+              <Label text=""/>
+              <Text text="{i18n>admCompanyNameHint}" class="sapUiTinyMarginBottom"/>
               <Label text="{i18n>admPortalUrl}"/>
               <Input value="{cfg>/general/portalUrl}" placeholder="https://portal.suaempresa.com.br" type="Url"/>
               <Label text=""/>
@@ -39,6 +43,26 @@
               <Label text=""/>
               <Text text="{i18n>admAiHint}"/>
             </f:SimpleForm>
+            <!-- Logo do portal: troca sem mexer em arquivos do servidor -->
+            <Panel headerText="{i18n>admLogo}" class="pbLogoPanel" expandable="false">
+              <Text text="{i18n>admLogoIntro}" class="pbLogoHint"/>
+              <FlexBox wrap="Wrap" class="pbLogoGrid" renderType="Bare">
+              <VBox class="pbLogoSlot" renderType="Bare">
+                <Text text="{i18n>admLogoLightHint}" class="pbLogoHint"/>
+                <HBox class="pbLogoPreview pbLogoOnLight" renderType="Bare" alignItems="Center" justifyContent="Center">
+                  <Image src="{brand>/logo}" alt="{i18n>admLogo}" decorative="false" class="pbLogoImg"/>
+                </HBox>
+                <HBox alignItems="Center" wrap="Wrap" class="pbLogoActions">
+                  <u:FileUploader buttonOnly="true" buttonText="{i18n>admLogoUpload}" icon="sap-icon://upload" style="Emphasized"
+                    fileType="png,jpg,jpeg,webp,svg" mimeType="image/png,image/jpeg,image/webp,image/svg+xml" sameFilenameAllowed="true"
+                    change=".onLogoFile" typeMissmatch=".onLogoType" core:require="{ FileUploader: 'sap/ui/unified/FileUploader' }">
+                    <u:customData><core:CustomData key="kind" value="light"/></u:customData>
+                  </u:FileUploader>
+                  <Button text="{i18n>admLogoReset}" icon="sap-icon://reset" type="Transparent" press=".onLogoReset('light')" visible="{= !!${brand>/customLogo/light} }"/>
+                </HBox>
+              </VBox>
+              </FlexBox>
+            </Panel>
           </IconTabFilter>
           <!-- ===== E-mail ===== -->
           <IconTabFilter key="email" text="{i18n>admEmail}" icon="sap-icon://email">

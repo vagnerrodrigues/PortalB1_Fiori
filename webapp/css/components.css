@@ -199,3 +199,19 @@
 .pbLogoImg { max-height: 100%; max-width: 100%; }
 .pbLogoImg img, img.pbLogoImg { max-height: 4.5rem; max-width: 100%; object-fit: contain; }
 .pbLogoActions { gap: var(--pb-s2); }
+
+/* =====================================================================
+   Celular/tablet (toque): garantias globais de responsividade
+   1. iOS Safari amplia a página ao focar campo com fonte < 16px e não desfaz o zoom:
+      a tela parece "cortada" à direita. Todo campo de digitação fica com 16px no toque.
+   2. Nada pode alargar a página (rolagem lateral): textos longos quebram, mídia não passa da largura.
+   ===================================================================== */
+@media (pointer: coarse), (max-width: 600px) {
+  input, textarea, select,
+  .sapMInputBaseInner, .sapMTextAreaInner, .sapMSltLabel, .sapMComboBoxBaseInner, .sapMDPInner, .sapMSFI {
+    font-size: 16px !important;
+  }
+}
+html, body { max-width: 100%; overflow-x: clip; }
+img, svg, video, canvas { max-width: 100%; }
+.sapMText, .sapMLabel, .sapMTitle, .sapMObjStatusText, .sapMLnk { overflow-wrap: anywhere; }

@@ -38,6 +38,15 @@ async function main() {
     assert.strictEqual(U(N('oq ue tenho que ver hj ?')), 'briefing');
     assert.strictEqual(U(N('dia')), 'greeting');
     assert.strictEqual(U(N('vou nessa beto')), 'bye');
+    assert.strictEqual(U(N('Quero criar uma solicitação de compra')), 'create-request');
+    assert.strictEqual(U(N('nova solicitacao')), 'create-request');
+    assert.strictEqual(U(N('preciso de uma solicitação de compra')), 'create-request');
+    assert.strictEqual(U(N('quero criar uma cotação')), 'create-rfq');
+    assert.notStrictEqual(U(N('solicitações pendentes de aprovação')), 'create-request');
+    const VS = [{ card_code: 'F10684', card_name: 'COMPRA SEGURA COMERCIO ELETRONICO LTDA' }, { card_code: 'F0001', card_name: 'Metalúrgica Paulista Ltda' }];
+    assert.strictEqual(chat.findVendor(VS, N('quero criar uma solicitação de compra'), 'quero criar uma solicitação de compra'), null);
+    assert.strictEqual(chat.findVendor(VS, N('como está a compra segura?'), 'como está a compra segura?').found.card_code, 'F10684');
+    ok('"criar solicitação/cotação" leva para a tela certa; palavras do assunto (compra, solicitação…) não viram nome de fornecedor');
     assert.strictEqual(U(N('vlw')), 'thanks');
     assert.strictEqual(U(N('tudo bem?')), 'smalltalk');
     assert.strictEqual(U(N('quais itens mais compro')), 'top-items');

@@ -224,6 +224,21 @@ Como funciona:
 
 **Demo:** `buyer` (inglês) e `compras` (espanhol), senha 1234.
 
+## Celular e tablet (responsividade)
+
+Regras globais, valem para qualquer tela nova sem configuração:
+
+- **Tabelas** (`webapp/model/responsiveTables.js`, instalado no `Component`): no celular, a 1ª coluna e o valor à direita ficam; as demais viram linhas abaixo do registro. Em qualquer tamanho, se uma coluna ficar espremida (< 64px) pelo conteúdo real, as secundárias descem. Exceção por tabela: `class="pbNoAutoPopin"`.
+- **Campos de digitação com 16px no toque** (`components.css`): abaixo disso o iPhone amplia a página ao focar e a tela parece cortada.
+- **Nada alarga a página**: textos longos quebram, mídia não passa da largura.
+
+Verificação automática (celular 390/360px e tablet 820px, todas as telas + painel do Beto, com nomes e valores longos simulados):
+
+```bash
+MOCK=1 PORT=3099 node server/index.js &
+npm run check:mobile -- http://localhost:3099 /tmp/prints   # sai com erro se algo cortar, espremer ou der zoom
+```
+
 ## Rodar a demo (sem SAP)
 
 ```bash

@@ -56,7 +56,15 @@ function overflowProbe() {
     if ([...el.children].some((c) => c.getBoundingClientRect().right > W + 1)) return; // reporta o mais interno
     out.push({ el: el.tagName.toLowerCase() + (el.id ? '#' + el.id.replace(/^__\w+\d+--/, '') : '') + '.' + String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className).trim().split(/\s+/).slice(0, 3).join('.'), right: Math.round(r.right), text: (el.textContent || '').trim().slice(0, 40) });
   });
-  return { W, docW: document.documentElement.scrollWidth, items: out.slice(0, 8) };
+  // campos com fonte < 16px: no iPhone, tocar neles amplia a página e ela fica "cortada"
+  const zoom = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea, select')]
+    .filter((el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); const fs = parseFloat(cs.fontSize); return r.width > 2 && r.height > 2 && +cs.opacity > 0 && fs > 0 && fs < 16 && !el.readOnly; })
+    .map((el) => ({ el: 'campo ' + (el.placeholder || el.getAttribute('aria-label') || el.id || el.tagName).slice(0, 40), right: Math.round(parseFloat(getComputedStyle(el).fontSize)), text: 'fonte < 16px (zoom do iPhone)' }));
+  // coluna de tabela espremida: texto quebrando quase letra por letra (linhas altíssimas)
+  const squeezed = [...document.querySelectorAll('td.sapMListTblCell, th.sapMListTblCell')]
+    .filter((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.width < 56 && (c.innerText || '').trim().length > 3; })
+    .slice(0, 3).map((c) => ({ el: 'coluna espremida', right: Math.round(c.getBoundingClientRect().width), text: (c.innerText || '').trim().slice(0, 30) }));
+  return { W, docW: document.documentElement.scrollWidth, items: out.slice(0, 8).concat(zoom.slice(0, 4), squeezed) };
 }
 
 (async () => {

@@ -84,7 +84,9 @@ function fix(n, protect = new Set()) {
 }
 
 const STOP = new Set(['ltda', 'eireli', 'comercio', 'industria', 'servicos', 'distribuidora', 'brasil', 'materiais', 'equipamentos', 'produtos', 'sistemas',
-  'compras', 'pedidos', 'pedido', 'fornecedor', 'fornecedores', 'quanto', 'comprei', 'gastei', 'principal', 'atrasados', 'abertos', 'como', 'esta', 'quem', 'qual']);
+  'compras', 'pedidos', 'pedido', 'fornecedor', 'fornecedores', 'quanto', 'comprei', 'gastei', 'principal', 'atrasados', 'abertos', 'como', 'esta', 'quem', 'qual',
+  // palavras do próprio assunto nunca identificam fornecedor ("quero criar uma solicitação de compra" ≠ "COMPRA SEGURA LTDA")
+  'compra', 'solicitacao', 'solicitacoes', 'cotacao', 'cotacoes', 'oferta', 'ofertas', 'criar', 'quero', 'preciso', 'nova', 'novo', 'fazer', 'abrir']);
 
 const SUGGEST_BUYER = ['Resumo de hoje', 'Criar pedido de compra', 'Pedidos atrasados', 'Quem é meu principal fornecedor?'];
 const SUGGEST_BASIC = ['O que você sabe fazer?', 'O que precisa da minha atenção?'];
@@ -396,6 +398,9 @@ const GREET = /^(oi+|ola+|opa|e ai|ei|hey|hello|hi|salve|fala|alo|bo[mn] dia|boa
 
 /** Intenção por conteúdo; cumprimento/conversa só entram quando nada de conteúdo casou. */
 function understand(n) {
+  // pedir para CRIAR documento: o Beto não lança nada no SAP, leva para a tela certa
+  if (/\b(criar|crie|cria|abrir|abra|fazer|faca|lancar|lance|incluir|registrar|emitir|gerar|nov[ao])\b.*\bsolicitac|\b(quero|preciso|gostaria)\b.*\b(uma )?solicitac\w* de compra/.test(n)) return 'create-request';
+  if (/\b(criar|crie|cria|abrir|abra|fazer|faca|lancar|incluir|nov[ao]|gerar|montar)\b.*\bcotac/.test(n)) return 'create-rfq';
   if (/\bquem (e|eh) voce\b|\bo que (e|eh) voce\b|\bvoce (e|eh) (quem|o que|um)\b|\bo que voce (e|eh)\b|\bse apresent|\bquem (e|eh) (o )?beto\b|\bpara que voce serve\b|\bvoce e uma? (ia|robo|pessoa|humano)|\bseu nome\b|\bcomo (voce )?se chama\b/.test(n)) return 'who-bot';
   if (/\bquem sou eu\b|\bquem (e|eh) eu\b|\bmeu (perfil|usuario|acesso|nome)\b|\bcomo (eu )?me chamo\b|\bque (eu )?sou\b|\bmeu papel\b/.test(n)) return 'who-me';
   if (/\bquantos fornecedores\b|\bnumero de fornecedores\b|\bfornecedores (ativos|cadastrados)\b/.test(n)) return 'vendors-count';
@@ -471,6 +476,10 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
   const nm = firstName(ctx);
   const sug = buyer ? SUGGEST_BUYER : SUGGEST_BASIC;
   switch (intent) {
+    case 'create-request': return done(reply('create-request', 'Para pedir material ou serviço, abra uma **nova solicitação de compra**: ela já segue as alçadas de aprovação do SAP. Eu só leio os dados (não lanço documentos), mas depois posso acompanhar com você.',
+      { actions: [{ label: 'Nova solicitação', route: 'compras.new' }], suggestions: buyer ? ['Pedidos atrasados', 'Resumo de hoje'] : ['O que precisa da minha atenção?'] }));
+    case 'create-rfq': return done(reply('create-rfq', 'Para cotar com vários fornecedores, abra uma **nova cotação online**: você escolhe os itens (das solicitações ou avulsos) e cada fornecedor recebe um link para informar preços.',
+      { actions: [{ label: 'Nova cotação', route: 'compras.rfqNew' }], suggestions: ['Quem é meu principal fornecedor?', 'Resumo de hoje'] }));
     case 'who-bot': return done(reply('who-bot', `Sou o **Beto**, o assistente de compras do portal. Eu leio os dados do SAP (somente leitura) e te aviso do que merece atenção: pedidos atrasados, fornecedores, gastos, itens e pendências de cadastro. Não executo nada no SAP: quem decide é você.${nm ? ` E você, ${nm}, já pode me perguntar:` : ' Experimente:'}`, { suggestions: sug }));
     case 'who-me': {
       const perfis = [roles.admin && 'administrador do Beto', roles.decider && 'aprovador', roles.buyer && 'comprador', roles.receiver && 'recebimento'].filter(Boolean);
@@ -506,4 +515,4 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
   }
 }
 
-module.exports = { answer, norm, fix, periodOf, understand };
+module.exports = { answer, norm, fix, periodOf, understand, findVendor };

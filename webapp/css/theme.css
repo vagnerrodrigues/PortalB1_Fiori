@@ -21,44 +21,7 @@
    ===================================================================== */
 .pbLogin.sapMPage > section, .pbLogin .sapMPageEnableScrolling { background: #FFFFFF !important; }
 .pbLoginSplit { display: flex; min-height: 100%; width: 100%; }
-.pbLoginPitch { flex: 1 1 58%; background: #F3F4FA; padding: 2.75rem 3.25rem 2rem; display: flex; flex-direction: column; position: relative; overflow: hidden; box-sizing: border-box; }
-.pbLoginPitch::after { content: ""; position: absolute; right: -14rem; bottom: -16rem; width: 34rem; height: 34rem; border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--pbAccent, #035DD0) 10%, transparent) 0%, transparent 70%); pointer-events: none; }
-.pbLoginBrand { display: flex; align-items: center; gap: 0.875rem; }
-.pbLoginLogo { height: 5.5rem; max-height: none; width: auto; max-width: 18rem; object-fit: contain; }
-.pbLoginProduct.sapMText { padding-left: 0.875rem; border-left: 1px solid #D5D7E6; font-weight: 700; font-size: 1.0625rem; color: var(--pbInk) !important; }
-.pbLoginPitchBody { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; max-width: 42rem; padding: 2.5rem 0; position: relative; z-index: 1; }
-.pbLoginKicker.sapMText { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.14em; color: var(--sapBrandColor, #070070) !important; margin-bottom: 1.25rem; }
-.pbLoginH { margin: 0 0 1.25rem; font-family: var(--sapFontFamily); font-size: clamp(2rem, 3.6vw, 3.25rem); line-height: 1.08; font-weight: 800; letter-spacing: -0.035em; color: var(--pbInk); }
-.pbLoginH span { color: color-mix(in srgb, var(--pbAccent, #035DD0) 75%, #3B2BE0); }
-.pbLoginSub.sapMText { font-size: 1.0625rem; line-height: 1.6; color: #4E4F6C !important; max-width: 36rem; }
-.pbLoginFoot.sapMText { font-size: 0.8125rem; color: #75768F !important; position: relative; z-index: 1; }
-
-.pbLoginCards { display: flex; gap: 1rem; margin-top: 2.25rem; align-items: flex-start; font-family: var(--sapFontFamily); }
-.pbLcCard { flex: 0 1 25rem; background: #FFFFFF; border-radius: 0.875rem; padding: 1.125rem 1.25rem 1.25rem; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05), 0 12px 32px rgba(20, 18, 70, 0.08);
-  border-top: 3px solid color-mix(in srgb, var(--pbAccent, #035DD0) 75%, #3B2BE0); }
-.pbLcTop { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.pbLcTop span { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; color: #4E4F6C; }
-.pbLcTop b { font-size: 0.6875rem; font-weight: 700; color: #9A5B00; background: #FFF1D6; border-radius: 999px; padding: 0.1875rem 0.625rem; }
-.pbLcTitle { font-size: 0.9375rem; font-weight: 700; color: var(--pbInk); margin: 0.75rem 0 0.875rem; }
-.pbLcBarLbl { display: flex; justify-content: space-between; font-size: 0.75rem; color: #5E5F7B; }
-.pbLcBarLbl strong { color: var(--pbInk); }
-.pbLcBar { height: 0.3125rem; background: #ECEEF6; border-radius: 999px; margin: 0.375rem 0 0.875rem; overflow: hidden; }
-.pbLcBar i { display: block; width: 66%; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--pbAccent, #035DD0) 75%, #3B2BE0); }
-.pbLcBeto { display: flex; gap: 0.625rem; background: #EFF1FE; border-radius: 0.625rem; padding: 0.625rem 0.75rem; align-items: flex-start; }
-.pbLcBeto em { font-style: normal; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; background: var(--pbNavy, #070070); color: #FFFFFF; font-size: 0.75rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
-.pbLcBeto p { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: #3D3E5C; }
-.pbLcBeto strong { color: var(--sapBrandColor, #070070); }
-.pbLcSide { flex: 0 1 17rem; display: flex; flex-direction: column; gap: 1rem; }
-.pbLcOk { background: #FFFFFF; border-radius: 0.75rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(20, 18, 70, 0.05), 0 8px 24px rgba(20, 18, 70, 0.06); }
-.pbLcOk p { margin: 0; font-size: 0.875rem; font-weight: 700; color: #137A47; display: flex; align-items: center; gap: 0.5rem; }
-.pbLcOk p i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #1DB36A; display: inline-block; }
-.pbLcOk small { font-size: 0.75rem; color: #6A6B88; }
-.pbLcDark { border-radius: 0.75rem; padding: 0.875rem 1rem 1rem; color: #FFFFFF; background: linear-gradient(140deg, var(--pbNavy, #070070), color-mix(in srgb, var(--pbNavy, #070070) 70%, var(--pbAccent, #035DD0))); box-shadow: 0 12px 28px rgba(7, 0, 112, 0.25); }
-.pbLcDark small { font-size: 0.75rem; color: rgba(255, 255, 255, 0.75); }
-.pbLcDark p { margin: 0.375rem 0 0; font-size: 0.875rem; }
-.pbLcDark strong { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; margin-right: 0.25rem; }
-
+/* lado esquerdo (Blue Pulse) e responsividade do login: css/login.css */
 .pbLoginFormWrap { flex: 0 0 42%; display: flex; align-items: center; justify-content: center; padding: 2rem; box-sizing: border-box; background: #FFFFFF; }
 .pbLoginForm { width: 100%; max-width: 24rem; display: flex; flex-direction: column; }
 .pbLoginLogoMobile { display: none; height: 2rem; width: auto; margin-bottom: 1.75rem; object-fit: contain; object-position: left; }
@@ -77,15 +40,7 @@
 .pbLoginSafe .sapUiIcon { color: #75768F !important; font-size: 0.75rem; }
 .pbLoginSafe .sapMText { color: #75768F !important; font-size: 0.75rem; }
 
-@media (max-width: 1100px) { .pbLcSide { display: none; } .pbLoginPitch { padding: 2rem; } }
-@media (max-width: 860px) {
-  .pbLoginPitch { display: none; }
-  .pbLoginFormWrap { flex: 1 1 100%; align-items: flex-start; padding-top: 3rem; }
-  .pbLoginLogoMobile { display: block; }
-}
-
 /* logo de parceiro (SAP) */
-.pbLoginPartner { height: 1.125rem; opacity: 0.55; filter: grayscale(0.4); width: auto; margin-left: 1rem; padding-left: 1rem; border-left: 1px solid #D5D8EA; }
 .pbPartner { margin-top: 0; flex: 0 0 auto; padding: 0.625rem 1.25rem; align-items: center; gap: 0.625rem; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .pbPartnerTxt.sapMText { color: rgba(255, 255, 255, 0.6) !important; font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .pbPartnerLogo { height: 1rem; width: auto; opacity: 0.5; filter: grayscale(0.3); }

@@ -87,6 +87,9 @@
           "uri": "css/components.css"
         },
         {
+          "uri": "css/login.css"
+        },
+        {
           "uri": "css/tokens.css"
         }
       ]

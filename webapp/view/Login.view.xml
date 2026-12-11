@@ -1,21 +1,71 @@
 <mvc:View controllerName="portal.b1.controller.Login"
   xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
-  <!-- Login em duas colunas: apresentação do produto (esquerda) + formulário (direita). No celular só o formulário. -->
+  <!-- Login em duas colunas: Blue Pulse (esquerda, ~66%) + formulário (direita). No celular: formulário primeiro, Blue Pulse abaixo. -->
   <Page showHeader="false" class="pbLogin">
     <FlexBox renderType="Bare" class="pbLoginSplit">
-      <VBox renderType="Bare" class="pbLoginPitch">
+      <VBox renderType="Bare" class="pbLoginPitch pbPulseSide">
         <HBox renderType="Bare" class="pbLoginBrand">
-          <Image src="{brand>/logo}" class="pbLoginLogo" alt="{brand>/company}" decorative="false" />
+          <HBox renderType="Bare" class="pbPulseLogoChip"><Image src="{brand>/logo}" class="pbLoginLogo" alt="{brand>/company}" decorative="false" /></HBox>
           <Text text="{brand>/productName}" class="pbLoginProduct" />
           <Image src="{brand>/partnerLogo}" class="pbLoginPartner" alt="SAP" decorative="true" visible="{= !!${brand>/partnerLogo} }" />
         </HBox>
         <VBox renderType="Bare" class="pbLoginPitchBody">
-          <Text text="{i18n>loginKicker}" class="pbLoginKicker" />
           <core:HTML content="{i18n>loginHeadline}" />
           <Text text="{i18n>loginSub}" class="pbLoginSub" />
-          <core:HTML content="{i18n>loginIllustration}" />
+
+          <!-- BLUE PULSE: demonstração interativa (dados fixos por minuto, nada vem do SAP antes do login) -->
+          <VBox renderType="Bare" class="pbPulse">
+            <HBox renderType="Bare" class="pbPulseHead">
+              <core:HTML content="&lt;svg class=&quot;pbPulseEcg&quot; viewBox=&quot;0 0 64 40&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M2 22h14l5-12 7 24 6-30 6 26 4-8h18&quot;/&gt;&lt;/svg&gt;" />
+              <VBox renderType="Bare" class="pbPulseHeadText">
+                <Title text="BLUE PULSE" level="H2" class="pbPulseTitle" />
+                <Text text="{i18n>pulseTagline}" class="pbPulseTagline" />
+                <Text text="{i18n>pulseSub}" class="pbPulseSubline" />
+              </VBox>
+              <HBox renderType="Bare" class="pbPulseLive"><HBox renderType="Bare" class="pbPulseLiveDot" /><Text text="{i18n>pulseLive}" /></HBox>
+            </HBox>
+
+            <HBox renderType="Bare" class="pbPulseTimeRow">
+              <VBox renderType="Bare" class="pbPulseClock">
+                <Label text="{i18n>pulseSelected}" labelFor="pulseSlider" class="pbPulseClockLabel" />
+                <Text text="{pulse>/time}" class="pbPulseClockValue" />
+              </VBox>
+              <VBox renderType="Bare" class="pbPulseTrack">
+                <Slider id="pulseSlider" min="0" max="1439" step="1" value="{pulse>/minute}" width="100%" showAdvancedTooltip="false" showHandleTooltip="false"
+                  liveChange=".onPulseLive" change=".onPulseChange" ariaLabelledBy="pulseSliderLabel" class="pbPulseSlider" />
+                <core:InvisibleText id="pulseSliderLabel" text="{i18n>pulseSliderAria}" />
+                <HBox renderType="Bare" class="pbPulseTicks">
+                  <Text text="00h" class="pbPulseTick t0" /><Text text="06h" class="pbPulseTick t6" /><Text text="12h" class="pbPulseTick t12" />
+                  <Text text="18h" class="pbPulseTick t18" /><Text text="23h" class="pbPulseTick t23" />
+                </HBox>
+              </VBox>
+            </HBox>
+
+            <HBox renderType="Bare" class="pbPulseCards" items="{path: 'pulse>/cards', templateShareable: false}">
+              <HBox renderType="Bare" class="pbPulseCard">
+                <customData><core:CustomData key="kind" value="{pulse>key}" writeToDom="true" /></customData>
+                <HBox renderType="Bare" class="pbPulseCardIcon"><core:Icon src="{pulse>icon}" decorative="true" /></HBox>
+                <VBox renderType="Bare" class="pbPulseCardBody">
+                  <Text text="{pulse>value}" class="pbPulseCardValue" />
+                  <Text text="{pulse>label}" class="pbPulseCardLabel" />
+                </VBox>
+                <Text text="{= ${pulse>trend} ? (${pulse>dir} === 'up' ? '↑ ' : '↓ ') + ${pulse>trend} : '' }" class="pbPulseCardTrend">
+                  <customData><core:CustomData key="dir" value="{pulse>dir}" writeToDom="true" /></customData>
+                </Text>
+              </HBox>
+            </HBox>
+          </VBox>
+
+          <HBox renderType="Bare" class="pbPulseInsight">
+            <core:Icon src="sap-icon://lightbulb" decorative="true" class="pbPulseInsightIcon" />
+            <VBox renderType="Bare" class="pbPulseInsightText">
+              <Text text="{pulse>/phaseTitle}" class="pbPulseInsightTitle" />
+              <Text text="{pulse>/phaseMsg}" class="pbPulseInsightMsg" />
+            </VBox>
+            <Button icon="sap-icon://navigation-right-arrow" type="Transparent" press=".onPulseNext" tooltip="{i18n>pulseNext}" class="pbPulseInsightBtn" />
+          </HBox>
         </VBox>
-        <Text text="{brand>/company} · SAP Business One" class="pbLoginFoot" />
+        <core:HTML content="&lt;svg class=&quot;pbPulseWave&quot; viewBox=&quot;0 0 1200 260&quot; preserveAspectRatio=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;&lt;defs&gt;&lt;linearGradient id=&quot;pbWg&quot; x1=&quot;0&quot; x2=&quot;1&quot;&gt;&lt;stop offset=&quot;0&quot; stop-color=&quot;#1E90FF&quot; stop-opacity=&quot;0&quot;/&gt;&lt;stop offset=&quot;.5&quot; stop-color=&quot;#4FC3FF&quot; stop-opacity=&quot;.9&quot;/&gt;&lt;stop offset=&quot;1&quot; stop-color=&quot;#1E90FF&quot; stop-opacity=&quot;0&quot;/&gt;&lt;/linearGradient&gt;&lt;pattern id=&quot;pbWd&quot; width=&quot;14&quot; height=&quot;14&quot; patternUnits=&quot;userSpaceOnUse&quot;&gt;&lt;circle cx=&quot;2&quot; cy=&quot;2&quot; r=&quot;1.1&quot; fill=&quot;#5BB8FF&quot;/&gt;&lt;/pattern&gt;&lt;linearGradient id=&quot;pbWf&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;0&quot; y2=&quot;1&quot;&gt;&lt;stop offset=&quot;0&quot; stop-color=&quot;#fff&quot; stop-opacity=&quot;0&quot;/&gt;&lt;stop offset=&quot;.55&quot; stop-color=&quot;#fff&quot; stop-opacity=&quot;.55&quot;/&gt;&lt;stop offset=&quot;1&quot; stop-color=&quot;#fff&quot; stop-opacity=&quot;.9&quot;/&gt;&lt;/linearGradient&gt;&lt;mask id=&quot;pbWm&quot;&gt;&lt;rect width=&quot;1200&quot; height=&quot;260&quot; fill=&quot;url(#pbWf)&quot;/&gt;&lt;/mask&gt;&lt;/defs&gt;&lt;path class=&quot;pbWaveDots&quot; mask=&quot;url(#pbWm)&quot; fill=&quot;url(#pbWd)&quot; d=&quot;M0 150 C200 90 380 200 600 140 S980 80 1200 150 V260 H0Z&quot;/&gt;&lt;path class=&quot;pbWaveLine l1&quot; d=&quot;M0 160 C200 100 380 210 600 150 S980 90 1200 160&quot;/&gt;&lt;path class=&quot;pbWaveLine l2&quot; d=&quot;M0 190 C220 130 420 230 640 175 S1000 120 1200 190&quot;/&gt;&lt;path class=&quot;pbWaveLine l3&quot; d=&quot;M0 215 C240 170 440 250 660 205 S1020 160 1200 215&quot;/&gt;&lt;/svg&gt;" />
       </VBox>
       <VBox renderType="Bare" class="pbLoginFormWrap">
         <VBox renderType="Bare" class="pbLoginForm">
@@ -37,6 +87,7 @@
             <core:Icon src="sap-icon://shield" decorative="true" />
             <Text text="{i18n>loginSafe}" />
           </HBox>
+          <Text text="{brand>/company} · SAP Business One" class="pbLoginFoot" />
         </VBox>
       </VBox>
     </FlexBox>

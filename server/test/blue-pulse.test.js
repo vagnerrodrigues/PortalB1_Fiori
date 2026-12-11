@@ -1,0 +1,28 @@
+'use strict';
+/** Blue Pulse (login): dados demonstrativos determinísticos, limites e fases. Roda o módulo UI5 com um sap.ui.define mínimo. */
+const assert = require('assert');
+const path = require('path');
+let mod;
+global.sap = { ui: { define: (deps, fn) => { mod = fn(); } } };
+require(path.join(__dirname, '..', '..', 'webapp', 'model', 'BluePulse.js'));
+const P = mod;
+const v = (m) => { const o = P.at(m); return [o.requests, o.approvals, o.quotes, o.deliveries]; };
+assert.deepStrictEqual(v(480), [5, 2, 3, 2]);
+assert.deepStrictEqual(v(600), [12, 6, 9, 5]);
+assert.deepStrictEqual(v(840), [15, 4, 12, 7]);
+assert.deepStrictEqual(v(1020), [8, 3, 6, 4]);
+console.log('  ✔ 08h, 10h, 14h e 17h batem com a especificação');
+for (let m = 0; m < 1440; m++) assert.deepStrictEqual(P.at(m), P.at(m));
+console.log('  ✔ mesmo minuto, mesmos números (0..1439)');
+assert.strictEqual(P.at(-50).minute, 0); assert.strictEqual(P.at(5000).minute, 1439);
+assert.strictEqual(P.label(0), '00:00'); assert.strictEqual(P.label(1439), '23:59'); assert.strictEqual(P.label(555), '09:15');
+console.log('  ✔ limites 00:00–23:59 e formato HH:MM');
+const ph = (m) => P.at(m).phase;
+assert.deepStrictEqual([ph(420), ph(600), ph(780), ph(960), ph(1200), ph(1400), ph(60)], ['start', 'accelerate', 'negotiate', 'deliver', 'close', 'night', 'night']);
+assert.strictEqual(P.nextPhaseStart(600), 720); assert.strictEqual(P.nextPhaseStart(1400), 360);
+console.log('  ✔ fases do dia e "próxima fase"');
+for (let m = 0; m < 1440; m++) v(m).forEach((x) => assert.ok(Number.isInteger(x) && x >= 0));
+P.setSource({ anchors: { requests: [[0, 100], [1439, 100]], approvals: [[0, 1], [1439, 1]], quotes: [[0, 2], [1439, 2]], deliveries: [[0, 3], [1439, 3]] } });
+assert.deepStrictEqual(v(700), [100, 1, 2, 3]); P.setSource(null); assert.deepStrictEqual(v(600), [12, 6, 9, 5]);
+console.log('  ✔ fonte trocável (dados reais no Dashboard) e volta à demonstração');
+console.log('\nBlue Pulse: OK');

@@ -184,6 +184,8 @@ async function prTaxFields(tenant, ctx, refs) {
       (d.DocumentLines || []).forEach((l) => {
         const f = pick(l, TAX_FIELD);
         Object.keys(f).filter((k) => REFORM_FIELD.test(k)).forEach((k) => delete f[k]);
+        // Unidade de medida da linha: sem ela, item com grupo de UM dá "specify a UoM code" (1470000315)
+        if (Number.isInteger(l.UoMEntry) && l.UoMEntry > 0) f.UoMEntry = l.UoMEntry;
         out.set(`${e}:${l.LineNum}`, f);
       });
     } catch (err) {
@@ -192,6 +194,27 @@ async function prTaxFields(tenant, ctx, refs) {
     }
   }
   return out;
+}
+
+/**
+ * Unidade de medida de compra padrão do item, para linha sem base que ainda não tem UoMEntry
+ * (item avulso, ou solicitação sem a informação). Item com grupo "Manual" (-1) não precisa.
+ */
+async function ensureUoM(tenant, ctx, lines) {
+  const need = [...new Set(lines.filter((l) => l && l.ItemCode && !l.BaseType && l.UoMEntry === undefined).map((l) => l.ItemCode))];
+  if (!need.length) return lines;
+  const uom = new Map();
+  for (const code of need) {
+    try {
+      const it = await sl.request(tenant, ctx.cookie, 'GET', `/Items('${encodeURIComponent(String(code).replace(/'/g, "''"))}')?$select=UoMGroupEntry,DefaultPurchasingUoMEntry`);
+      if (it && Number(it.UoMGroupEntry) > 0 && Number(it.DefaultPurchasingUoMEntry) > 0) uom.set(code, Number(it.DefaultPurchasingUoMEntry));
+    } catch (err) {
+      if (err.status === 401) throw err;
+      console.warn(`[compras] unidade de compra do item ${code} não lida: ${err.message}`);
+    }
+  }
+  lines.forEach((l) => { if (l && !l.BaseType && l.UoMEntry === undefined && uom.has(l.ItemCode)) l.UoMEntry = uom.get(l.ItemCode); });
+  return lines;
 }
 
 /** Campos da reforma tributária do último pedido de compra aceito: por item, e o mais recente como reserva. */
@@ -308,6 +331,7 @@ async function createQuotation(tenant, ctx, p) {
       WarehouseCode: l.warehouse || undefined, CostingCode: l.costCenter || undefined, FreeText: l.freeText || undefined
     }))
   };
+  await ensureUoM(tenant, ctx, body.DocumentLines);
   // p.unlinked: sem vínculo com a solicitação (pasta de anexos do SAP inacessível, 131-102); origem no texto da linha
   if (p.unlinked) console.warn('[compras] oferta sem vínculo, campos fiscais por linha:', JSON.stringify(body.DocumentLines.map((l) => pick(l, TAX_FIELD))));
   return (p.unlinked ? createWithTaxInfo : base.createDocument)(tenant, ctx, 'pq', body, (d) => d.CardCode === p.cardCode);
@@ -389,6 +413,7 @@ async function createPurchaseOrder(tenant, ctx, user, p) {
       AgreementRowNumber: l.agreementNo && l.agreementLine !== undefined && l.agreementLine !== null ? Number(l.agreementLine) : undefined
     })))
   };
+  await ensureUoM(tenant, ctx, body.DocumentLines);
   return (taxMap ? createWithTaxInfo : base.createDocument)(tenant, ctx, 'po', body, (d) => d.CardCode === p.cardCode);
 }
 

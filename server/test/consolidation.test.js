@@ -245,8 +245,10 @@ function slShape() {
     if (method === 'POST' && p === '/PurchaseOrders') return { DocEntry: 70, DocNum: 9070 };
     if (method === 'POST' && p === '/PurchaseQuotations') return { DocEntry: 12, DocNum: 5012 };
     if (method === 'GET' && p.startsWith('/PurchaseRequests(40)')) {
-      return { DocumentLines: [{ LineNum: 2, ItemCode: 'A1', Quantity: 5, TaxCode: 'C01', Usage: 9, CSTforCBS: '00', CSTforIBS: '00', CBSClassification: '000001', FreeText: null, DocumentLinesBinAllocations: [] }] };
+      return { DocumentLines: [{ LineNum: 2, ItemCode: 'A1', Quantity: 5, UoMEntry: 7, UoMCode: 'CX', TaxCode: 'C01', Usage: 9, CSTforCBS: '00', CSTforIBS: '00', CBSClassification: '000001', FreeText: null, DocumentLinesBinAllocations: [] }] };
     }
+    if (method === 'GET' && p.startsWith("/Items('AV1')")) return { UoMGroupEntry: 3, DefaultPurchasingUoMEntry: 12 };
+    if (method === 'GET' && p.startsWith("/Items('MAN')")) return { UoMGroupEntry: -1, DefaultPurchasingUoMEntry: null };
     if (/\/List$/.test(p.split('?')[0])) throw new sl.SLError(400, -1, "Table 'OPOR' not accessible");
     if (p.startsWith('/SQLQueries(')) throw new sl.SLError(404, -1, 'not found');
     return {};
@@ -294,6 +296,18 @@ function slShape() {
       assert.deepStrictEqual([pqL.BaseType, pqL.ItemCode, pqL.Quantity, pqL.WarehouseCode, pqL.FreeText], [undefined, 'A1', 5, '01', 'Solic. 1040']);
       assert.deepStrictEqual([pqL.CSTforCBS, pqL.CSTforIBS, pqL.CBSClassification, pqL.TaxCode, pqL.Usage], ['200', '200', undefined, 'C01', 9]);
       ok('Service Layer: oferta sem vínculo: código de imposto e utilização da solicitação; CST de CBS/IBS do último pedido aceito (a solicitação tinha "00")');
+
+      calls.length = 0;
+      await proc.createQuotation({ id: 't' }, {}, { cardCode: 'F1', requiredDate: '2026-12-20', validUntil: '2026-12-15', unlinked: true,
+        lines: [{ prEntry: 40, prDocNum: 1040, prLine: 2, itemCode: 'A1', quantity: 5 }, { itemCode: 'AV1', quantity: 1 }, { itemCode: 'MAN', quantity: 2 }] });
+      const uomL = calls.find((c) => c.p === '/PurchaseQuotations').body.DocumentLines;
+      assert.deepStrictEqual(uomL.map((l) => l.UoMEntry), [7, 12, undefined]);
+      assert.ok(!calls.some((c) => c.p.startsWith("/Items('A1')")), 'linha da solicitação não consulta o item');
+      calls.length = 0;
+      await proc.createPurchaseOrder({ id: 't' }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20',
+        lines: [{ itemCode: 'A1', quantity: 5, unitPrice: 2, taxFrom: { prEntry: 40, prLine: 2 } }, { itemCode: 'AV1', quantity: 1, unitPrice: 3 }] });
+      assert.deepStrictEqual(calls.find((c) => c.p === '/PurchaseOrders').body.DocumentLines.map((l) => l.UoMEntry), [7, 12]);
+      ok('linha sem vínculo leva a unidade de medida (UoMEntry) da solicitação; item avulso usa a UM de compra do cadastro; grupo manual não envia (erro 1470000315)');
 
       calls.length = 0;
       await proc.createPurchaseOrder({ id: 't', defaults: { lineDefaults: { CSTforCBS: '000', CSTforIBS: '000' } } }, {}, { userCode: 'u' }, { cardCode: 'F1', dueDate: '2026-12-20',

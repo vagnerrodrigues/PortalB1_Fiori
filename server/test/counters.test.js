@@ -49,6 +49,29 @@ const { createCounters } = require('../modules/compras/counters');
   assert.strictEqual((await createCounters().read('t', 'a_b', { mine: async () => 3 })).mine, 3);
   ok('usuários com nomes parecidos não compartilham o valor salvo');
 
+  // ---- pedidos do ano
+  const oc = require('../modules/compras/ordersCache');
+  let v = 1; let reads = 0;
+  const o = (id = 'o', db = 'DB') => ({ tenant: { id, companyDB: db, serviceLayerUrl: 'u' }, ctx: {}, year: new Date().getFullYear(), b1: { ordersForYear: async () => { reads++; const x = v; await sleep(20); return [x]; } } });
+  assert.deepStrictEqual(await oc.get(o()), [1]); v = 2; oc.clear('o');
+  assert.deepStrictEqual(await oc.get(o()), [1]); assert(oc.updating('o')); await sleep(40);
+  assert.deepStrictEqual(await oc.get(o()), [2]); assert.strictEqual(reads, 2);
+  assert.deepStrictEqual(await oc.get({ ...o(), force: true }), [2]); assert.strictEqual(reads, 3);
+  delete require.cache[require.resolve('../modules/compras/ordersCache')];
+  const oc2 = require('../modules/compras/ordersCache');
+  assert.deepStrictEqual(await oc2.get(o()), [2]); assert.strictEqual(reads, 3);
+  delete require.cache[require.resolve('../modules/compras/ordersCache')];
+  v = 9; assert.deepStrictEqual(await require('../modules/compras/ordersCache').get(o('o', 'OUTRA')), [9]);
+  ok('pedidos: anterior na hora após gravar ou reiniciar, novo em seguida; outra base não reaproveita');
+
+  const swr = require('../modules/compras/swr').createSwr(); let s = 0; const fn = async () => ++s;
+  const opt = { fresh: 20, stale: 200 };
+  assert.strictEqual(await swr.get('k', opt, fn), 1); assert.strictEqual(await swr.get('k', opt, fn), 1); await sleep(30);
+  assert.strictEqual(await swr.get('k', opt, fn), 1); await sleep(5); assert.strictEqual(await swr.get('k', opt, fn), 2);
+  assert.strictEqual(await swr.get('k', { ...opt, force: true }, fn), 3); await sleep(210);
+  assert.strictEqual(await swr.get('k', opt, fn), 4);
+  ok('telas pesadas: na hora dentro do prazo, atualiza por trás, espera quando está velho');
+
   // ---- SQL de aprovações
   const sqlQuery = require('../core/sqlQuery');
   const log = [];

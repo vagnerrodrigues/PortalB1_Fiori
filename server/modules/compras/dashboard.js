@@ -9,6 +9,7 @@ const ordersCache = require('./ordersCache');
 
 const TTL = 10 * 60000;
 const cache = new Map();
+const agreementsCache = require('./swr').createSwr();
 const round2 = (n) => Math.round(n * 100) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -86,14 +87,15 @@ async function build({ tenant, ctx, b1, year, buildMap, force = false }) {
   if (hit && !force && Date.now() - hit.at < TTL) return hit.value;
   // Em sequência (e não em paralelo): a sessão do SL atende uma chamada por vez
   const orders = await ordersCache.get({ tenant, ctx, b1, year: Number(year), force }).catch((e) => { console.error('[painel] pedidos:', e.message); return null; });
-  const agreements = await b1.listAgreements(tenant, ctx, {}).catch((e) => { console.error('[painel] contratos:', e.message); return null; });
+  const agreements = await agreementsCache.get(tenant.id, { fresh: TTL, stale: 24 * 3600e3, force }, () => b1.listAgreements(tenant, ctx, {})).catch((e) => { console.error('[painel] contratos:', e.message); return null; });
   const value = {
     year: Number(year), generatedAt: new Date().toISOString(),
     orders: orders ? orderStats(orders) : null,
     rfq: rfqStats(tenant.id, year, buildMap),
     agreements: agreements ? agreementStats(agreements) : null
   };
-  cache.set(key, { at: Date.now(), value });
+  // Montado com dado anterior (pedidos ainda sendo relidos): não guarda, a próxima abertura já traz o novo
+  if (!ordersCache.updating(tenant.id)) cache.set(key, { at: Date.now(), value });
   return value;
 }
 

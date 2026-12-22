@@ -15,6 +15,7 @@ const access = require('../../core/access');
 const { createService, buildMap } = require('./rfq');
 const dashboard = require('./dashboard');
 const { createCounters } = require('./counters');
+const { createSwr } = require('./swr');
 const ordersCache = require('./ordersCache');
 const relations = require('./relations');
 const consolidation = require('./consolidation');
@@ -152,6 +153,11 @@ module.exports = {
 
     // Contadores dos tiles: a tela recebe na hora o último valor e a leitura do SAP segue por trás (ver counters.js)
     const counters = createCounters();
+    // Leituras pesadas de tela (A cotar, Consolidação): por usuário, porque o SAP pode filtrar por permissão.
+    // Gravação pelo portal muda a chave (generation) e força reler. Quem grava valida lendo o SAP direto.
+    const screens = createSwr();
+    const screen = (req, name, fn, force) => screens.get(`${name}:${req.tenant.id}:${req.session.user.userCode}:${counters.generation(req.tenant.id)}`,
+      { fresh: 60000, stale: 10 * 60000, force }, fn);
     const poCount = (req) => cached(`pocount:${req.tenant.id}:${req.session.user.userCode}:${counters.generation(req.tenant.id)}`, 300000,
       () => b1.countOpen(req.tenant, req.session.ctx, 'po'));
     r.get('/counters', wrap(async (req, res) => {
@@ -402,12 +408,13 @@ module.exports = {
     r.get('/consolidation', buyerOnly, wrap(async (req, res) => {
       const branch = req.query.branch && /^\d+$/.test(String(req.query.branch)) ? Number(req.query.branch) : null;
       // Em sequência: a sessão do Service Layer atende uma chamada por vez
-      const lines = await openWithReservations(req, branch);
+      const force = req.query.refresh === '1';
+      const lines = await screen(req, `cons:${branch || 0}`, () => openWithReservations(req, branch), force);
       const prices = await priceHistory(req, req.query.refresh === '1').catch((e) => {
         console.error('[compras] histórico de preços falhou:', e.message);
         return { mode: 'error', rows: [] };
       });
-      const agreements = await b1.listAgreements(req.tenant, req.session.ctx, { activeOnly: true }).catch(() => []);
+      const agreements = await screen(req, 'agr', () => b1.listAgreements(req.tenant, req.session.ctx, { activeOnly: true }), force).catch(() => []);
       const out = consolidation.build({ lines, history: prices.rows, agreements, options: consolidationOptions(req.tenant) });
       res.json({ ...out, priceSource: prices.mode });
     }));
@@ -552,14 +559,14 @@ module.exports = {
       const prevOrders = await ordersCache.get({ ...o, year: y - 1, force }).catch(() => []);
       const rfqSt = dashboard.rfqStats(req.tenant.id, y, buildMap);
       const value = kpis.compute({ orders, prevOrders, rfq: rfqSt, today: new Date() });
-      kpiCache.set(key, { at: Date.now(), value });
+      if (!ordersCache.updating(req.tenant.id)) kpiCache.set(key, { at: Date.now(), value });
       res.json(value);
     }));
 
     // ---------- Cotação online ----------
     const idOk = (req, res) => (/^\d+$/.test(req.params.id) ? true : (res.status(400).json({ error: 'Parâmetro inválido' }), false));
     r.get('/rfq', buyerOnly, wrap(async (req, res) => res.json(rfq.list(req))));
-    r.get('/rfq/sources', buyerOnly, wrap(async (req, res) => res.json(await rfq.sources(req, req.query.branch || null))));
+    r.get('/rfq/sources', buyerOnly, wrap(async (req, res) => res.json(await screen(req, `src:${req.query.branch || ''}`, () => rfq.sources(req, req.query.branch || null)))));
     r.post('/rfq', buyerOnly, wrap(async (req, res) => {
       const out = await rfq.create(req, req.body);
       audit(req, 'RFQ_CREATE', { id: out.id, suppliers: out.suppliers.map((s) => s.cardCode) });

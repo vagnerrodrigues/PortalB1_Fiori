@@ -167,6 +167,7 @@ const TOOLS = [
       }
       if (errors.length) throw bad(errors.join('; '));
       const r = await c.b1.createPurchaseRequest(c.tenant, c.ctx, c.user, { ...payload, docType: 'items' });
+      if (c.b1.clearPending) c.b1.clearPending(c.tenant, { hard: false }); // a lista do portal relê na próxima abertura
       c.audit('PR_CREATE', { ...r, via: 'mcp' });
       if (r.source === 'draft') notify.approvalRequested(c.req, c.b1, r.entry);
       return r.source === 'draft'

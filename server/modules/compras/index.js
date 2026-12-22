@@ -14,6 +14,7 @@ const notify = require('../../core/notify');
 const access = require('../../core/access');
 const { createService, buildMap } = require('./rfq');
 const dashboard = require('./dashboard');
+const { createCounters } = require('./counters');
 const ordersCache = require('./ordersCache');
 const relations = require('./relations');
 const consolidation = require('./consolidation');
@@ -149,50 +150,35 @@ module.exports = {
       return p;
     };
 
-    // Contadores dos tiles
-    // Contadores dos tiles: consultas leves ($count), cache curto por usuário, independentes entre si
-    const counterCache = new Map();
-    const COUNTER_WAIT_MS = Number(process.env.COUNTER_WAIT_MS || 2500);
-    const TIMEOUT = Symbol('timeout');
-    const withTimeout = (p, ms) => new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(TIMEOUT), ms);
-      p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
-    });
-    const clearCounters = (req) => { for (const k of counterCache.keys()) if (k.startsWith(`${req.tenant.id}:`)) counterCache.delete(k); };
+    // Contadores dos tiles: a tela recebe na hora o último valor e a leitura do SAP segue por trás (ver counters.js)
+    const counters = createCounters();
+    const poCount = (req) => cached(`pocount:${req.tenant.id}:${req.session.user.userCode}:${counters.generation(req.tenant.id)}`, 300000,
+      () => b1.countOpen(req.tenant, req.session.ctx, 'po'));
     r.get('/counters', wrap(async (req, res) => {
       if (b1.warmup) b1.warmup(req.tenant, req.session.ctx); // tela inicial já aquece o catálogo de itens
-      const key = `${req.tenant.id}:${req.session.user.userCode}`;
-      const hit = counterCache.get(key);
-      if (hit && Date.now() - hit.at < 30000) return res.json(hit.value);
       const buyer = access.canTile(req.tenant, req.session.user, 'compras', { buyer: true });
-      const [mine, approvals, rfqs, orders] = await Promise.allSettled([
-        b1.countMyRequests(req.tenant, req.session.ctx, req.session.user),
-        // Aprovações podem demorar (OData sem SQL liberado): o tile não espera; a leitura segue e fica em cache
-        withTimeout(b1.countPendingApprovals(req.tenant, req.session.ctx, req.session.user), COUNTER_WAIT_MS),
+      const { tenant, session: { ctx, user } } = req;
+      // Em sequência: a sessão do Service Layer atende uma chamada por vez, e assim outra tela pode passar no meio
+      const readers = {
         // Em andamento = ainda sem pedido: recebendo respostas, prazo vencido ou encerrada aguardando decisão
-        buyer ? Promise.resolve(rfq.list(req).filter((x) => ['OPEN', 'EXPIRED', 'CLOSED'].includes(x.status) || x.pendingSync).length) : Promise.resolve(undefined),
-        buyer ? b1.countOpen(req.tenant, req.session.ctx, 'po') : Promise.resolve(undefined)
-      ]);
-      [mine, approvals, rfqs, orders].forEach((x) => { if (x.status === 'rejected' && x.reason !== TIMEOUT) console.error('[compras] contador falhou:', x.reason && x.reason.message); });
-      const out = {};
-      if (mine.status === 'fulfilled') out.mine = mine.value;
-      if (approvals.status === 'fulfilled') out.approvals = approvals.value;
-      const partial = approvals.status === 'rejected' && approvals.reason === TIMEOUT;
-      if (partial) out._pending = ['approvals'];
-      if (rfqs.status === 'fulfilled' && rfqs.value !== undefined) out.rfq = rfqs.value;
-      if (orders.status === 'fulfilled' && orders.value !== undefined) out.orders = orders.value;
-      if (isReceiver(req)) {
-        out.receipts = out.orders !== undefined ? out.orders
-          : await b1.countOpen(req.tenant, req.session.ctx, 'po').catch(() => undefined);
-      }
-      if (!partial) counterCache.set(key, { at: Date.now(), value: out });
-      res.json(out);
+        ...(buyer ? { rfq: () => rfq.list(req).filter((x) => ['OPEN', 'EXPIRED', 'CLOSED'].includes(x.status) || x.pendingSync).length } : {}),
+        mine: () => b1.countMyRequests(tenant, ctx, user),
+        approvals: () => b1.countPendingApprovals(tenant, ctx, user),
+        ...(buyer ? { orders: () => poCount(req) } : {}),
+        ...(isReceiver(req) ? { receipts: () => poCount(req) } : {})
+      };
+      res.json(await counters.read(tenant.id, user.userCode, readers));
     }));
     r.use((req, res, next) => {
       if (req.method !== 'GET') {
-        clearCounters(req);
-        // Gravou algo: aprovações do usuário releem; a leitura da empresa fica vencida e atualiza por trás
-        if (b1.clearPending) b1.clearPending(req.tenant, { hard: false });
+        // Gravou algo: aprovações do usuário releem; a leitura da empresa fica vencida e atualiza por trás.
+        // Antes e depois de gravar: uma leitura feita durante a gravação ainda traz o dado antigo.
+        const expire = () => {
+          counters.expire(req.tenant.id);
+          if (b1.clearPending) b1.clearPending(req.tenant, { hard: false });
+        };
+        expire();
+        res.on('finish', expire);
         // Pedido/documento novo: o painel e os indicadores precisam reler (cache compartilhado dos pedidos)
         res.on('finish', () => { if (res.statusCode < 400) { dashboard.clear(req.tenant.id); kpiCache.delete(req.tenant.id); } });
       }

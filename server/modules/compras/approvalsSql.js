@@ -26,6 +26,15 @@ const WHERE = {
   owner: `WHERE T0."OwnerID" = :owner AND ${OBJ_FILTER} ORDER BY T0."WddCode" DESC`,
   draft: `WHERE T0."DraftEntry" = :draft AND ${OBJ_FILTER} ORDER BY T0."WddCode" DESC`
 };
+/**
+ * Só os códigos das solicitações do usuário em aprovação ou aprovadas e ainda não geradas (tile "Minhas solicitações").
+ * Sem aprovadores nem rascunhos: a consulta "owner" traz o histórico inteiro do usuário e custava ~10 s só para contar.
+ */
+const OWNER_COUNT = {
+  code: 'PB_APPR_OWNER_N', name: 'Portal B1 - solicitacoes do originador em aprovacao',
+  sql: 'SELECT T0."WddCode" FROM "OWDD" T0 WHERE T0."OwnerID" = :owner AND T0."ObjType" = \'1470000113\' ' +
+    'AND (T0."Status" = \'W\' OR T0."Status" = \'Y\') ORDER BY T0."WddCode"'
+};
 const NAMES = { pending: 'aprovacoes pendentes do usuario', owner: 'aprovacoes do originador', draft: 'aprovacao de um rascunho' };
 const CODES = { pending: 'PB_APPR_PENDING', owner: 'PB_APPR_OWNER', draft: 'PB_APPR_DRAFT' };
 /** Duas versões de cada consulta: com o cabeçalho do rascunho (preferida) e sem (se o SL recusar o LEFT JOIN). */
@@ -74,6 +83,8 @@ function toSL(rows) {
 
 const off = new Set(); // empresas onde o SL recusou OWDD/WDD1 em SQLQueries
 const plainOnly = new Set(); // empresas onde o LEFT JOIN com ODRF não passou
+/** Demora ou queda de rede não quer dizer que a tabela está bloqueada: não desliga o SQL até reiniciar o portal. */
+const isTransient = (e) => e.status === 504 || e.code === 'TIMEOUT' || e.code === 'NETWORK';
 async function run(tenant, ctx, kind, params) {
   if (off.has(tenant.id)) return null;
   for (const withDraft of plainOnly.has(tenant.id) ? [false] : [true, false]) {
@@ -81,6 +92,10 @@ async function run(tenant, ctx, kind, params) {
       return toSL((await sqlQuery.run(tenant, ctx, query(kind, withDraft), params, 5000)).rows);
     } catch (e) {
       if (e.status === 401) throw e; // sessão expirada: não é falta de permissão na tabela
+      if (isTransient(e)) {
+        console.warn(`[compras] SQL de aprovacoes (${kind}) sem resposta agora: ${e.message}`);
+        continue;
+      }
       if (withDraft) { plainOnly.add(tenant.id); continue; }
       off.add(tenant.id);
       console.error(`[compras] SQL de aprovacoes indisponivel (${e.message}); usando ApprovalRequests (mais lento). ` +
@@ -90,7 +105,20 @@ async function run(tenant, ctx, kind, params) {
   return null;
 }
 
+/** Quantidade de solicitações do usuário em aprovação; null = sem SQL (o chamador usa o OData). */
+async function countByOwner(tenant, ctx, ownerKey) {
+  if (off.has(tenant.id)) return null;
+  try {
+    return (await sqlQuery.run(tenant, ctx, OWNER_COUNT, { owner: Number(ownerKey) }, 5000)).rows.length;
+  } catch (e) {
+    if (e.status === 401) throw e;
+    console.warn(`[compras] contagem de aprovacoes por SQL falhou: ${e.message}`);
+    return null;
+  }
+}
+
 module.exports = {
+  countByOwner,
   pendingFor: (tenant, ctx, userKey) => run(tenant, ctx, 'pending', { user: Number(userKey) }),
   byOwner: (tenant, ctx, ownerKey) => run(tenant, ctx, 'owner', { owner: Number(ownerKey) }),
   byDraft: (tenant, ctx, draftEntry) => run(tenant, ctx, 'draft', { draft: Number(draftEntry) }),

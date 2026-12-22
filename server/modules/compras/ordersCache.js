@@ -23,7 +23,7 @@ function peek(key, tenant, year) {
     try {
       const saved = disk.get(COLL, tenant.id, year);
       // confere o banco: a mesma empresa pode ter sido apontada para outra base (homologação x produção)
-      if (saved && saved.db === tenant.companyDB && saved.url === tenant.serviceLayerUrl && Array.isArray(saved.value)) store.set(key, { at: saved.at, value: saved.value, gen: -1 });
+      if (saved && saved.db === tenant.companyDB && saved.url === tenant.serviceLayerUrl && Array.isArray(saved.value)) store.set(key, { at: saved.at, value: saved.value, gen: genOf(tenant.id) ? -2 : -1 });
     } catch (e) { console.warn(`[pedidos] cópia salva ilegível: ${e.message}`); }
   }
   return store.get(key);

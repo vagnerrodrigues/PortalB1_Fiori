@@ -72,6 +72,17 @@ const { createCounters } = require('../modules/compras/counters');
   assert.strictEqual(await swr.get('k', opt, fn), 4);
   ok('telas pesadas: na hora dentro do prazo, atualiza por trás, espera quando está velho');
 
+  // painel: gravação com contratos lentos não deixa o painel antigo guardado
+  const dash = require('../modules/compras/dashboard');
+  let total = 100; const yr = new Date().getFullYear();
+  const db1 = { ordersForYear: async () => { const x = total; await sleep(5); return [{ total: x, date: `${yr}-01-02`, status: 'OPEN', cardCode: 'F' }]; },
+    listAgreements: async () => { await sleep(40); return []; } };
+  const bd = () => dash.build({ tenant: { id: 'd', companyDB: 'D', serviceLayerUrl: 'u' }, ctx: {}, b1: db1, year: yr, buildMap: () => ({}) });
+  assert.strictEqual((await bd()).orders.total, 100); total = 250; dash.clear('d');
+  assert.strictEqual((await bd()).orders.total, 100); await sleep(60);
+  assert.strictEqual((await bd()).orders.total, 250);
+  ok('painel: depois de gravar, a segunda abertura já traz o valor novo');
+
   // ---- SQL de aprovações
   const sqlQuery = require('../core/sqlQuery');
   const log = [];

@@ -556,10 +556,11 @@ module.exports = {
       // Em sequência: a sessão do Service Layer atende uma chamada por vez. Pedidos vêm do cache compartilhado com o painel inicial.
       const o = { tenant: req.tenant, ctx: req.session.ctx, b1 };
       const orders = await ordersCache.get({ ...o, year: y, force });
+      const old = ordersCache.updating(req.tenant.id); // dado anterior: não guarda o resultado
       const prevOrders = await ordersCache.get({ ...o, year: y - 1, force }).catch(() => []);
       const rfqSt = dashboard.rfqStats(req.tenant.id, y, buildMap);
       const value = kpis.compute({ orders, prevOrders, rfq: rfqSt, today: new Date() });
-      if (!ordersCache.updating(req.tenant.id)) kpiCache.set(key, { at: Date.now(), value });
+      if (!old && !ordersCache.updating(req.tenant.id)) kpiCache.set(key, { at: Date.now(), value });
       res.json(value);
     }));
 

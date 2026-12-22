@@ -26,6 +26,6 @@ function createSwr(max = 300) {
     p.catch((e) => console.error(`[compras] atualização em segundo plano (${key}): ${e.message}`));
     return Promise.resolve(hit.value);
   }
-  return { get };
+  return { get, updating: (key) => inflight.has(key) };
 }
 module.exports = { createSwr };

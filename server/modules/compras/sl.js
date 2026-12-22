@@ -366,7 +366,7 @@ const approvalsSql = require('./approvalsSql');
  */
 async function approvalsForDrafts(tenant, ctx, filterExtra, objs = [OBJ_PURCHASE_REQUEST], spec = null) {
   let rows = null;
-  if (spec && spec.owner !== undefined) rows = await approvalsSql.byOwner(tenant, ctx, spec.owner);
+  if (spec && spec.owner !== undefined) rows = await ownerSql(tenant, ctx, spec.owner);
   else if (spec && spec.draft !== undefined) rows = await approvalsSql.byDraft(tenant, ctx, spec.draft);
   if (!rows) {
     const extra = String(filterExtra || '').replace(/^\s*and\s+/i, '');
@@ -385,6 +385,22 @@ async function approvalsForDrafts(tenant, ctx, filterExtra, objs = [OBJ_PURCHASE
 const APPR_PAGE = Number(process.env.SL_APPR_PAGE || 500);
 const ownerCache = new Map();
 const OWNER_TTL = 60000;
+/** Mesma leitura por SQL, com o mesmo cache curto: listas de solicitações, ofertas e pedidos pedem a mesma coisa. */
+async function ownerSql(tenant, ctx, ownerKey) {
+  const key = `${tenant.id}|sql:${Number(ownerKey)}`;
+  const hit = ownerCache.get(key);
+  if (hit && Date.now() - hit.at < OWNER_TTL) return hit.p;
+  const p = approvalsSql.byOwner(tenant, ctx, ownerKey);
+  if (ownerCache.size > 500) ownerCache.clear();
+  ownerCache.set(key, { at: Date.now(), p });
+  const drop = () => { const h = ownerCache.get(key); if (h && h.p === p) ownerCache.delete(key); };
+  p.then((rows) => {
+    if (!rows) return drop(); // sem SQL: não guarda, o chamador segue pelo OData
+    const h = ownerCache.get(key);
+    if (h && h.p === p) h.at = Date.now();
+  }, drop);
+  return p;
+}
 async function ownerApprovals(tenant, ctx, extra, useCache = true) {
   const key = `${tenant.id}|${extra}`;
   const hit = useCache && ownerCache.get(key);
@@ -622,10 +638,10 @@ async function countMyRequests(tenant, ctx, user) {
   // as duas contagens em paralelo
   const [open, viaSql] = await Promise.all([
     count(`/PurchaseRequests/$count?$filter=Requester eq '${u}' and DocumentStatus eq 'bost_Open' and Cancelled eq 'tNO'`),
-    approvalsSql.byOwner(tenant, ctx, user.internalKey)
+    approvalsSql.countByOwner(tenant, ctx, user.internalKey)
   ]);
-  if (viaSql) {
-    inApproval = viaSql.filter((a) => String(a.ObjectType) === OBJ_PURCHASE_REQUEST && ['arsPending', 'arsApproved'].includes(a.Status)).length;
+  if (viaSql !== null) {
+    inApproval = viaSql;
   } else try {
     inApproval = await count(`/ApprovalRequests/$count?$filter=${flow} and ObjectType eq '${OBJ_PURCHASE_REQUEST}'`);
   } catch (_) {

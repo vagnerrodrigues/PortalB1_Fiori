@@ -97,7 +97,8 @@ async function openRequestLines(tenant, ctx, opts = {}) {
         estimatedPrice: r.Price ?? null
       }));
     } catch (e) {
-      sqlOpenLinesOff = true;
+      if (e.status === 401) throw e;
+      sqlOpenLinesOff = e.status !== 504 && e.code !== 'NETWORK'; // demora ou queda não é tabela bloqueada
       console.error(`[compras] SQL de linhas abertas indisponível (${e.message}); usando leitura OData`);
     }
   }
@@ -145,7 +146,8 @@ async function itemPriceHistory(tenant, ctx, { since } = {}) {
       return { mode: 'sql', rows: rows.map((r) => ({ itemCode: r.ItemCode, cardCode: r.CardCode, cardName: r.CardName, date: d10(r.DocDate),
         price: Number(r.Price), quantity: Number(r.Quantity), currency: r.Currency || '' })) };
     } catch (e) {
-      sqlPricesOff = true;
+      if (e.status === 401) throw e;
+      sqlPricesOff = e.status !== 504 && e.code !== 'NETWORK'; // demora ou queda não é tabela bloqueada
       console.error(`[compras] SQL de histórico de preços indisponível (${e.message}); usando leitura OData`);
     }
   }

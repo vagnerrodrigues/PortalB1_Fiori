@@ -9,6 +9,8 @@ const ordersCache = require('./ordersCache');
 
 const TTL = 10 * 60000;
 const cache = new Map();
+const agreementsCache = require('./swr').createSwr();
+const agreementsDirty = new Set(); // empresas que gravaram algo desde a última leitura de contratos
 const round2 = (n) => Math.round(n * 100) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -127,13 +129,16 @@ async function build({ tenant, ctx, b1, year, from, to, buildMap, force = false 
   const years = period ? [...new Set(months.map((m) => Number(m.slice(0, 4))))] : [Number(year)];
   // Em sequência (e não em paralelo): a sessão do SL atende uma chamada por vez
   let orders = [];
+  let old = false;
   for (const y of years) {
     const part = await ordersCache.get({ tenant, ctx, b1, year: y, force }).catch((e) => { console.error('[painel] pedidos:', e.message); return null; });
+    old = old || ordersCache.updating(tenant.id); // conferido após cada ano: dado anterior não é guardado
     if (!part) { orders = null; break; }
     orders = orders.concat(part);
   }
   if (orders && period) orders = orders.filter((o) => { const ym = String(o.date).slice(0, 7); return ym >= from && ym <= to; });
-  const agreements = await b1.listAgreements(tenant, ctx, {}).catch((e) => { console.error('[painel] contratos:', e.message); return null; });
+  const fresh = agreementsDirty.delete(tenant.id) ? 0 : TTL;
+  const agreements = await agreementsCache.get(tenant.id, { fresh, stale: 24 * 3600e3, force }, () => b1.listAgreements(tenant, ctx, {})).catch((e) => { console.error('[painel] contratos:', e.message); return null; });
   const value = {
     year: period ? Number(to.slice(0, 4)) : Number(year), generatedAt: new Date().toISOString(),
     period: period ? { from, to, months } : null,
@@ -141,10 +146,11 @@ async function build({ tenant, ctx, b1, year, from, to, buildMap, force = false 
     rfq: rfqStats(tenant.id, year, buildMap, period),
     agreements: agreements ? agreementStats(agreements) : null
   };
-  cache.set(key, { at: Date.now(), value });
+  old = old || agreementsCache.updating(tenant.id);
+  if (!old) cache.set(key, { at: Date.now(), value });
   return value;
 }
 
-const clear = (tenantId) => { ordersCache.clear(tenantId); for (const k of cache.keys()) if (k.startsWith(`${tenantId}:`)) cache.delete(k); };
+const clear = (tenantId) => { ordersCache.clear(tenantId); agreementsDirty.add(tenantId); for (const k of cache.keys()) if (k.startsWith(`${tenantId}:`)) cache.delete(k); };
 
 module.exports = { build, clear, orderStats, rfqStats, agreementStats, monthsBetween };

@@ -23,20 +23,33 @@ const SINGLE = (w) => w.replace(/(oes|aes)$/, 'ao').replace(/(res|zes)$/, (m) =>
 const SUG_START = ['Cancelar'];
 const reply = (text, state, extra = {}) => ({ text, state, rows: [], actions: [], suggestions: [], ...extra });
 
+/** Compara com a última compra: avisa aumento e deixa claro quando o preço foi sugerido pelo histórico. */
+function priceNote(l) {
+  if (!l.unitPrice || !l.ref) return '';
+  if (l.suggested) return ` · preço da última compra (${br(l.ref.date)})`;
+  const up = l.unitPrice / l.ref.price - 1;
+  if (Math.abs(up) < 0.05) return '';
+  return ` · ${Math.round(Math.abs(up) * 100)}% ${up > 0 ? 'acima' : 'abaixo'} da última compra (${money(l.ref.price)} em ${br(l.ref.date)})`;
+}
+const br = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/');
+
 function rowsOf(st) {
   return (st.lines || []).map((l, i) => ({
     label: `${i + 1}. ${l.itemName || l.itemCode}`,
-    sub: `${l.itemCode} · ${Number(l.quantity).toLocaleString('pt-BR')} ${l.uom || 'un'}${l.unitPrice ? ` × ${money(l.unitPrice)}` : ' · preço a informar'}`,
+    sub: `${l.itemCode} · ${Number(l.quantity).toLocaleString('pt-BR')} ${l.uom || 'un'}${l.unitPrice ? ` × ${money(l.unitPrice)}` : ' · preço a informar'}${priceNote(l)}`,
     value: l.unitPrice ? money(l.quantity * l.unitPrice) : ''
   }));
 }
 const totalOf = (st) => (st.lines || []).reduce((s, l) => s + (l.unitPrice ? l.quantity * l.unitPrice : 0), 0);
 
 function summary(st, lead) {
+  if (!st.vendor) return askVendorForItems(st, lead);
   const missingPrice = (st.lines || []).filter((l) => !l.unitPrice).length;
   const tot = totalOf(st);
+  const high = (st.lines || []).filter((l) => l.unitPrice && l.ref && !l.suggested && l.unitPrice / l.ref.price >= 1.1);
   const text = `${lead ? `${lead} ` : ''}Rascunho do pedido para **${st.vendor.cardName}** (${st.vendor.cardCode}), entrega em ${st.dueDays} dias:` +
-    `${tot ? ` total parcial ${money(tot)}.` : ''}${missingPrice ? ` ${missingPrice === 1 ? 'Falta o preço de 1 item' : `Faltam os preços de ${missingPrice} itens`} (você informa na tela, ou diga "preço do item 2 é 15,50").` : ''}`;
+    `${tot ? ` total parcial ${money(tot)}.` : ''}${missingPrice ? ` ${missingPrice === 1 ? 'Falta o preço de 1 item' : `Faltam os preços de ${missingPrice} itens`} (você informa na tela, ou diga "preço do item 2 é 15,50").` : ''}` +
+    `${high.length ? ` **Atenção ao preço:** ${high.length === 1 ? `${high[0].itemName} está` : `${high.length} itens estão`} bem acima da última compra. Vale negociar antes de emitir.` : ''}`;
   return reply(text, st, {
     rows: rowsOf(st),
     note: 'Diga **confirmar** para abrir a tela de pedido já preenchida, ou continue: adicione mais itens, "remover item 2", "prazo 15 dias", "observação: ...".',
@@ -53,7 +66,8 @@ function sanitize(s) {
     flow: 'po', step: stp, vendor: vend(s.vendor), comments: str(s.comments, 200),
     dueDays: Math.min(Math.max(Number(s.dueDays) || 10, 1), 365),
     lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, 40).map((l) => ({ itemCode: str(l.itemCode, 50), itemName: str(l.itemName, 120), uom: l.uom ? str(l.uom, 10) : null,
-      quantity: Math.max(Number(l.quantity) || 0, 0), unitPrice: Number(l.unitPrice) > 0 ? Number(l.unitPrice) : null })).filter((l) => l.itemCode && l.quantity > 0),
+      quantity: Math.max(Number(l.quantity) || 0, 0), unitPrice: Number(l.unitPrice) > 0 ? Number(l.unitPrice) : null,
+      suggested: !!l.suggested, ref: l.ref && Number(l.ref.price) > 0 ? { price: Number(l.ref.price), date: str(l.ref.date, 10) } : null })).filter((l) => l.itemCode && l.quantity > 0),
     queue: (Array.isArray(s.queue) ? s.queue : []).slice(0, 20).map((e) => ({ qty: Math.max(Number(e.qty) || 0, 0), desc: str(e.desc, 80), price: Number(e.price) > 0 ? Number(e.price) : null })).filter((e) => e.qty > 0 && e.desc),
     candidates: Array.isArray(s.candidates) ? s.candidates.slice(0, 5).map((c) => ({ cardCode: str(c.cardCode, 30), cardName: str(c.cardName, 100), itemCode: str(c.itemCode, 50), itemName: str(c.itemName, 120), uom: c.uom ? str(c.uom, 10) : null, price: Number(c.price) > 0 ? Number(c.price) : null })) : undefined
   };
@@ -104,7 +118,7 @@ async function resolveQueue(st, lookup) {
     const e = st.queue[0];
     const cands = await pickItem(lookup, e.desc);
     if (!cands.length) { notes.push(`não achei "${e.desc}" no cadastro`); st.queue.shift(); continue; }
-    if (cands.length === 1) { addLine(st, cands[0], e); st.queue.shift(); continue; }
+    if (cands.length === 1) { await addLine(st, cands[0], e, lookup); st.queue.shift(); continue; }
     st.step = 'pick-item'; st.candidates = cands.map((c) => ({ itemCode: c.itemCode, itemName: c.itemName, uom: c.uom, price: c.lastPrice || c.price || null }));
     return reply(`Para "${e.desc}" (${e.qty}) encontrei mais de um item. Qual deles?`, st,
       { suggestions: [...st.candidates.map((c) => `item ${c.itemCode} - ${c.itemName}`), 'Pular este item'], note: notes.length ? `Obs.: ${notes.join('; ')}.` : '' });
@@ -113,24 +127,56 @@ async function resolveQueue(st, lookup) {
   if (!st.lines.length) {
     return reply(`${notes.length ? `Não consegui incluir: ${notes.join('; ')}. ` : ''}Descreva os itens com a quantidade, por exemplo: **10 canetas azuis, 5 resmas de papel A4**.`, st, { suggestions: SUG_START });
   }
-  const r = summary(st);
+  const r = st.vendor ? summary(st) : askVendorForItems(st, '', lookup);
   if (notes.length) r.note = `Atenção: ${notes.join('; ')}. ${r.note}`;
   return r;
 }
 
-function addLine(st, item, e) {
-  const price = e.price || item.lastPrice || item.price || null;
+async function addLine(st, item, e, lookup) {
+  const last = lookup.lastPrice ? lookup.lastPrice(item.itemCode, st.vendor && st.vendor.cardCode) : null;
+  const price = e.price || (last && last.price) || item.lastPrice || item.price || null;
+  const ref = last ? { price: last.price, date: last.date } : null;
+  const uom = item.uom || (lookup.uom ? await lookup.uom(item.itemCode) : null);
   const ex = st.lines.find((l) => l.itemCode === item.itemCode);
-  if (ex) { ex.quantity += e.qty; if (price && !ex.unitPrice) ex.unitPrice = price; return; }
-  st.lines.push({ itemCode: item.itemCode, itemName: item.itemName, uom: item.uom || null, quantity: e.qty, unitPrice: price });
+  if (ex) { ex.quantity += e.qty; if (e.price) { ex.unitPrice = e.price; ex.suggested = false; } return; }
+  st.lines.push({ itemCode: item.itemCode, itemName: item.itemName, uom: uom || null, quantity: e.qty, unitPrice: price, suggested: !e.price && !!price && !!ref, ref });
 }
+
+/** Itens anotados sem fornecedor: propõe quem já vendeu esses itens, em vez de só perguntar. */
+function askVendorForItems(st, lead, lookup) {
+  st.step = 'vendor'; st.candidates = undefined;
+  const n = st.lines.length;
+  const list = lookup && lookup.vendorsForItems ? lookup.vendorsForItems(st.lines.map((l) => l.itemCode)).slice(0, 4) : [];
+  const got = `${lead ? `${lead} ` : ''}Anotei ${n === 1 ? `**${Number(st.lines[0].quantity).toLocaleString('pt-BR')} × ${st.lines[0].itemName}**` : `**${n} itens**`}.`;
+  if (!list.length) return reply(`${got} Não achei compra anterior ${n === 1 ? 'desse item' : 'desses itens'}. De qual **fornecedor** você quer comprar?`, st, { rows: rowsOf(st), suggestions: SUG_START });
+  const f = list[0];
+  return reply(`${got} Quem já vendeu ${n === 1 ? 'esse item' : 'esses itens'}: eu iria de **${f.cardName}**${n > 1 ? `, que cobre ${f.covers} de ${n}` : ''}${f.orders > 1 ? ` e aparece em ${f.orders} pedidos` : ''}. Qual você escolhe?`, st, {
+    rows: list.map((v) => { const p = v.items.get(st.lines[0].itemCode); return { label: v.cardName, sub: `${n > 1 ? `${v.covers} de ${n} itens · ` : ''}${v.orders} ${v.orders === 1 ? 'pedido' : 'pedidos'} em 24 meses${p && n === 1 ? ` · último em ${br(p.date)}` : ''}`, value: p && n === 1 ? money(p.price) : '' }; }),
+    suggestions: [...list.map((v) => `fornecedor ${v.cardCode} - ${v.cardName}`), 'Cancelar'] });
+}
+
+/** Lista que começa com quantidade ("10 canetas, 5 resmas de papel"): é item, não nome de fornecedor. */
+const looksLikeItems = (m) => /^\s*\d+([.,]\d+)?\s*(x\s*)?\s[a-zà-ú]{2,}/i.test(String(m)) && parseEntries(m).entries.length > 0;
 
 async function chooseVendor(st, lookup, message) {
   const raw = String(message || '');
   const code = raw.match(/\b[Ff]\d{3,6}\b/);
+  // toque numa sugestão: "fornecedor <código> - <nome>"
+  const chip = raw.match(/^fornecedor\s+(\S+)\s+-\s/i);
+  if (chip) {
+    const c = (await lookup.vendors(chip[1])).find((x) => x.cardCode.toUpperCase() === chip[1].toUpperCase());
+    if (c) return setVendor(st, c, lookup);
+  }
+  if (/^(buscar|procurar|comecar|começar)\b.*\bite(m|ns)\b/i.test(raw)) {
+    return reply('Boa. Me diga os itens com a quantidade (ex.: **10 canetas azuis, 5 resmas de papel A4**) e eu mostro quem já vendeu.', st, { suggestions: SUG_START });
+  }
+  if (looksLikeItems(raw)) {
+    st.queue = [...(st.queue || []), ...parseEntries(raw).entries];
+    return resolveQueue(st, lookup);
+  }
   if (st.candidates && code) {
     const c = st.candidates.find((x) => x.cardCode.toUpperCase() === code[0].toUpperCase());
-    if (c) return setVendor(st, c);
+    if (c) return setVendor(st, c, lookup);
   }
   const term = plain(raw).replace(/[^a-z0-9\s]/g, ' ').replace(FILLER, ' ').replace(/\s+/g, ' ').trim() || plain(raw).trim();
   if (!term) return reply('Para qual fornecedor? Escreva o nome (ou parte dele) e eu busco.', st, { suggestions: SUG_START });
@@ -139,16 +185,36 @@ async function chooseVendor(st, lookup, message) {
     const words = term.split(' ').filter((w) => w.length >= 3).sort((a, b) => b.length - a.length);
     for (const w of words) { found = await lookup.vendors(w); if (found.length) break; }
   }
-  if (!found.length) return reply(`Não encontrei fornecedor com "${raw.slice(0, 60)}". Tente outro trecho do nome ou o código.`, st, { suggestions: SUG_START });
-  if (found.length === 1) return setVendor(st, found[0]);
+  if (!found.length) {
+    st.step = 'vendor'; st.candidates = undefined;
+    const near = lookup.nearVendors ? lookup.nearVendors(term) : [];
+    const byItem = st.lines.length ? [] : ['Buscar pelo item'];
+    const chips = near.map((v) => `fornecedor ${v.cardCode} - ${v.cardName}`);
+    return reply(`Não encontrei "${raw.slice(0, 60)}" entre os fornecedores ativos do SAP.${near.length ? ` ${near.length === 1 ? `O mais parecido é **${near[0].cardName}**. É esse?` : 'Os mais parecidos estão aqui embaixo. É algum deles?'}` : ''}` +
+      `${byItem.length ? ' Se preferir, me diga o que quer comprar e eu mostro quem já vendeu.' : ''}`, st, {
+      note: 'Fornecedor novo? O portal cadastra como **lead** e o time de cadastro converte no SAP. O rascunho fica guardado aqui enquanto isso.',
+      actions: [{ label: 'Cadastrar parceiro', route: 'parceiros.new' }], suggestions: [...chips, ...byItem, 'Cancelar'] });
+  }
+  if (found.length === 1) return setVendor(st, found[0], lookup);
   st.step = 'pick-vendor'; st.candidates = found.slice(0, 5).map((v) => ({ cardCode: v.cardCode, cardName: v.cardName }));
   return reply(`Encontrei ${found.length} fornecedores parecidos${found.length > 5 ? ' (mostrando 5)' : ''}. Qual deles?`, st,
     { suggestions: [...st.candidates.map((c) => `fornecedor ${c.cardCode} - ${c.cardName}`), 'Cancelar'] });
 }
 
-function setVendor(st, v) {
+/** Trocar ou escolher o fornecedor depois dos itens: o preço sugerido passa a ser o dele. */
+function reprice(st, lookup) {
+  if (!lookup || !lookup.lastPrice) return;
+  st.lines.forEach((l) => {
+    const last = lookup.lastPrice(l.itemCode, st.vendor.cardCode);
+    if (!last) return;
+    l.ref = { price: last.price, date: last.date };
+    if (l.suggested || !l.unitPrice) { l.unitPrice = last.price; l.suggested = true; }
+  });
+}
+
+function setVendor(st, v, lookup) {
   st.vendor = { cardCode: v.cardCode, cardName: v.cardName }; st.candidates = undefined;
-  if (st.lines && st.lines.length) { st.step = 'review'; return summary(st, 'Fornecedor atualizado.'); }
+  if (st.lines && st.lines.length) { reprice(st, lookup); st.step = 'review'; return summary(st, 'Fechado.'); }
   st.step = 'items';
   return reply(`Fornecedor: **${v.cardName}** (${v.cardCode}). Agora descreva os itens com a quantidade, por exemplo: **10 canetas azuis, 5 resmas de papel A4**. Se souber o preço, diga "a 22,50".`, st,
     { suggestions: ['Cancelar'] });
@@ -166,12 +232,27 @@ async function handle({ message, state, lookup, today = new Date(), rand = Math.
     st = { flow: 'po', step: 'vendor', vendor: null, lines: [], queue: [], dueDays: 10, comments: '' };
     const direct = n.match(/\b(?:comprar|pedido)\b.*?\b(?:de|do|da|para|na|no)\s+(.{3,})$/);
     const hint = direct && !/\b(compra|pedido|fornecedor)\s*$/.test(direct[1]) ? direct[1] : '';
-    const first = reply(pick(rand, ['Vamos montar o pedido. ', 'Bora criar o pedido de compra. ']) + 'Para qual **fornecedor**? Me diga o nome (ou parte dele) que eu busco as sugestões.', st, { suggestions: SUG_START });
+    const op = lookup.opening ? lookup.opening() : { requests: 0, consolidable: 0 };
+    const recents = lookup.recentVendors ? lookup.recentVendors() : [];
+    const lead = op.requests ? `Antes de começar do zero: há **${op.requests} ${op.requests === 1 ? 'solicitação em aberto' : 'solicitações em aberto'}**${op.consolidable ? `, com ${op.consolidable} ${op.consolidable === 1 ? 'item que dá' : 'itens que dão'} para juntar` : ''}. ` : pick(rand, ['Vamos montar o pedido. ', 'Bora criar o pedido de compra. ']);
+    const first = reply(`${lead}${op.requests ? 'Se for um pedido novo, me diga' : 'Me diga'} o **fornecedor** ou já mande os **itens** (ex.: 10 canetas azuis) que eu mostro quem costuma vender.`, st, {
+      actions: op.consolidable ? [{ label: 'Abrir mesa de consolidação', route: 'compras.consolidation' }] : [],
+      suggestions: [...recents.map((v) => `fornecedor ${v.cardCode} - ${v.cardName}`), 'Cancelar'] });
+    if (looksLikeItems(hint || n.replace(/^.*?\bcomprar\s+/, ''))) {
+      st.queue = parseEntries(hint || n.replace(/^.*?\bcomprar\s+/, '')).entries;
+      return resolveQueue(st, lookup);
+    }
     if (hint) { const r = await chooseVendor(st, lookup, hint); if (r.state.vendor || r.state.step === 'pick-vendor') return r; }
     return first;
   }
   if (CANCEL.test(n)) return reply('Pedido cancelado, nada foi criado. Quando quiser, é só pedir um novo.', null, { suggestions: ['Criar pedido de compra', 'Resumo de hoje'], done: true });
 
+  if (/^continuar( o)? (pedido|rascunho)$/.test(n)) {
+    if (st.lines.length && st.vendor) return summary(st, 'Voltando ao pedido.');
+    if (st.lines.length) return askVendorForItems(st, 'Voltando ao pedido.', lookup);
+    if (!st.vendor) return reply('Voltando ao pedido: qual **fornecedor**, ou quais **itens**?', st, { suggestions: SUG_START });
+    return setVendor(st, st.vendor, lookup);
+  }
   if (st.step === 'vendor' || st.step === 'pick-vendor') return chooseVendor(st, lookup, message);
 
   if (st.step === 'pick-item') {
@@ -181,7 +262,7 @@ async function handle({ message, state, lookup, today = new Date(), rand = Math.
     const byNum = !cand && n.match(/^(\d)\b/) && st.candidates[Number(n.match(/^(\d)\b/)[1]) - 1];
     const pickd = cand || byNum;
     if (!pickd) return reply('Não entendi qual item. Toque em uma das opções ou escreva o código.', st, { suggestions: [...st.candidates.map((c) => `item ${c.itemCode} - ${c.itemName}`), 'Pular este item'] });
-    addLine(st, { itemCode: pickd.itemCode, itemName: pickd.itemName, uom: pickd.uom, price: pickd.price }, st.queue[0]);
+    await addLine(st, { itemCode: pickd.itemCode, itemName: pickd.itemName, uom: pickd.uom, price: pickd.price }, st.queue[0], lookup);
     st.queue.shift();
     return resolveQueue(st, lookup);
   }
@@ -202,7 +283,7 @@ async function handle({ message, state, lookup, today = new Date(), rand = Math.
   }
   if ((m = n.match(/\b(?:preco|valor)\b.*?\bitem\s*(\d+)\b.*?(\d+(?:[.,]\d+)?)\s*$/)) || (m = n.match(/\bitem\s*(\d+)\b.*?\b(?:preco|valor)\b.*?(\d+(?:[.,]\d+)?)\s*$/))) {
     const l = st.lines[Number(m[1]) - 1];
-    if (l) { l.unitPrice = num(m[2]); return summary(st, `Preço do item ${m[1]} atualizado.`); }
+    if (l) { l.unitPrice = num(m[2]); l.suggested = false; return summary(st, `Preço do item ${m[1]} atualizado.`); }
   }
   if ((m = n.match(/\b(?:prazo|entrega|entregar)\b.*?(\d{1,3})\s*dias?/))) {
     st.dueDays = Math.min(Math.max(Number(m[1]), 1), 365);
@@ -212,7 +293,7 @@ async function handle({ message, state, lookup, today = new Date(), rand = Math.
     st.comments = m[1].slice(0, 200);
     return summary(st, 'Observação registrada.');
   }
-  if (CONFIRM.test(n) && st.lines.length) {
+  if (CONFIRM.test(n) && st.lines.length && st.vendor) {
     const due = new Date(today.getTime() + st.dueDays * 864e5);
     const handoff = {
       cardCode: st.vendor.cardCode, cardName: st.vendor.cardName, dueDate: ymd(due), comments: st.comments || 'Rascunho montado pelo Beto',

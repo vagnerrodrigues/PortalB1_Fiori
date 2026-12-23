@@ -632,3 +632,19 @@ Pedido de cliente: juntar itens de solicitações diferentes para ganhar volume 
 ## D14 — Pedido de compra por conversa (rascunho assistido)
 
 O Beto conduz o comprador pela conversa (fornecedor → itens/quantidades/preço → prazo) e monta um **rascunho**. Ele **não emite**: ao confirmar, o portal abre "Novo pedido" já preenchido e a pessoa confere filial, depósito e centro de custo e emite pelo fluxo normal (alçadas de aprovação do SAP). Mantém "aprovação humana obrigatória" e "Beto não escreve no SAP". Lê fornecedores/itens do cadastro do SAP (somente leitura), o estado da conversa viaja no cliente e cada rascunho confirmado é auditado (`CHAT_PO_DRAFT`). Código: `server/modules/beto/orderflow.js`. Emissão direta pelo chat (com confirmação explícita) fica como decisão futura.
+
+## D15 — Beto ativo: fila do dia e iniciativa (23/12/2026)
+
+O Beto passa a puxar assunto, ainda sem LLM (D4 segue aberta). Tudo é determinístico, lê só o espelho e não executa nada.
+
+| Peça | O que faz | Código |
+|---|---|---|
+| Fila do dia | Até 6 itens em ordem (urgência + valor), cada um com motivo e próximo passo: cobrar fornecedor, rever preço, atender solicitação no limite, confirmar entrega, juntar solicitações. Pedidos vencidos há mais de 180 dias viram uma única linha de limpeza, no fim | `beto/agenda.js` |
+| Aviso no portal | Balão e contador no botão do Beto quando há item ainda não visto no dia. Consulta ao entrar e a cada 10 min, só se a pessoa usou o portal (a consulta renova a sessão). `GET /nudge`, `POST /nudge/seen`, `POST /agenda/snooze` | `beto/index.js`, `webapp/model/BetoChat.js` |
+| Cobrança | Escreve a mensagem ao fornecedor; quem confere e envia é o comprador | `chat.js` |
+| Preço | Pedido aberto acima de 10% da compra anterior do item. Acima de 5x fica de fora (unidade ou moeda diferente). O espelho não guarda moeda | `insights.js` |
+| Pedido por conversa | Aceita começar pelos itens e propõe quem já vendeu; sugere o último preço; avisa preço alto; pergunta no meio não perde o rascunho; sem fornecedor, mostra parecidos e o cadastro | `orderflow.js`, `lookup.js`, `match.js` |
+
+**Correção de base:** o `SQLQueries` pode devolver datas compactas (`20261211`). Isso gerava "NaN dias", tirava o ano corrente dos filtros e fazia a S1 descartar os atrasados sem erro. A normalização fica em `core/sqlQuery.js` (vale para todos os módulos) e a migração v4 do espelho corrige o que já estava gravado.
+
+**A validar no SILCON:** formato das datas e busca "embraer" no HANA (o `contains` do Service Layer diferencia maiúsculas).

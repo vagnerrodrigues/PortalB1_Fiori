@@ -98,6 +98,10 @@
       </VBox>
     </VBox>
     <Button id="chatFab" icon="{= ${shell>/chatOpen} ? 'sap-icon://navigation-down-arrow' : 'sap-icon://lightbulb' }" type="Emphasized" press=".onChatToggle" class="pbFab"
-      tooltip="{= ${shell>/chatOpen} ? ${i18n>chatClose} : ${i18n>chatOpen} }" visible="{shell>/chatAvailable}" />
+      tooltip="{= ${shell>/chatOpen} ? ${i18n>chatClose} : ${i18n>chatOpen} }" visible="{shell>/chatAvailable}">
+      <customData>
+        <BadgeCustomData key="badge" value="{= String(${shell>/chatNews} || '') }" visible="{= ${shell>/chatNews} > 0 }" />
+      </customData>
+    </Button>
   </FlexBox>
 </mvc:View>

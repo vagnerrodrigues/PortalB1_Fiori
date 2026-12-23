@@ -71,7 +71,7 @@ sap.ui.define([
   return BaseController.extend("portal.b1.controller.App", {
     onInit: function () {
       this.getView().addStyleClass(this.getOwnerComponent().getContentDensityClass());
-      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false, chatOpen: false, isAdmin: false }), "shell");
+      this.setModel(new JSONModel({ navExpanded: true, overlay: false, selectedKey: "home", nav: [], chatAvailable: false, chatOpen: false, chatNews: 0, isAdmin: false }), "shell");
       // Cabeçalho padrão das páginas (DynamicPage): breadcrumbs + descrição, pela rota atual
       this.setModel(new JSONModel({ crumbs: [], sub: "" }), "nav");
       this._chat = new BetoChat(this);
@@ -123,6 +123,7 @@ sap.ui.define([
       });
       this.getModel("shell").setProperty("/nav", aNav);
       this.getModel("shell").setProperty("/chatAvailable", aModules.some(function (m) { return m.id === "beto"; }));
+      if (this.getModel("shell").getProperty("/chatAvailable")) { this._chat.watch(); }
       this.getModel("shell").setProperty("/isAdmin", aModules.some(function (m) { return m.id === "admin"; }));
       this._renderNav(aNav);
     },
@@ -165,7 +166,8 @@ sap.ui.define([
       this.getModel("shell").setProperty("/chatOpen", !!bOpen);
       if (bOpen) {
         if (this._range === "Phone") { this._setOpen(false); }
-        this._chat.start();
+        if (this._chat.started) { this._chat.resume(); } else { this._chat.start(); }
+        this._chat._nudge(null);
         setTimeout(function () { var o = this.byId("chatInput"); if (o) { o.focus(); } }.bind(this), 250);
       }
     },

@@ -12,6 +12,9 @@
  *   5. redação       : respostas naturais, com variação e o ponto que merece atenção
  */
 const { canSee } = require('./roles');
+const ins = require('./insights');
+const agenda = require('./agenda');
+const match = require('./match');
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -24,6 +27,7 @@ const DAY = 864e5;
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const pick = (rand, arr) => arr[Math.min(arr.length - 1, Math.floor(rand() * arr.length))];
 const joinList = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} e ${a[a.length - 1]}`);
+const lower = (s) => `${s[0].toLowerCase()}${s.slice(1)}`;
 const cap = (s) => `${s[0].toUpperCase()}${s.slice(1)}`;
 
 // ---------------------------------------------------------------------------
@@ -88,9 +92,9 @@ const STOP = new Set(['ltda', 'eireli', 'comercio', 'industria', 'servicos', 'di
   // palavras do próprio assunto nunca identificam fornecedor ("quero criar uma solicitação de compra" ≠ "COMPRA SEGURA LTDA")
   'compra', 'solicitacao', 'solicitacoes', 'cotacao', 'cotacoes', 'oferta', 'ofertas', 'criar', 'quero', 'preciso', 'nova', 'novo', 'fazer', 'abrir']);
 
-const SUGGEST_BUYER = ['Resumo de hoje', 'Criar pedido de compra', 'Pedidos atrasados', 'Quem é meu principal fornecedor?'];
+const SUGGEST_BUYER = ['Minha fila de hoje', 'Criar pedido de compra', 'Entregas previstas', 'O que subiu de preço?'];
 const SUGGEST_BASIC = ['O que você sabe fazer?', 'O que precisa da minha atenção?'];
-const MORE_BUYER = ['Quais itens mais compro?', 'Últimos pedidos', 'Maior pedido do ano', 'Pedidos em aberto'];
+const MORE_BUYER = ['Solicitações em aberto', 'Quais itens mais compro?', 'Últimos pedidos', 'Maior pedido do ano', 'Pedidos em aberto'];
 const isBuyer = (roles) => !!(roles.buyer || roles.decider || roles.admin);
 
 /** Período da pergunta: ano corrente (padrão), ano citado, mês, mês passado, últimos N meses, semana. */
@@ -291,6 +295,10 @@ function vendorsCount({ repo, today }) {
 function findVendor(vendors, n, raw) {
   const code = String(raw || '').match(/\bF\d{3,6}\b/i);
   if (code) { const v = vendors.find((x) => x.card_code.toUpperCase() === code[0].toUpperCase()); if (v) return { found: v }; }
+  // código de qualquer formato (ex.: "FOR-0012"), desde que tenha número
+  const typed = new Set(String(raw || '').toUpperCase().split(/[\s(),;?!]+/).filter((t) => t.length >= 3 && /\d/.test(t)));
+  const byCode = typed.size && vendors.find((x) => typed.has(String(x.card_code).toUpperCase()));
+  if (byCode) return { found: byCode };
   const words = new Set(n.split(' ').filter((t) => !CHAT_WORDS.has(t)));
   const scored = vendors.map((v) => {
     const toks = plain(v.card_name).split(' ').filter((t) => t.length >= 4 && !STOP.has(t) && !CHAT_WORDS.has(t));
@@ -325,6 +333,88 @@ function vendorDetail({ repo, today, rand }, v) {
 }
 
 // ---------------------------------------------------------------------------
+// Dia a dia: cobrança, entregas, solicitações, preços e quem fornece
+// ---------------------------------------------------------------------------
+/** Texto de cobrança pronto para copiar. O Beto não envia: quem manda é o comprador, pelo canal dele. */
+function chaseReply(c, v) {
+  const t0 = ymd(c.today);
+  if (!v) {
+    const list = ins.lateByVendor(c.repo, c.today).vendors.slice(0, 5);
+    if (!list.length) return reply('chase', 'Não há pedido vencido nos últimos 180 dias para cobrar.', { suggestions: SUGGEST_BUYER });
+    return reply('chase', 'De quem é a cobrança? Estes são os fornecedores com mais valor vencido:', {
+      rows: list.map((x) => ({ label: x.cardName, sub: `${plural(x.count, 'pedido', 'pedidos')} · ${x.count === 1 ? 'vencido' : 'mais antigo'} há ${plural(x.oldest, 'dia', 'dias')}`, value: money(x.value), ask: `Cobrar ${x.cardName} (${x.cardCode})`, go: 'Cobrar' })) });
+  }
+  const late = ins.dueBetween(c.repo, '1900-01-01', ins.addDays(c.today, -1)).filter((r) => r.card_code === v.card_code);
+  if (!late.length) return reply('chase', `Nada a cobrar da **${v.card_name}**: não há pedido com entrega vencida.`, { vendor: v, suggestions: SUGGEST_BUYER });
+  const shown = late.slice(-15).reverse();
+  const who = firstName(c.ctx);
+  const many = late.length > 1;
+  const msg = `Olá, equipe ${v.card_name}, tudo bem?\n\nEstou revisando as entregas em aberto e ${many ? 'estes pedidos passaram' : 'este pedido passou'} da data combinada:\n\n` +
+    shown.map((r) => `• Pedido ${r.doc_num}: entrega prevista para ${br(r.due_date)}`).join('\n') + (late.length > shown.length ? `\n• e mais ${late.length - shown.length} anteriores a esses` : '') +
+    `\n\nPrecisamos ajustar nossa programação. Podem me confirmar a nova data de ${many ? 'cada um' : 'entrega'}? Se algo já foi enviado, me passem o número da nota. Se algum item não puder mais ser entregue, me avisem para buscarmos alternativa.\n\nObrigado,${who ? `\n${who}` : ''}`;
+  const oldest = ins.daysBetween(late[0].due_date, t0);
+  return reply('chase', `Deixei a cobrança da **${v.card_name}** pronta: ${many ? `${late.length} pedidos vencidos, o mais antigo` : '1 pedido vencido'} há ${plural(oldest, 'dia', 'dias')}. Confira, copie e mande pelo seu canal.` +
+    (c.repo.syncState('po') ? ' Se alguma mercadoria chegou depois da última sincronização, tire da lista.' : ''),
+  { vendor: v, copy: msg, actions: [{ label: 'Abrir pedidos de compra', route: 'compras.orders' }], suggestions: [`Como está a ${v.card_name}?`, 'Minha fila de hoje'] });
+}
+
+function dueSoon(c) {
+  const t0 = ymd(c.today);
+  const week = /hoje/.test(c.n) ? 0 : 7;
+  const rows = ins.dueBetween(c.repo, t0, ins.addDays(c.today, week));
+  const when = week ? 'nos próximos 7 dias' : 'hoje';
+  if (!rows.length) return reply('due-soon', `Nenhuma entrega prevista para ${week ? 'os próximos 7 dias' : 'hoje'}.`, { suggestions: ['Pedidos atrasados', ...(week ? [] : ['Entregas previstas na semana'])] });
+  const n0 = rows.filter((x) => x.due_date === t0).length;
+  return reply('due-soon', `${plural(rows.length, 'pedido deve', 'pedidos devem')} chegar ${when}, somando **${money(rows.reduce((s, x) => s + Number(x.open_value || 0), 0))}**${week && n0 ? `. ${n0 === 1 ? 'Um deles é' : `${n0} são`} para hoje` : ''}. Confirmar antes sai mais barato do que cobrar depois.`,
+    { rows: rows.slice(0, 6).map((x) => ({ label: `Pedido ${x.doc_num} · ${x.card_name || x.card_code}`, sub: x.due_date === t0 ? 'previsto para hoje' : `previsto para ${br(x.due_date)}`, value: money(x.open_value) })),
+      actions: [{ label: 'Abrir recebimentos', route: 'compras.receipts' }], suggestions: ['Pedidos atrasados', 'Minha fila de hoje'] });
+}
+
+function openRequestsReply(c) {
+  const list = ins.openRequests(c.repo, c.today);
+  if (!list.length) return reply('open-requests', 'Não há solicitação de compra com item em aberto.', { suggestions: SUGGEST_BUYER });
+  const over = list.filter((x) => x.left !== null && x.left < 0).length;
+  const cons = ins.consolidable(c.repo);
+  return reply('open-requests', `Há **${plural(list.length, 'solicitação em aberto', 'solicitações em aberto')}**${over ? `, ${over} já fora da data necessária` : ''}.` +
+    (cons.length ? ` Antes de comprar uma a uma: **${plural(cons.length, 'item aparece', 'itens aparecem')} em mais de uma solicitação**. Eu juntaria para negociar volume.` : ''),
+  { rows: list.slice(0, 6).map((x) => ({ label: `Solicitação ${x.doc_num}${x.requester ? ` · ${x.requester}` : ''}`, sub: `${x.n === 1 ? x.item_name || '1 item' : `${x.n} itens`}${x.left === null ? '' : x.left < 0 ? ` · necessária há ${plural(-x.left, 'dia', 'dias')}` : x.left === 0 ? ' · necessária hoje' : ` · necessária em ${plural(x.left, 'dia', 'dias')}`}`, value: '' })),
+    actions: [cons.length ? { label: 'Abrir mesa de consolidação', route: 'compras.consolidation' } : { label: 'Nova cotação', route: 'compras.rfqNew' }], suggestions: ['Criar pedido de compra', 'Minha fila de hoje'] });
+}
+
+function priceReply(c) {
+  const list = ins.priceAlerts(c.repo, c.today, { days: 30 });
+  if (!list.length) return reply('price-alerts', 'Nenhum pedido em aberto dos últimos 30 dias saiu mais de 10% acima da compra anterior do mesmo item.', { suggestions: SUGGEST_BUYER });
+  const total = list.reduce((s, x) => s + x.impact, 0);
+  return reply('price-alerts', `**${plural(list.length, 'item saiu', 'itens saíram')} mais de 10% acima da compra anterior** nos pedidos abertos dos últimos 30 dias. A diferença soma ${money(total)}. O pedido ainda está aberto, dá tempo de renegociar.`,
+    { rows: list.slice(0, 5).map((x) => ({ label: `${x.item_name || x.item_code} · +${pct(x.up)}`, sub: `Pedido ${x.doc_num} (${x.card_name}): ${money(x.price)}. Antes: ${money(x.prevPrice)} em ${br(x.prevDate)}, ${x.prevVendor}`, value: `+${money(x.impact)}` })),
+      note: 'Confira se a unidade e a moeda são as mesmas nas duas compras antes de levar ao fornecedor.',
+      actions: [{ label: 'Abrir pedidos de compra', route: 'compras.orders' }], suggestions: [`Quem vende ${list[0].item_name || list[0].item_code}?`, 'Minha fila de hoje'] });
+}
+
+/** "quem vende luva?": quem já forneceu o item, com o último preço de cada um. */
+function whoSells(c, term) {
+  const items = c.repo.wh('SELECT item_code, item_name FROM wh_item WHERE tenant_id = ? AND active = 1');
+  const singular = plain(term).split(' ').filter((w) => !/^(o|a|os|as|de|do|da|um|uma|item|produto)$/.test(w)).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)).join(' ');
+  let hit = match.contains(items, singular, (i) => i.item_code, (i) => i.item_name);
+  if (!hit.length) hit = match.near(items, singular, (i) => i.item_name, 1);
+  if (!hit.length) return reply('item-vendors', `Não achei "${String(term).slice(0, 60)}" entre os itens de compra. Tente outra palavra ou o código.`, { suggestions: SUGGEST_BUYER });
+  if (hit.length > 1) {
+    const withBuys = hit.filter((i) => ins.itemHistory(c.repo, i.item_code).length);
+    if (withBuys.length) hit = withBuys;
+  }
+  if (hit.length > 1) return reply('item-vendors', `Achei ${hit.length} itens com esse nome${hit.length > 5 ? ' (mostrando 5)' : ''}. Qual deles?`, { suggestions: hit.slice(0, 5).map((i) => `Quem vende ${i.item_code}?`) });
+  const it = hit[0];
+  const list = ins.vendorsForItems(c.repo, [it.item_code], c.today).map((v) => ({ ...v, last: v.items.get(it.item_code) }));
+  if (!list.length) return reply('item-vendors', `Ninguém vendeu **${it.item_name}** nos últimos 24 meses. Eu abriria uma cotação.`, { actions: [{ label: 'Nova cotação', route: 'compras.rfqNew' }], suggestions: SUGGEST_BUYER });
+  const best = [...list].sort((a, b) => a.last.price - b.last.price)[0];
+  const text = list.length === 1
+    ? `Só a **${list[0].cardName}** vendeu **${it.item_name}** nos últimos 24 meses, a ${money(list[0].last.price)}. Sem comparação, eu cotaria com mais alguém.`
+    : `**${it.item_name}**: ${list.length} fornecedores nos últimos 24 meses. O menor último preço é da **${best.cardName}**, ${money(best.last.price)} em ${br(best.last.date)}.`;
+  return reply('item-vendors', text, { rows: list.slice(0, 5).map((v) => ({ label: v.cardName, sub: `${plural(v.orders, 'pedido', 'pedidos')} · último em ${br(v.last.date)}`, value: money(v.last.price) })),
+    actions: [{ label: 'Nova cotação', route: 'compras.rfqNew' }], suggestions: ['Criar pedido de compra', 'Minha fila de hoje'] });
+}
+
+// ---------------------------------------------------------------------------
 // Conversa: resumo do dia, cumprimentos, despedidas
 // ---------------------------------------------------------------------------
 function greetingWord(n, hour) {
@@ -342,8 +432,18 @@ const firstName = (ctx) => {
 function briefing(c) {
   const { repo, roles, ctx = {}, n = '', rand } = c;
   const name = firstName(ctx);
+  const queue0 = isBuyer(roles) && hasData(repo) ? agenda.forUser(repo, c.userCode || '', c.today) : [];
   const hello = `**${greetingWord(n, ctx.hour)}${name ? `, ${name}` : ''}!**`;
   const recs = repo.listRecommendations({ status: 'PENDENTE', limit: 200 }).filter((x) => canSee(roles, x.audience));
+  if (queue0.length) {
+    const act = queue0.filter((i) => !i.cleanup);
+    const first = act[0] || queue0[0];
+    const lead = act.length > 1 ? `Separei ${act.length} coisas para hoje, na ordem em que eu faria. Comece por **${lower(first.title)}**: ${first.why}.`
+      : act.length ? `Hoje eu cuidaria de uma coisa: **${lower(first.title)}**, ${first.why}.`
+        : 'Nada urgente hoje. Bom dia para arrumar a casa:';
+    return reply('briefing', `${hello} ${lead}`, { rows: agenda.toRows(queue0), queue: true, agendaKeys: queue0.map((i) => i.key),
+      actions: recs.length ? [{ label: `Abrir recomendações (${recs.length})`, route: 'beto.inbox' }] : [], suggestions: SUGGEST_BUYER.slice(1) });
+  }
   const rows = [];
   const bits = [];
   let note = '';
@@ -373,7 +473,7 @@ function briefing(c) {
 
 function help(roles) {
   return reply('help', isBuyer(roles)
-    ? 'Eu leio os dados do SAP (somente leitura) e converso sobre compras. Você pode me perguntar, do seu jeito, por exemplo:\n• **resumo de hoje**\n• **principal fornecedor** (no ano, no mês, mês passado, últimos 3 meses…)\n• **quanto gastei** e **quais itens mais compro**\n• **pedidos atrasados**, **em aberto**, **últimos pedidos**, **maior pedido**\n• **criar pedido de compra** (eu monto o rascunho conversando e você emite)\n• **pendências de cadastro** (CFOP, UF, depósito)\n• o **nome de um fornecedor** para ver o resumo dele'
+    ? 'Eu leio os dados do SAP (somente leitura), monto sua fila do dia e preparo o próximo passo. Você pode pedir, do seu jeito, por exemplo:\n• **minha fila de hoje**: o que fazer primeiro e por quê\n• **cobrar um fornecedor**: eu escrevo a mensagem\n• **o que subiu de preço** e **quem vende** um item\n• **solicitações em aberto** e **entregas previstas**\n• **principal fornecedor** (no ano, no mês, mês passado, últimos 3 meses…)\n• **quanto gastei** e **quais itens mais compro**\n• **pedidos atrasados**, **em aberto**, **últimos pedidos**, **maior pedido**\n• **criar pedido de compra** (eu monto o rascunho conversando e você emite)\n• **pendências de cadastro** (CFOP, UF, depósito)\n• o **nome de um fornecedor** para ver o resumo dele'
     : 'Posso mostrar as recomendações que dizem respeito a você. Consultas de fornecedores e valores são liberadas ao time de compras.',
   { suggestions: isBuyer(roles) ? [...SUGGEST_BUYER.slice(0, 2), ...MORE_BUYER.slice(0, 2)] : SUGGEST_BASIC });
 }
@@ -396,6 +496,8 @@ function fallback(n, roles, rand) {
 // ---------------------------------------------------------------------------
 const GREET = /^(oi+|ola+|opa|e ai|ei|hey|hello|hi|salve|fala|alo|bo[mn] dia|boa tarde|boa noite|dia|tarde|noite|beto)\b/;
 
+const WHO_SELLS = /\bquem (?:me |nos |ja |ainda )?(?:vende|vendeu|fornece|forneceu)\s+(.+)$|\bde quem (?:eu )?(?:compro|comprei|comprar)\s+(.+)$/;
+
 /** Intenção por conteúdo; cumprimento/conversa só entram quando nada de conteúdo casou. */
 function understand(n) {
   // pedir para CRIAR documento: o Beto não lança nada no SAP, leva para a tela certa
@@ -403,6 +505,11 @@ function understand(n) {
   if (/\b(criar|crie|cria|abrir|abra|fazer|faca|lancar|incluir|nov[ao]|gerar|montar)\b.*\bcotac/.test(n)) return 'create-rfq';
   if (/\bquem (e|eh) voce\b|\bo que (e|eh) voce\b|\bvoce (e|eh) (quem|o que|um)\b|\bo que voce (e|eh)\b|\bse apresent|\bquem (e|eh) (o )?beto\b|\bpara que voce serve\b|\bvoce e uma? (ia|robo|pessoa|humano)|\bseu nome\b|\bcomo (voce )?se chama\b/.test(n)) return 'who-bot';
   if (/\bquem sou eu\b|\bquem (e|eh) eu\b|\bmeu (perfil|usuario|acesso|nome)\b|\bcomo (eu )?me chamo\b|\bque (eu )?sou\b|\bmeu papel\b/.test(n)) return 'who-me';
+  if (/\b(minha|a) (fila|lista|agenda)\b|\bfila (de|do) (hoje|dia)\b|\bprioridades\b|\bo que (eu )?faco (agora|primeiro)\b/.test(n)) return 'briefing';
+  if (/\bcobr(ar|e|o|anca|ancas)\b/.test(n)) return 'chase';
+  if (/\bsolicitac\w*\b.*\b(abert|parad|vencid|atrasad|pendent)/.test(n) && !/aprov/.test(n)) return 'open-requests';
+  if (/\b(entregas?|recebimentos?)\b.*\b(previst|programad|hoje|semana|proxim)|\bo que\b.*\b(chega|vai chegar)\b|\bprevisao de entrega/.test(n)) return 'due-soon';
+  if (/\bsub(iu|iram|indo)\b|\baument(o|os|ou|aram)\b|\bprecos?\b.*\b(alt[oa]s?|acima|mudou|mudaram)\b|\balertas? de preco/.test(n)) return 'price-alerts';
   if (/\bquantos fornecedores\b|\bnumero de fornecedores\b|\bfornecedores (ativos|cadastrados)\b/.test(n)) return 'vendors-count';
   if (/\b(principal|principais|maior|maiores|top|ranking|melhor|melhores)\b.*\bfornecedor|\bfornecedor\w*\b.*\b(principal|principais|maior|maiores|top|ranking|mais compr)|\b(para|pra) quem\b.*\bcompr|\bcom quem\b.*\bcompr|\bonde\b.*\b(mais )?compr|\bconcentracao\b/.test(n)) return 'top-vendors';
   if (/\b(maior|mais caro)\b.*\b(pedido|compra)|\b(pedido|compra)\b.*\b(maior|mais caro)/.test(n)) return 'biggest-order';
@@ -423,7 +530,7 @@ function understand(n) {
   return null;
 }
 
-const DATA_INTENTS = new Set(['top-vendors', 'late-orders', 'open-orders', 'spend', 'vendor-detail', 'vendor-late', 'top-items', 'recent-orders', 'biggest-order', 'vendors-count']);
+const DATA_INTENTS = new Set(['top-vendors', 'late-orders', 'open-orders', 'spend', 'vendor-detail', 'vendor-late', 'top-items', 'recent-orders', 'biggest-order', 'vendors-count', 'chase', 'due-soon', 'open-requests', 'price-alerts', 'item-vendors']);
 const FOLLOW = new Set(['top-vendors', 'spend', 'top-items', 'biggest-order']);
 const PRON = /\b(dele|dela|deles|delas|desse|dessa|deste|desta|esse fornecedor|este fornecedor)\b/;
 const KNOWN = new Set(['who-bot', 'who-me', ...DATA_INTENTS, 'briefing', 'recommendations', 'data-quality', 'help']);
@@ -433,7 +540,7 @@ const KNOWN = new Set(['who-bot', 'who-me', ...DATA_INTENTS, 'briefing', 'recomm
  * `state` é o contexto devolvido na resposta anterior (perguntas de acompanhamento: "e no mês passado?", "e os atrasados dele?").
  * Nunca lança por falta de dados: devolve sempre uma resposta útil.
  */
-function answer({ repo, roles, today = new Date(), rand = Math.random }, input = {}) {
+function answer({ repo, roles, today = new Date(), rand = Math.random, userCode = '' }, input = {}) {
   const raw = String(input.message || '').slice(0, 500);
   const ctx = input.ctx && typeof input.ctx === 'object' ? input.ctx : {};
   const src = sourceOf(repo);
@@ -444,7 +551,7 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
   const n = fix(norm(raw), protect);
   const st = ctx.state && typeof ctx.state === 'object' ? ctx.state : {};
   const lastVendor = typeof st.vendorCode === 'string' ? vendors.find((v) => v.card_code === st.vendorCode) : null;
-  const base = { repo, roles, today, q: n, n, ctx, rand };
+  const base = { repo, roles, today, q: n, n, ctx, rand, userCode };
   const done = (r) => {
     const { vendor: v, ...rest } = r;
     return { ...rest, source: src, state: { intent: KNOWN.has(r.intent) ? r.intent : undefined, vendorCode: v ? v.card_code : undefined } };
@@ -454,11 +561,13 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
   if (!n) return done(reply('empty', 'Pode perguntar. Por exemplo: "quem é meu principal fornecedor?".', { suggestions: buyer ? SUGGEST_BUYER : SUGGEST_BASIC }));
 
   let intent = understand(n);
+  const sells = plain(raw).match(WHO_SELLS);
+  if (sells) intent = 'item-vendors';
   let vendor = null;
-  if (buyer && hasD && (!intent || ['late-orders', 'spend', 'recent-orders', 'open-orders'].includes(intent))) {
+  if (buyer && hasD && (!intent || ['late-orders', 'spend', 'recent-orders', 'open-orders', 'chase'].includes(intent))) {
     vendor = findVendor(vendors, n, raw);
     if (!vendor && lastVendor && PRON.test(n)) vendor = { found: lastVendor };
-    if (vendor) intent = intent === 'late-orders' ? 'vendor-late' : 'vendor-detail';
+    if (vendor && intent !== 'chase') intent = intent === 'late-orders' ? 'vendor-late' : 'vendor-detail';
   }
   // acompanhamento só com o período: "e no mês passado?", "e em 2025?"
   if (!intent && FOLLOW.has(st.intent) && PERIOD_WORDS.test(n)) intent = st.intent;
@@ -500,6 +609,13 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
     case 'vendor-late':
       if (vendor.ambiguous) return done(reply('vendor-ambiguous', 'Encontrei mais de um fornecedor com esse nome. Qual deles?', { suggestions: vendor.ambiguous.map((v) => `Pedidos atrasados de ${v.card_name}`) }));
       return done(lateReply(base, vendor.found));
+    case 'chase':
+      if (vendor && vendor.ambiguous) return done(reply('vendor-ambiguous', 'Encontrei mais de um fornecedor com esse nome. Qual deles?', { suggestions: vendor.ambiguous.map((v) => `Cobrar ${v.card_name} (${v.card_code})`) }));
+      return done(chaseReply(base, vendor && vendor.found));
+    case 'due-soon': return done(dueSoon(base));
+    case 'open-requests': return done(openRequestsReply(base));
+    case 'price-alerts': return done(priceReply(base));
+    case 'item-vendors': return done(whoSells(base, sells[1] || sells[2]));
     case 'open-orders': return done(openOrders(base));
     case 'spend': return done(spend(base));
     case 'vendors-count': return done(vendorsCount(base));
@@ -515,4 +631,8 @@ function answer({ repo, roles, today = new Date(), rand = Math.random }, input =
   }
 }
 
-module.exports = { answer, norm, fix, periodOf, understand, findVendor };
+/** Perguntas que podem interromper a montagem de um pedido sem perder o rascunho. */
+const ASIDE = new Set(['top-vendors', 'late-orders', 'open-orders', 'top-items', 'recent-orders', 'biggest-order', 'briefing', 'due-soon', 'open-requests', 'price-alerts', 'chase', 'help']);
+const isAside = (message) => { const n = fix(norm(message)); return !/^\d|:/.test(String(message).trim()) && (WHO_SELLS.test(plain(message)) || ASIDE.has(understand(n))); };
+
+module.exports = { isAside, answer, norm, fix, periodOf, understand, findVendor };

@@ -14,9 +14,10 @@ sap.ui.define([
   "sap/m/Column",
   "sap/m/ColumnListItem",
   "sap/m/ObjectStatus",
-  "sap/m/MessageToast"
+  "sap/m/MessageToast",
+  "sap/m/Input"
 ], function (BaseController, JSONModel, Dialog, Button, VBox, HBox, Text, Title, Label, TextArea, DatePicker, Table, Column, ColumnListItem,
-  ObjectStatus, MessageToast) {
+  ObjectStatus, MessageToast, Input) {
   "use strict";
 
   var oB = null; // textos (i18n), definido no onInit
@@ -37,11 +38,78 @@ sap.ui.define([
   return BaseController.extend("portal.b1.modules.beto.controller.Inbox", {
     onInit: function () {
       oB = this.getOwnerComponent().getModel("i18n").getResourceBundle();
-      this.setModel(new JSONModel({ status: "PENDENTE", recs: [], runs: [], skills: [], roles: {}, health: {}, conn: { userName: "", password: "", tables: [] }, wh: [] }), "beto");
-      this.getRouter().getRoute("beto.inbox").attachPatternMatched(this._load, this);
+      this.setModel(new JSONModel({ tab: "recs", learnStatus: "PROPOSTO", learn: [], learnAll: [], learnCounts: {}, status: "PENDENTE", recs: [], runs: [], skills: [], roles: {}, health: {}, conn: { userName: "", password: "", tables: [] }, wh: [] }), "beto");
+      this.getRouter().getRoute("beto.inbox").attachPatternMatched(this._onMatched, this);
     },
 
     _m: function () { return this.getModel("beto"); },
+
+    _onMatched: function (oEvent) {
+      var q = (oEvent.getParameter("arguments") || {})["?query"] || {};
+      this._wantLearn = q.tab === "learn";
+      if (this._wantLearn) { this._m().setProperty("/learnStatus", "PROPOSTO"); }
+      this._load();
+      this._loadLearn();
+    },
+
+    // ---------- O que o Beto aprendeu ----------
+    _loadLearn: function () {
+      var m = this._m();
+      if (!this.routeOk()) { return Promise.resolve(); }
+      // chamada silenciosa: quem não é de compras recebe 403 e a aba nem aparece
+      return this.api.get("/api/m/beto/me").then(function (me) {
+        if (!me.roles.buyer && !me.roles.decider) { return; }
+        return this.api.get("/api/m/beto/learning").then(function (o) {
+          m.setProperty("/learnCounts", o.counts);
+          m.setProperty("/learnAll", o.items.map(function (k) {
+            var a = [k.origin === "observado" ? T("lrSeen", [k.seen]) : T("lrTaught", [k.createdBy || "?"]), dt(k.createdAt)];
+            if (k.items !== null) { a.push(T("lrItems", [k.items])); }
+            if (k.reviewedBy) { a.push(T("lrReviewed", [k.reviewedBy, dt(k.reviewedAt)])); }
+            if (k.status === "ATIVO") { a.push(T("lrUses", [k.uses])); }
+            return Object.assign({}, k, { text: T("lr_" + k.kind, [k.term, k.name + " (" + k.code + ")"]), meta: a.join(" · "), clashText: k.clash ? T("lrClash", [k.clash]) : "" });
+          }));
+          this.onLearnFilter();
+          m.setProperty("/roles", me.roles);
+          // a aba só pode ser selecionada depois de visível (depende do perfil)
+          if (this._wantLearn) { this._wantLearn = false; setTimeout(function () { m.setProperty("/tab", "learn"); }, 0); }
+        }.bind(this));
+      }.bind(this)).catch(function () {});
+    },
+
+    onLearnFilter: function () {
+      var m = this._m(), s = m.getProperty("/learnStatus");
+      m.setProperty("/learn", m.getProperty("/learnAll").filter(function (k) { return s === "FORA" ? k.status === "RECUSADO" || k.status === "REMOVIDO" : k.status === s; }));
+    },
+
+    _review: function (oEvent, sDecision, sMsg) {
+      var id = oEvent.getSource().getBindingContext("beto").getProperty("id");
+      this.busy(this.api.post("/api/m/beto/learning/" + id + "/review", { decision: sDecision })).then(function () { MessageToast.show(T(sMsg)); }).catch(function () {})
+        .then(this._loadLearn.bind(this));
+    },
+    onLearnApprove: function (e) { this._review(e, "APROVAR", "lrApproved"); },
+    onLearnReject: function (e) { this._review(e, "RECUSAR", "lrRejected"); },
+    onLearnRemove: function (e) { this._review(e, "REMOVER", "lrRemoved"); },
+
+    onLearnEdit: function (oEvent) {
+      var k = oEvent.getSource().getBindingContext("beto").getObject();
+      var oTerm = new Input({ value: k.term, maxLength: 80, width: "100%" });
+      var oCode = new Input({ value: k.code, maxLength: 50, width: "100%" });
+      var dlg = new Dialog({
+        title: T("lrEditTitle"), contentWidth: "26rem",
+        content: [new VBox({ items: [new Label({ text: T("lrTerm"), required: true, labelFor: oTerm }), oTerm,
+          new Label({ text: T(k.kind === "item_alias" ? "lrItemCode" : "lrVendorCode"), required: true, labelFor: oCode }), oCode,
+          new Text({ text: T("lrEditHint") }).addStyleClass("pbMuted pbSmall sapUiTinyMarginTop")] }).addStyleClass("sapUiSmallMargin")],
+        beginButton: new Button({ text: T("lrSave"), type: "Emphasized", press: function () {
+          this.busy(this.api.put("/api/m/beto/learning/" + k.id, { term: oTerm.getValue(), code: oCode.getValue() })).then(function () {
+            dlg.close(); MessageToast.show(T("lrEdited")); this._loadLearn();
+          }.bind(this)).catch(function () {});
+        }.bind(this) }),
+        endButton: new Button({ text: T("btCancel"), press: function () { dlg.close(); } }),
+        afterClose: function () { dlg.destroy(); }
+      });
+      this.getView().addDependent(dlg);
+      dlg.open();
+    },
 
     _load: function (bQuiet) {
       if (!this.routeOk()) { return; }
@@ -90,7 +158,7 @@ sap.ui.define([
       }.bind(this)).catch(function () {});
     },
 
-    onRefresh: function () { this._load(); },
+    onRefresh: function () { this._load(); this._loadLearn(); },
     onStatus: function () { this._load(); },
 
     onRun: function () { this._start("/api/m/beto/runs"); },

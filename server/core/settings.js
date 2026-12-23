@@ -13,7 +13,7 @@ const CONFIG_DIR = path.join(__dirname, '..', '..', 'config');
 const dir = () => process.env.SETTINGS_DIR || path.join(CONFIG_DIR, 'settings');
 
 const DEFAULTS = {
-  general: { productName: '', portalUrl: '', aiEnabled: false },
+  general: { productName: '', companyName: '', portalUrl: '', aiEnabled: false },
   email: {
     enabled: false, host: '', port: 587, security: 'starttls', // starttls | ssl | none
     user: '', passwordEnc: null, fromName: '', fromAddress: '', replyTo: '', rejectUnauthorized: true
@@ -87,6 +87,7 @@ function validate(input) {
   const g = input.general || {};
   const m = input.email || {};
   if (g.productName !== undefined && String(g.productName).length > 40) e.push('Nome do portal: máximo 40 caracteres');
+  if (g.companyName !== undefined && String(g.companyName).length > 60) e.push('Nome da empresa: máximo 60 caracteres');
   if (g.portalUrl && !/^https?:\/\/[^\s]+$/i.test(g.portalUrl)) e.push('Endereço do portal deve começar com http:// ou https://');
   if (m.enabled) {
     if (!m.host) e.push('Informe o servidor SMTP');
@@ -109,6 +110,7 @@ function save(tenantId, input) {
   const next = {
     general: {
       productName: String(g.productName ?? cur.general.productName).trim().slice(0, 40),
+      companyName: String(g.companyName ?? cur.general.companyName ?? '').trim().slice(0, 60),
       portalUrl: String(g.portalUrl ?? cur.general.portalUrl).trim().replace(/\/+$/, ''),
       aiEnabled: !!(g.aiEnabled ?? cur.general.aiEnabled)
     },
@@ -131,4 +133,4 @@ function save(tenantId, input) {
   return publicView(tenantId);
 }
 
-module.exports = { load, publicView, save, smtpPassword, EVENTS, encrypt, decrypt };
+module.exports = { load, publicView, save, smtpPassword, EVENTS, encrypt, decrypt, dir };

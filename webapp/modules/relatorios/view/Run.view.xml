@@ -1,23 +1,43 @@
-<mvc:View controllerName="portal.b1.modules.relatorios.controller.Run"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-  <Page title="{run>/report/title}" showNavButton="true" navButtonPress=".onNavBack">
-    <content>
-      <Panel headerText="{i18n>repFilters}" class="sapUiResponsiveContentPadding">
-        <Text text="{run>/report/description}" class="sapUiSmallMarginBottom" />
-        <FlexBox id="params" wrap="Wrap" alignItems="End" />
-        <Button text="{i18n>repRun}" type="Emphasized" icon="sap-icon://media-play" press=".onRun" class="sapUiSmallMarginTop" />
-      </Panel>
-      <MessageStrip text="{i18n>repTruncated}" type="Warning" showIcon="true" visible="{= !!${run>/truncated} }" class="sapUiSmallMargin" />
-      <Table id="result" growing="true" growingThreshold="100" noDataText="{i18n>noData}"
-        class="sapUiResponsiveContentPadding" visible="{= !!${run>/ran} }">
-        <headerToolbar>
-          <OverflowToolbar>
-            <Title text="{run>/info}" level="H3" />
-            <ToolbarSpacer />
-            <Button text="{i18n>repExport}" icon="sap-icon://excel-attachment" press=".onExport" enabled="{= ${run>/rows}.length > 0 }" />
-          </OverflowToolbar>
-        </headerToolbar>
-      </Table>
-    </content>
-  </Page>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:dp="sap.f" controllerName="portal.b1.modules.relatorios.controller.Run">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{run>/report/title}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{run>/report/title}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:content>
+      <VBox class="pbDpContent" renderType="Bare">
+        <Panel headerText="{i18n>repFilters}" class="sapUiResponsiveContentPadding">
+          <Text text="{run>/report/description}" class="sapUiSmallMarginBottom"/>
+          <FlexBox id="params" wrap="Wrap" alignItems="End"/>
+          <Button text="{i18n>repRun}" type="Emphasized" icon="sap-icon://media-play" press=".onRun" class="sapUiSmallMarginTop"/>
+        </Panel>
+        <MessageStrip text="{i18n>repTruncated}" type="Warning" showIcon="true" visible="{= !!${run>/truncated} }" class="sapUiSmallMargin"/>
+        <Table id="result" growing="true" growingThreshold="100" noDataText="{i18n>noData}" class="sapUiResponsiveContentPadding" visible="{= !!${run>/ran} }">
+          <headerToolbar>
+            <OverflowToolbar>
+              <Title text="{run>/info}" level="H3"/>
+              <ToolbarSpacer/>
+              <Button text="{i18n>repExport}" icon="sap-icon://excel-attachment" press=".onExport" enabled="{= ${run>/rows}.length > 0 }"/>
+            </OverflowToolbar>
+          </headerToolbar>
+        </Table>
+      </VBox>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

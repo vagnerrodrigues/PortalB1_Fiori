@@ -77,6 +77,10 @@ Ações:
 - **Cotar com fornecedores:** abre a nova cotação online com as linhas escolhidas e os fornecedores que já venderam os itens. Itens iguais de solicitações diferentes aparecem somados para o fornecedor.
 - **Gerar pedido consolidado:** um Pedido de compra no SAP com uma linha por linha de solicitação (`BaseType 1470000113 / BaseEntry / BaseLine`) e o preço negociado pelo comprador (`UnitPrice`). As solicitações são baixadas pelo próprio B1 e a aprovação segue o procedimento de autorização. Linha que já está numa cotação online ativa não vai para pedido direto (o pedido sai pela cotação).
 
+**Pasta de anexos do SAP inacessível (mensagem 131-102):** quando a solicitação tem anexo e o Service Layer não alcança a pasta de anexos (*Configurações gerais › Caminho*), copiar da solicitação falha. O portal então gera a oferta de compra (cotação online) e o pedido consolidado **sem vínculo de base**, com a solicitação de origem no texto da linha (`Solic. 123`), e ele mesmo encerra as solicitações quando o pedido sai (ou reserva até o rascunho em aprovação virar pedido). A correção definitiva é configurar a pasta de anexos acessível ao servidor do Service Layer.
+
+Linhas criadas sem vínculo de base recebem os campos fiscais assim (o de baixo ganha): 1) da linha da solicitação de origem (código de imposto, utilização, CFOP); 2) os da reforma tributária (CST de CBS/IBS, classificação) do **último pedido de compra do mesmo item** já aceito pelo SAP, ou do pedido mais recente; 3) opcional, `tenants.json → defaults.lineDefaults` com nomes de campo do Service Layer (ex.: `{ "CSTforCBS": "000", "CSTforIBS": "000" }`). Evita o erro `[DocumentLines.CSTforCBS] Linked value 00 does not exist`, sem configuração manual. Os campos usados aparecem no log (`oferta sem vínculo, campos fiscais por linha`).
+
 **Contrato guarda-chuva no pedido consolidado:** ao escolher o fornecedor, o portal procura os contratos vigentes dele. Item coberto vem marcado *Consumir contrato N (saldo X)*: a linha leva `AgreementNo`/`AgreementRowNumber` (junto com o vínculo da solicitação) e o preço do contrato. O servidor confere contrato vigente, mesmo fornecedor, item no contrato e saldo para a quantidade somada do item. Contrato sem saldo suficiente aparece como aviso e o item vai sem contrato.
 
 **Como as linhas vão para o pedido** (`tenants.json → defaults.consolidation.lineMode`):
@@ -219,6 +223,21 @@ Como funciona:
 **Texto novo?** Na interface, crie a chave nos 4 arquivos `i18n*.properties`. No servidor, inclua a frase em `server/i18n/messages.js`. O teste `server/test/i18n.test.js` (no `npm test`) falha se faltar chave ou se os placeholders `{0}` não baterem.
 
 **Demo:** `buyer` (inglês) e `compras` (espanhol), senha 1234.
+
+## Celular e tablet (responsividade)
+
+Regras globais, valem para qualquer tela nova sem configuração:
+
+- **Tabelas** (`webapp/model/responsiveTables.js`, instalado no `Component`): no celular, a 1ª coluna e o valor à direita ficam; as demais viram linhas abaixo do registro. Em qualquer tamanho, se uma coluna ficar espremida (< 64px) pelo conteúdo real, as secundárias descem. Exceção por tabela: `class="pbNoAutoPopin"`.
+- **Campos de digitação com 16px no toque** (`components.css`): abaixo disso o iPhone amplia a página ao focar e a tela parece cortada.
+- **Nada alarga a página**: textos longos quebram, mídia não passa da largura.
+
+Verificação automática (celular 390/360px e tablet 820px, todas as telas + painel do Beto, com nomes e valores longos simulados):
+
+```bash
+MOCK=1 PORT=3099 node server/index.js &
+npm run check:mobile -- http://localhost:3099 /tmp/prints   # sai com erro se algo cortar, espremer ou der zoom
+```
 
 ## Rodar a demo (sem SAP)
 

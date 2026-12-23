@@ -1,25 +1,57 @@
-<mvc:View controllerName="portal.b1.modules.compras.controller.MyRequests"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-  <Page title="{i18n>myRequestsTitle}" showNavButton="true" navButtonPress=".onNavBack">
-    <headerContent>
-      <Button icon="sap-icon://refresh" press=".onRefresh" />
-      <Button icon="sap-icon://add" text="{i18n>tileNewRequest}" press=".onNew" />
-    </headerContent>
-    <subHeader>
-      <OverflowToolbar>
-        <SearchField liveChange=".onSearch" width="100%" />
-      </OverflowToolbar>
-    </subHeader>
-    <List id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
-      <ObjectListItem title="{parts: ['list>source', 'list>docNum', 'list>entry'], formatter: '.formatter.docTitle'}" type="Navigation" press=".onOpen"
-        number="{path: 'list>total', formatter: '.formatter.money'}">
-        <firstStatus>
-          <ObjectStatus text="{path: 'list>status', formatter: '.formatter.statusText'}"
-            state="{path: 'list>status', formatter: '.formatter.statusState'}" />
-        </firstStatus>
-        <ObjectAttribute text="{i18n>docDate}: {path: 'list>docDate', formatter: '.formatter.date'} · {i18n>requiredDate}: {path: 'list>requiredDate', formatter: '.formatter.date'}" />
-        <ObjectAttribute text="{list>comments}" visible="{= !!${list>comments}}" />
-      </ObjectListItem>
-    </List>
-  </Page>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:dp="sap.f" controllerName="portal.b1.modules.compras.controller.MyRequests">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{i18n>myRequestsTitle}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{i18n>myRequestsTitle}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+        <dp:actions>
+          <Button icon="sap-icon://refresh" press=".onRefresh"/>
+          <Button icon="sap-icon://add" text="{i18n>tileNewRequest}" press=".onNew"/>
+        </dp:actions>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:header>
+      <dp:DynamicPageHeader pinnable="false" class="pbDpFilters">
+        <OverflowToolbar>
+          <SearchField liveChange=".onSearch" width="100%"/>
+        </OverflowToolbar>
+      </dp:DynamicPageHeader>
+    </dp:header>
+        <dp:content>
+      <Table id="list" items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30" sticky="ColumnHeaders" class="pbTable">
+        <columns>
+          <Column width="14rem"><Text text="{i18n>colDocument}"/></Column>
+          <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>docDate}"/></Column>
+          <Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>requiredDate}"/></Column>
+          <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>comments}"/></Column>
+          <Column width="10rem"><Text text="{i18n>colStatus}"/></Column>
+          <Column width="9rem" hAlign="End"><Text text="{i18n>colTotal}"/></Column>
+        </columns>
+        <items>
+          <ColumnListItem type="Navigation" press=".onOpen">
+            <Text text="{parts: ['list>source', 'list>docNum', 'list>entry'], formatter: '.formatter.docTitle'}" class="pbCellStrong"/>
+            <Text text="{path: 'list>docDate', formatter: '.formatter.date'}"/>
+            <Text text="{path: 'list>requiredDate', formatter: '.formatter.date'}"/>
+            <Text text="{list>comments}" maxLines="2"/>
+            <ObjectStatus text="{path: 'list>status', formatter: '.formatter.statusText'}" state="{path: 'list>status', formatter: '.formatter.statusState'}"/>
+            <ObjectNumber number="{path: 'list>total', formatter: '.formatter.money'}" emphasized="true"/>
+          </ColumnListItem>
+        </items>
+      </Table>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

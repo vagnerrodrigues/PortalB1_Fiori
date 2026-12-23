@@ -267,6 +267,19 @@ async function main() {
     assert.ok(dash.agreements.active >= 2);
     ok('painel do comprador: compras no ano, atrasados, economia das cotações e contratos');
 
+    // Período móvel (cruza anos): série mensal acompanha os meses pedidos; rankings por valor, nº e ticket
+    const d0 = new Date(); const ymOf = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    const toYm = ymOf(d0); const fromYm = ymOf(new Date(d0.getFullYear(), d0.getMonth() - 11, 1));
+    const per = (await call('GET', `/api/m/compras/dashboard?from=${fromYm}&to=${toYm}`, null, buy)).json;
+    assert.strictEqual(per.period.months.length, 12);
+    assert.strictEqual(per.orders.monthly.length, 12);
+    assert.ok(per.orders.topVendors.length > 0 && Array.isArray(per.orders.topByCount) && Array.isArray(per.orders.topByTicket));
+    assert.ok(per.orders.topVendors[0].share > 0 && per.orders.concentration.top1 > 0);
+    assert.ok(per.orders.topByTicket.every((v) => v.count >= 2), 'ticket médio só com 2+ pedidos');
+    assert.strictEqual((await call('GET', `/api/m/compras/dashboard?from=${toYm}&to=${fromYm}`, null, buy)).status, 400);
+    assert.strictEqual((await call('GET', '/api/m/compras/dashboard?from=2020-01&to=2026-12', null, buy)).status, 400);
+    ok('painel por período (6/12 meses/personalizado): meses, rankings e validação');
+
     console.log('\nCiclo de compras: todos os testes passaram.');
   } finally {
     server.close();

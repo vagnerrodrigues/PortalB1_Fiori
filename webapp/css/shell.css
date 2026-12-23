@@ -1,0 +1,142 @@
+/* =====================================================================
+   Portal B1 — Shell (menu lateral + cabeçalho global)
+   ---------------------------------------------------------------------
+   Único arquivo autorizado a tocar classes internas do sap.tnt / sap.m do
+   shell. Tudo aqui está concentrado para facilitar a revisão em upgrades do UI5.
+   Cores pelos tokens (tokens.css), que seguem a marca da empresa.
+   ===================================================================== */
+
+:root:root:root { --pbAsideW: 16rem; --pbAsideWMin: 4.5rem; --pbTopH: 3.5rem; }
+
+html, body { height: 100%; }
+.pbShell { display: flex; height: 100vh; width: 100%; background: var(--pb-bg); overflow: hidden; position: relative; }
+.pbMain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; height: 100%; }
+.pbPages.sapMNav { flex: 1 1 auto; min-height: 0; height: auto !important; position: relative; }
+
+/* ---------------------------------------------------------------------
+   Menu lateral: azul-marinho sólido, sem gradiente nem ondas
+   --------------------------------------------------------------------- */
+.pbAside { flex: 0 0 var(--pbAsideW); width: var(--pbAsideW); height: 100%; display: flex; flex-direction: column; z-index: 20; overflow: hidden;
+  background: var(--pb-navy); color: #FFFFFF; transition: width var(--pb-dur) var(--pb-ease), flex-basis var(--pb-dur) var(--pb-ease); }
+.pbBrand { height: var(--pbTopH); flex: 0 0 var(--pbTopH); display: flex; align-items: center; justify-content: space-between; gap: var(--pb-s2);
+  padding: 0 var(--pb-s3) 0 var(--pb-s5); box-sizing: border-box; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.pbBrandLogo { height: 2.25rem; width: auto; max-width: 100%; object-fit: contain; cursor: pointer; }
+
+/* botão recolher/expandir */
+.pbCollapseBtn.sapMBtn { flex: 0 0 auto; }
+.pbCollapseBtn .sapMBtnInner { width: 1.75rem; height: 1.75rem; min-width: 1.75rem; border-radius: var(--pb-r-sm) !important; background: transparent !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; }
+.pbCollapseBtn:hover .sapMBtnInner { background: rgba(255, 255, 255, 0.08) !important; }
+.pbCollapseBtn .sapMBtnIcon { color: rgba(255, 255, 255, 0.8) !important; font-size: 0.6875rem !important; line-height: 1.625rem; width: 1.625rem; margin: 0; }
+
+/* navegação */
+.pbSideNav.sapTntSideNavigation { flex: 1 1 auto; min-height: 0; width: 100% !important; padding: var(--pb-s3) 0; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.pbSideNav .sapTntSideNavigationFlexible { overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+.pbSideNav .sapTntSideNavigationFlexible, .pbSideNav .sapTntSideNavigationFixed, .pbSideNav .sapTntNL, .pbSideNav .sapTntNavLI,
+.pbSideNav .sapTntNLIItemsContainer, .pbSideNav li { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.pbSideNav *::before, .pbSideNav *::after { border-color: transparent !important; }
+.pbSideNav *:focus { outline: none !important; }
+
+/* separadores do UI5 entre grupos: os títulos já separam (voltam com o menu recolhido) */
+.pbSideNav .sapTntNLSeparator { display: none !important; }
+
+/* título dos grupos (Suprimentos, Inteligência…): rótulo discreto, recolhível */
+.pbSideNav .sapTntNLI.sapTntNLGroup { margin: var(--pb-s4) var(--pb-s3) var(--pb-s1) !important; min-height: 1.5rem; height: 1.5rem; padding: 0 var(--pb-s3);
+  display: flex; align-items: center; justify-content: space-between; cursor: pointer; background: transparent !important; }
+.pbSideNav .sapTntNLI.sapTntNLGroup:hover { background: transparent !important; }
+.pbSideNav .sapTntNLGroupText { color: rgba(255, 255, 255, 0.45) !important; font-size: 0.6875rem !important; font-weight: 700 !important;
+  text-transform: uppercase; letter-spacing: 0.08em; }
+.pbSideNav .sapTntNLI.sapTntNLGroup .sapTntNLGroupIcon { color: rgba(255, 255, 255, 0.35) !important; font-size: 0.625rem !important; }
+.pbSideNav .sapTntNLI.sapTntNLGroup:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7) !important; }
+
+/* itens */
+.pbSideNav .sapTntNLI { background: transparent !important; }
+.pbSideNav .sapTntNLI { position: relative; margin: 1px var(--pb-s3) !important; width: auto !important; border-radius: var(--pb-r-md) !important;
+  transition: background var(--pb-dur) var(--pb-ease); }
+.pbSideNav .sapTntNLI > a { min-height: 2.5rem; padding-left: var(--pb-s3); padding-right: var(--pb-s2); border-radius: var(--pb-r-md); }
+.pbSideNav .sapTntNLI .sapTntNLIText, .pbSideNav .sapTntNLI .sapTntNLIIcon, .pbSideNav .sapTntNLI .sapTntNLIExpandIcon, .pbSideNav .sapUiIcon { color: rgba(255, 255, 255, 0.72) !important; }
+.pbSideNav .sapTntNLI .sapTntNLIText { font-size: var(--pb-fs-md); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.pbSideNav .sapTntNLI .sapTntNLIIcon { font-size: 1rem; width: 1.25rem; margin-right: var(--pb-s3); }
+.pbSideNav .sapTntNLI:hover { background: rgba(255, 255, 255, 0.06) !important; }
+.pbSideNav .sapTntNLI:hover .sapTntNLIText, .pbSideNav .sapTntNLI:hover .sapTntNLIIcon { color: #FFFFFF !important; }
+.pbSideNav .sapTntNLI > a:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7) !important; outline-offset: -2px; }
+
+/* selecionado: fundo sutil + barra da cor primária à esquerda */
+.pbSideNav .sapTntNLISelected, .pbSideNav .sapTntNLISelected:hover { background: rgba(255, 255, 255, 0.11) !important; }
+.pbSideNav .sapTntNLISelected .sapTntNLIText, .pbSideNav .sapTntNLISelected .sapTntNLIIcon { color: #FFFFFF !important; font-weight: 700; }
+.pbSideNav .sapTntNLISelected > a::after { content: "" !important; display: block !important; position: absolute; left: 0; top: 25%; bottom: 25%; width: 3px;
+  border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--pb-primary) 60%, #FFFFFF) !important; }
+
+/* submenu (Compras): linha-guia discreta. Só o 2º nível; os itens dos grupos ficam alinhados aos demais */
+.pbSideNav .sapTntNLIItemsContainer { position: relative; margin: 0; padding: 0; }
+.pbSideNav .sapTntNLIItemsContainer:has(> .sapTntNLISecondLevel) { margin: 1px 0 var(--pb-s1); }
+.pbSideNav .sapTntNLIItemsContainer:has(> .sapTntNLISecondLevel)::before { content: ""; position: absolute; left: 1.625rem; top: 0.25rem; bottom: 0.25rem; width: 1px; background: rgba(255, 255, 255, 0.12); }
+.pbSideNav .sapTntNLI.sapTntNLISecondLevel { margin-left: 2rem !important; }
+.pbSideNav .sapTntNLISecondLevel > a { min-height: 2.125rem; }
+.pbSideNav .sapTntNLISecondLevel .sapTntNLIText { font-size: var(--pb-fs-sm); }
+.pbSideNav li:has(.sapTntNLIItemsContainer .sapTntNLISecondLevel.sapTntNLISelected) > .sapTntNLI .sapTntNLIText,
+.pbSideNav li:has(.sapTntNLIItemsContainer .sapTntNLISecondLevel.sapTntNLISelected) > .sapTntNLI .sapTntNLIIcon { color: #FFFFFF !important; }
+
+/* menu recolhido: só ícones, centralizados (nome no tooltip) */
+.pbModeTablet .pbAside, .pbAside:has(.sapTntSideNavigationNotExpanded) { flex-basis: var(--pbAsideWMin); width: var(--pbAsideWMin); }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbBrand { padding: 0; justify-content: center; }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLI { margin: 1px var(--pb-s2) !important; }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLI > a { justify-content: center; padding: 0 !important; width: 100% !important; }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLI .sapTntNLIIcon { margin: 0 !important; font-size: 1.125rem; }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLIText,
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLIExpandIcon { display: none !important; }
+.pbAside:has(.sapTntSideNavigationNotExpanded) .pbSideNav .sapTntNLSeparator { display: block !important; height: 1px; margin: var(--pb-s2) var(--pb-s4) !important; background: rgba(255, 255, 255, 0.1) !important; }
+
+/* card de ajuda e parceiro */
+.pbHelp { margin: auto var(--pb-s4) var(--pb-s4); padding: var(--pb-s4); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: var(--pb-r-lg);
+  background: rgba(255, 255, 255, 0.04); display: flex; flex-direction: column; gap: 0.125rem; }
+.pbHelpIcon.sapUiIcon { color: #FFFFFF !important; font-size: 1.25rem; margin-bottom: var(--pb-s1); }
+.pbHelpTitle.sapMText { color: #FFFFFF !important; font-weight: 700; }
+.pbHelpText.sapMText { color: rgba(255, 255, 255, 0.65) !important; font-size: var(--pb-fs-xs); }
+.pbHelpBtn.sapMBtn { margin-top: var(--pb-s3); }
+.pbHelpBtn .sapMBtnInner { background: #FFFFFF !important; border-color: #FFFFFF !important; border-radius: var(--pb-r-md) !important; }
+.pbHelpBtn .sapMBtnText, .pbHelpBtn .sapMBtnIcon { color: var(--pb-navy) !important; font-weight: 700; }
+.pbPartner { display: flex; align-items: center; gap: var(--pb-s2); padding: var(--pb-s3) var(--pb-s5) var(--pb-s4); }
+.pbPartnerTxt.sapMText { color: rgba(255, 255, 255, 0.5) !important; font-size: var(--pb-fs-xs); }
+.pbPartnerLogo { height: 1.125rem; width: auto; }
+
+/* ---------------------------------------------------------------------
+   Cabeçalho global: claro, compacto, só o essencial
+   --------------------------------------------------------------------- */
+.pbTopbar.sapMTB { height: var(--pbTopH) !important; flex: 0 0 var(--pbTopH); padding: 0 var(--pb-s5) 0 var(--pb-s6); background: var(--pb-surface) !important;
+  border: 0 !important; border-bottom: 1px solid var(--pb-border) !important; box-shadow: none !important; gap: var(--pb-s1); }
+.pbTopProduct.sapMTitle { font-size: var(--pb-fs-lg); font-weight: 700; color: var(--pb-navy) !important; }
+.pbEnv.sapMText { margin-left: var(--pb-s3); padding: 0.125rem var(--pb-s2); border-radius: var(--pb-r-sm); font-size: 0.6875rem; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--pb-warning-text) !important; background: var(--pb-warning-soft); line-height: 1.25rem; }
+.pbEnvDemo.sapMText { color: var(--pb-primary) !important; background: var(--pb-primary-soft); }
+.pbTopCompany { display: flex; align-items: center; gap: var(--pb-s2); max-width: 18rem; padding: 0 var(--pb-s3); }
+.pbTopCompanyIcon.sapUiIcon { color: var(--pb-text-2) !important; font-size: 1rem; flex: 0 0 auto; }
+.pbTopCaption.sapMText { font-size: 0.6875rem; color: var(--pb-text-2) !important; line-height: 1rem; }
+.pbTopStrong.sapMText { font-size: var(--pb-fs-sm); font-weight: 700; color: var(--pb-text) !important; line-height: 1.125rem; }
+.pbTopBtn .sapMBtnIcon { color: var(--pb-text-2) !important; }
+.pbTopBtn:hover .sapMBtnIcon { color: var(--pb-text) !important; }
+.pbTopSep.sapMTBSeparator { height: 1.5rem; margin: 0 var(--pb-s2) !important; background: var(--pb-border) !important; }
+.pbTopUser .sapMBtnText { font-weight: 700; color: var(--pb-text) !important; font-size: var(--pb-fs-sm); }
+.pbTopUser .sapMBtnIcon { color: var(--pb-text-2) !important; font-size: 0.625rem !important; margin-left: var(--pb-s1); }
+.pbTopAvatar.sapFAvatar { background: var(--pb-navy) !important; }
+.pbTopAvatar .sapFAvatarInitialsHolder { color: #FFFFFF !important; font-weight: 700; }
+.pbTopbar .sapMBadgeIndicator { background: var(--pb-critical); color: #FFFFFF; border-radius: var(--pb-r-pill); min-width: 1rem; height: 1rem; line-height: 1rem;
+  font-size: 0.625rem; padding: 0 0.25rem; box-sizing: border-box; }
+
+/* páginas: fundo da plataforma */
+.pbPages .sapMPage > section, .pbPages .sapMPage .sapMPageEnableScrolling { background: var(--pb-bg) !important; }
+
+/* ---------------------------------------------------------------------
+   Responsivo
+   --------------------------------------------------------------------- */
+.pbScrim.sapMBtn { display: none; }
+.pbModePhone .pbCollapseBtn { display: none; }
+.pbModePhone .pbAside { position: absolute; left: 0; top: 0; bottom: 0; transform: translateX(-100%); transition: transform var(--pb-dur) var(--pb-ease);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25); }
+.pbModePhone.pbAsideOpen .pbAside { transform: none; }
+.pbModePhone.pbAsideOpen .pbScrim.sapMBtn { display: block; position: absolute; inset: 0; z-index: 15; width: 100%; height: 100%; }
+.pbModePhone .pbScrim .sapMBtnInner { width: 100%; height: 100%; background: rgba(16, 45, 75, 0.45) !important; border: 0 !important; border-radius: 0; }
+.pbModePhone .pbTopbar.sapMTB { padding: 0 var(--pb-s2); }
+.pbModePhone .pbTopCompany, .pbModePhone .pbTopUser, .pbModePhone .pbTopSep { display: none !important; }
+
+/* Login: sem shell */
+.pbNoShell .pbAside, .pbNoShell .pbTopbar, .pbNoShell .pbScrim { display: none !important; }

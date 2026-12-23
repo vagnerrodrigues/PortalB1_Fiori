@@ -4,8 +4,9 @@ sap.ui.define([
   "sap/ui/Device",
   "./model/api",
   "./model/formatter",
-  "./model/branding"
-], function (UIComponent, JSONModel, Device, api, formatter, branding) {
+  "./model/branding",
+  "./model/responsiveTables"
+], function (UIComponent, JSONModel, Device, api, formatter, branding, responsiveTables) {
   "use strict";
 
   return UIComponent.extend("portal.b1.Component", {
@@ -13,6 +14,7 @@ sap.ui.define([
 
     init: function () {
       UIComponent.prototype.init.apply(this, arguments);
+      responsiveTables.install(); // celular: tabelas viram lista com detalhes (popin), nunca colunas espremidas
 
       formatter.setBundle(this.getModel("i18n").getResourceBundle());
       this.setModel(new JSONModel(Device).setDefaultBindingMode("OneWay"), "device");

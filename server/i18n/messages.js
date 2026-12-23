@@ -45,6 +45,7 @@ module.exports = {
   'Inclua ao menos uma linha': { en: 'Add at least one line', es: 'Incluya al menos una línea' },
   'Informe o fornecedor': { en: 'Enter the supplier', es: 'Informe el proveedor' },
   'Ano inválido': { en: 'Invalid year', es: 'Año no válido' },
+  'Período inválido': { en: 'Invalid period', es: 'Período no válido' },
   'Status inválido': { en: 'Invalid status', es: 'Estado no válido' },
 
   // ---------- Anexos ----------

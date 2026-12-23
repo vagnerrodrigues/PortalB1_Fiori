@@ -1,0 +1,112 @@
+/* =====================================================================
+   Portal B1 — Design System · tokens (carregado por último)
+   ---------------------------------------------------------------------
+   Fonte única de cores, tipografia, espaço, raio, elevação e movimento.
+   - Paleta padrão "Enterprise": azul-marinho + azul institucional.
+   - A marca da empresa (branding.json / tenants.json) continua mandando na
+     cor primária: o branding.js injeta --sapBrandColor, --pbHeader e --pbAccent
+     depois deste arquivo, e os tokens abaixo derivam deles.
+   - Componentes novos usam só estes tokens e classes "pb-*". Regra: nenhum
+     seletor novo em classe interna do UI5 (.sap*) fora de shell.css.
+   ===================================================================== */
+
+:root:root:root {
+  /* ---- Paleta base ---- */
+  --pb-navy: var(--pbHeader, #102D4B);          /* menu lateral, títulos fortes */
+  --pb-primary: var(--pbAccent, #1769AA);       /* ações, seleção, gráficos */
+  --pb-primary-soft: color-mix(in srgb, var(--pb-primary) 10%, #FFFFFF);
+  --pb-primary-softer: color-mix(in srgb, var(--pb-primary) 5%, #FFFFFF);
+  --pb-bg: #F4F6FA;
+  --pb-surface: #FFFFFF;
+  --pb-surface-2: #F8FAFC;
+  --pb-border: #E5EAF0;
+  --pb-border-strong: #D5DDE7;
+  --pb-text: #17243A;
+  --pb-text-2: #788497;
+  --pb-text-3: #A3ACBA;
+
+  /* ---- Semânticas (estado) ---- */
+  --pb-positive: #16A085;
+  --pb-positive-soft: #E6F6F2;
+  --pb-warning: #F39C32;
+  --pb-warning-text: #B86A0C;   /* laranja com contraste AA sobre branco */
+  --pb-warning-soft: #FEF3E6;
+  --pb-critical: #DC4C54;
+  --pb-critical-soft: #FCEDEE;
+  --pb-info: var(--pb-primary);
+  --pb-info-soft: var(--pb-primary-soft);
+  --pb-neutral-soft: #EEF1F5;
+
+  /* ---- Série de gráfico ---- */
+  --pb-chart-1: var(--pb-primary);
+  --pb-chart-2: #B9CCE0;          /* período de comparação: mesmo matiz, mais claro */
+  --pb-chart-grid: #EEF1F5;
+
+  /* ---- Tipografia (SAP 72, nativa do Horizon) ---- */
+  --pb-font: "72", "72full", Arial, Helvetica, sans-serif;
+  --pb-fs-xs: 0.75rem;    /* 12 */
+  --pb-fs-sm: 0.8125rem;  /* 13 */
+  --pb-fs-md: 0.875rem;   /* 14 */
+  --pb-fs-lg: 1rem;       /* 16 */
+  --pb-fs-xl: 1.25rem;    /* 20 */
+  --pb-fs-2xl: 1.5rem;    /* 24 */
+  --pb-fs-kpi: 1.75rem;   /* 28 */
+
+  /* ---- Espaço (grade de 4 px) ---- */
+  --pb-s1: 0.25rem; --pb-s2: 0.5rem; --pb-s3: 0.75rem; --pb-s4: 1rem; --pb-s5: 1.25rem; --pb-s6: 1.5rem; --pb-s8: 2rem;
+
+  /* ---- Raio, elevação, movimento ---- */
+  --pb-r-sm: 0.375rem;
+  --pb-r-md: 0.5rem;     /* controles */
+  --pb-r-lg: 0.75rem;    /* cards */
+  --pb-r-pill: 999px;
+  --pb-shadow-1: 0 1px 2px rgba(16, 45, 75, 0.05);
+  --pb-shadow-2: 0 1px 2px rgba(16, 45, 75, 0.04), 0 4px 12px rgba(16, 45, 75, 0.06);
+  --pb-shadow-3: 0 2px 4px rgba(16, 45, 75, 0.05), 0 10px 24px rgba(16, 45, 75, 0.09);
+  --pb-ease: cubic-bezier(0.2, 0, 0, 1);
+  --pb-dur: 160ms;
+
+  /* ---- Ponte com o CSS legado (style.css / theme.css) ----
+     As telas antigas passam a herdar a nova paleta sem reescrever regra por regra. */
+  --pbBg: var(--pb-bg);
+  --pbLine: var(--pb-border);
+  --pbInk: var(--pb-text);
+  --pbMuted: var(--pb-text-2);
+  --pbNavy: var(--pb-navy);
+  --pbRadius: var(--pb-r-lg);
+  --pbShadow: var(--pb-shadow-2);
+
+  /* ---- Parâmetros do tema Horizon (só os neutros; a cor da marca vem do branding.js) ---- */
+  --sapFontFamily: var(--pb-font);
+  --sapFontHeaderFamily: var(--pb-font);
+  --sapFontBoldFamily: "72-Bold", "72-Boldfull", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontSemiboldFamily: "72-Semibold", "72-Semiboldfull", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontSemiboldDuplexFamily: "72-SemiboldDuplex", "72-SemiboldDuplexfull", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapFontBlackFamily: "72Black", "72Blackfull", "72", "72full", Arial, Helvetica, sans-serif;
+  --sapBackgroundColor: var(--pb-bg);
+  --sapTextColor: var(--pb-text);
+  --sapContent_LabelColor: var(--pb-text-2);
+  --sapList_BorderColor: var(--pb-border);
+  --sapList_SelectionBackgroundColor: var(--pb-primary-soft);
+  --sapList_Hover_Background: var(--pb-surface-2);
+  --sapList_HeaderBackground: var(--pb-surface-2);
+  --sapGroup_ContentBorderColor: var(--pb-border);
+  --sapPositiveColor: var(--pb-positive);
+  --sapPositiveTextColor: #0F7A65;
+  --sapCriticalColor: var(--pb-warning);
+  --sapCriticalTextColor: var(--pb-warning-text);
+  --sapNegativeColor: var(--pb-critical);
+  --sapNegativeTextColor: #C23A42;
+  --sapButton_BorderCornerRadius: var(--pb-r-md);
+  --sapField_BorderCornerRadius: var(--pb-r-md);
+  --sapElement_BorderCornerRadius: var(--pb-r-lg);
+  --sapPopover_BorderCornerRadius: var(--pb-r-lg);
+}
+
+body, .sapUiBody { font-family: var(--pb-font); -webkit-font-smoothing: antialiased; background: var(--pb-bg); }
+
+/* Acessibilidade: quem pede menos movimento não vê animação */
+@media (prefers-reduced-motion: reduce) {
+  :root:root:root { --pb-dur: 0ms; }
+  .pb-skel, .pb-skel * { animation: none !important; }
+}

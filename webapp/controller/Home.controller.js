@@ -5,14 +5,40 @@ sap.ui.define([
   "sap/m/Select",
   "sap/m/Label",
   "sap/m/Button",
+  "sap/m/HBox",
   "sap/m/VBox",
-  "sap/ui/core/Item"
-], function (BaseController, JSONModel, ResponsivePopover, Select, Label, Button, VBox, Item) {
+  "sap/ui/core/Item",
+  "../model/BetoInsights"
+], function (BaseController, JSONModel, ResponsivePopover, Select, Label, Button, HBox, VBox, Item, BetoInsights) {
   "use strict";
 
-  var LOC0 = { pt: "pt-BR", en: "en-US", es: "es-ES" }[window.__pbLang] || "pt-BR";
-  var MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return new Date(2000, i, 1).toLocaleString(LOC0, { month: "short" }).replace(".", ""); });
-  var DEC = window.__pbLang === "en" ? "." : ","; // separador decimal do idioma
+  /*
+   * Dashboard executivo (tela inicial).
+   * Dados: /api/m/compras/dashboard?from=YYYY-MM&to=YYYY-MM (período) + o mesmo período do ano anterior,
+   * contadores dos módulos (/api/m/<módulo>/counters) e recomendações do Beto. Nada aqui é simulado:
+   * sem dado, o bloco mostra estado vazio.
+   * A sessão do Service Layer atende uma chamada por vez: as leituras são em sequência.
+   */
+
+  var LOC = { pt: "pt-BR", en: "en-US", es: "es-ES" }[window.__pbLang] || "pt-BR";
+  var MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return new Date(2000, i, 1).toLocaleString(LOC, { month: "short" }).replace(".", ""); });
+  var DEC = window.__pbLang === "en" ? "." : ",";
+  var int = function (n) { return Number(n || 0).toLocaleString(LOC); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); };
+  var ym = function (y, m) { return y + "-" + String(m + 1).padStart(2, "0"); }; // m: 0-11
+  var shiftYm = function (s, months) {
+    var y = Number(s.slice(0, 4)); var m = Number(s.slice(5, 7)) - 1 + months;
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return ym(y, m);
+  };
+
+  // Cores das tonalidades (mesmos valores dos tokens; ícones do UI5 pedem cor literal)
+  var TONE = {
+    critical: { color: "#DC4C54", bg: "#FCEDEE" }, warning: { color: "#B86A0C", bg: "#FEF3E6" },
+    info: { color: "#1769AA", bg: "#E8F0F7" }, positive: { color: "#0F7A65", bg: "#E6F6F2" },
+    neutral: { color: "#788497", bg: "#EEF1F5" }, planned: { color: "#788497", bg: "#F4F6FA" }
+  };
+  var LEVEL = { Error: 0, Warning: 1, Information: 2 };
 
   // Ações rápidas, na ordem do produto. Só aparecem as liberadas ao usuário; se faltarem, completa com outros tiles.
   var QUICK = [
@@ -24,30 +50,36 @@ sap.ui.define([
     { tile: "parceiros.search", titleKey: "actPartners", subKey: "actPartnersSub", icon: "sap-icon://supplier" }
   ];
 
-  var LOC = { pt: "pt-BR", en: "en-US", es: "es-ES" }[window.__pbLang] || "pt-BR";
-  var int = function (n) { return Number(n || 0).toLocaleString(LOC); };
-  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); };
-
   return BaseController.extend("portal.b1.controller.Home", {
     onInit: function () {
       this.setModel(new JSONModel({}), "home");
       this.getRouter().getRoute("home").attachPatternMatched(this._render, this);
-      // Cards de indicadores clicáveis (mouse e teclado): abrem a lista correspondente
+      // Cards de indicadores clicáveis (mouse e teclado): abrem o módulo correspondente
       [["kpiSpend", "compras.orders"], ["kpiOpen", "compras.orders"], ["kpiSaving", "compras.rfqs"],
-        ["kpiContracts", "compras.contracts"], ["kpiVendors", "compras.orders"]].forEach(function (a) {
+        ["kpiContracts", "compras.contracts"]].forEach(function (a) {
         var oCard = this.byId(a[0]);
         var go = function () { this.getRouter().navTo(a[1]); }.bind(this);
-        oCard.addStyleClass("pbClickable");
-        oCard.attachBrowserEvent("click", function (e) { if (!e.target.closest || !e.target.closest(".sapMLnk")) { go(); } });
-        oCard.attachBrowserEvent("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+        oCard.addStyleClass("pb-clickable");
+        oCard.attachBrowserEvent("click", function (e) { if (!e.target.closest || !e.target.closest("a, button")) { go(); } });
+        oCard.attachBrowserEvent("keydown", function (e) { if (e.target === oCard.getDomRef() && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go(); } });
         oCard.addEventDelegate({ onAfterRendering: function () {
           var el = oCard.getDomRef();
-          if (el) { el.setAttribute("tabindex", "0"); el.setAttribute("role", "link"); }
+          if (el) { el.setAttribute("tabindex", "0"); el.setAttribute("role", "link"); el.setAttribute("aria-label", el.querySelector(".pb-kpi-label") ? el.querySelector(".pb-kpi-label").textContent : ""); }
         } });
       }, this);
     },
 
     _home: function () { return this.getModel("home"); },
+
+    /** Saudação pela hora do dia. */
+    _greeting: function (sName) {
+      var h = new Date().getHours();
+      return this.text(h < 12 ? "homeMorning" : h < 18 ? "homeAfternoon" : "homeEvening", [sName]);
+    },
+
+    _hasModule: function (sId) {
+      return (this.getModel("session").getProperty("/modules") || []).some(function (m) { return m.id === sId; });
+    },
 
     _render: function () {
       var oSession = this.getModel("session");
@@ -55,28 +87,33 @@ sap.ui.define([
       var aModules = oSession.getProperty("/modules") || [];
       var oCompras = aModules.filter(function (m) { return m.id === "compras"; })[0];
       var bBuyer = !!(oCompras && oCompras.buyer);
+      var bBeto = this._hasModule("beto");
       var sFirst = String(oSession.getProperty("/user/userName") || "").split(" ")[0];
       var cur = new Date().getFullYear();
-      this._year = this._year || cur;
+      this._period = this._period || { mode: "6", year: cur };
+      this._rankMode = this._rankMode || "value";
       this._counts = {};
       this._dash = null;
       this._prev = null;
+      this._recs = null;
       this._home().setData({
-        hello: this.text("homeHello", [sFirst]),
-        heroImg: this._heroImg(),
+        hello: this._greeting(sFirst),
         subtitle: this.text("homeSubtitle", [oSession.getProperty("/tenant/name"),
           new Date().toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })]),
         buyer: bBuyer,
-        year: String(this._year),
+        error: false,
+        year: String(this._period.year),
         years: [cur - 2, cur - 1, cur].map(function (n) { return { key: String(n) }; }),
-        dash: { busy: bBuyer, error: false, vendors: [], consumed: 0, spendDelta: {}, hasContracts: false },
-        chart: { mode: (this._chart && this._chart.mode) || "6" },
+        period: { mode: this._period.mode, line: "" },
+        kpi: this._emptyKpis(),
+        rank: { mode: this._rankMode, items: [], empty: "", note: "" },
+        chart: { html: "", legend: "", total: "", delta: {} },
         alertsBusy: true,
+        beto: { visible: bBuyer || bBeto, hasModule: bBeto, items: [], recs: [] },
         actions: [],
         modules: []
       });
-      this._chart = { mode: this._home().getProperty("/chart/mode"), from: (this._chart && this._chart.from) || 0, to: (this._chart && this._chart.to) || 11 };
-      this.byId("middle").toggleStyleClass("pbMiddleSingle", !bBuyer);
+      this._setLoading(bBuyer);
       this._buildTiles();
 
       // Contadores primeiro e o painel depois: a sessão do Service Layer atende uma chamada por vez
@@ -92,8 +129,25 @@ sap.ui.define([
       }, Promise.resolve()).then(function () {
         that._buildTiles();
         that._buildAlerts();
-        if (bBuyer) { that._loadDash(false); } else { that._home().setProperty("/alertsBusy", false); }
-      });
+        if (bBuyer) { return that._loadDash(false); }
+        that._home().setProperty("/alertsBusy", false);
+        return null;
+      }).then(function () { return bBeto ? that._loadRecs() : null; });
+    },
+
+    _emptyKpis: function () {
+      var dash = "–";
+      return {
+        spend: { value: dash, sub: "", delta: {}, cmp: "", spark: "" },
+        open: { value: dash, sub: "", crit: {}, lateText: "", bar: "" },
+        saving: { value: dash, sub: "", foot: "" },
+        contracts: { value: dash, sub: "", bar: "", expText: "" }
+      };
+    },
+
+    /** Skeleton: os cards mantêm o layout e mostram blocos animados no lugar dos números. */
+    _setLoading: function (b) {
+      ["kpis", "middle"].forEach(function (id) { this.byId(id).toggleStyleClass("pb-is-loading", !!b); }, this);
     },
 
     _applyCounts: function (sModule, o) {
@@ -115,26 +169,27 @@ sap.ui.define([
       }, nTry < 3 ? 3000 : 8000);
     },
 
-    /** Imagem da faixa de boas-vindas: "heroImage" da marca (branding.json); sem imagem, só o fundo. */
-    _heroImg: function () {
-      var s = this.getModel("brand").getProperty("/heroImage");
-      return s ? "<div class=\"pbHeroImg\" style=\"background-image:url(&quot;" + esc(encodeURI(s)) + "&quot;)\"></div>" : "<div class=\"pbHeroImg pbHeroImgNone\"></div>";
+    // ---------- Ações rápidas e demais telas ----------
+    _tiles: function () {
+      var tiles = {};
+      (this.getModel("session").getProperty("/modules") || []).forEach(function (m) { (m.tiles || []).forEach(function (t) { tiles[m.id + "." + t.id] = t; }); });
+      return tiles;
     },
 
-    // ---------- Ações rápidas e demais telas ----------
+    /** Rota liberada ao usuário para um tile (ou "" se ele não tem acesso). */
+    _route: function (sTile) { var t = this._tiles()[sTile]; return (t && t.route) || ""; },
+
     _buildTiles: function () {
       var aModules = this.getModel("session").getProperty("/modules") || [];
-      var tiles = {};
+      var tiles = this._tiles();
       var that = this;
-      aModules.forEach(function (m) { (m.tiles || []).forEach(function (t) { tiles[m.id + "." + t.id] = t; }); });
       var c = this._counts;
       var used = {};
       var aActions = QUICK.filter(function (q) { return tiles[q.tile]; }).map(function (q) {
         used[q.tile] = true;
         var n = c[q.tile];
-        var sub = q.subKey === "actNewSub" || q.subKey === "actPartnersSub" || n === undefined
-          ? (q.subKey === "actNewSub" || q.subKey === "actPartnersSub" ? that.text(q.subKey) : tiles[q.tile].subtitle)
-          : that.text(q.subKey, [int(n)]);
+        var fixed = q.subKey === "actNewSub" || q.subKey === "actPartnersSub";
+        var sub = fixed ? that.text(q.subKey) : n === undefined ? tiles[q.tile].subtitle : that.text(q.subKey, [int(n)]);
         return { title: that.text(q.titleKey), subtitle: sub, icon: q.icon, route: tiles[q.tile].route };
       });
       // Perfis sem as ações padrão (ex.: só despesas): completa com os tiles que o usuário tem
@@ -162,46 +217,85 @@ sap.ui.define([
       var c = this._counts;
       var d = this._dash;
       var fmt = this.formatter;
+      var that = this;
       var a = [];
-      var TONE = {
-        Error: { color: "#E34C55", bg: "#FFF0F0" }, Warning: { color: "#E0861A", bg: "#FFF5E8" }, Information: { color: "#0866E9", bg: "#EDF5FF" }
-      };
       var add = function (o) {
-        var tone = TONE[o.state];
+        var tone = TONE[{ Error: "critical", Warning: "warning", Information: "info" }[o.state]];
         o.color = tone.color; o.bg = tone.bg;
-        o.html = "<strong style=\"color:" + tone.color + "\">" + esc(o.count) + "</strong> " + esc(o.label);
-        o.text = o.count + " " + o.label;
+        o.levelText = that.text({ Error: "hxLvlCritical", Warning: "hxLvlWarning", Information: "hxLvlInfo" }[o.state]);
+        o.text = o.count + " " + o.label + (o.detail ? " · " + o.detail : "");
         a.push(o);
       };
       if (c["compras.approvals"] > 0) {
-        add({ count: int(c["compras.approvals"]), label: this.text("alertApprovals"), icon: "sap-icon://approvals", state: "Error", route: "compras.approvals" });
+        add({ count: int(c["compras.approvals"]), label: this.text("alertApprovals"), icon: "sap-icon://approvals", state: "Warning", route: "compras.approvals" });
       }
       if (d && d.orders && d.orders.late.count > 0) {
-        add({ count: int(d.orders.late.count), label: this.text("alertLate"), detail: this.text("alertLateDetail", [fmt.money(d.orders.late.total), d.year]),
-          icon: "sap-icon://message-error", state: "Error", route: "compras.orders" });
-      }
-      if (c["compras.rfq"] > 0) {
-        add({ count: int(c["compras.rfq"]), label: this.text("alertRfq"), detail: this.text("alertRfqDetail"), icon: "sap-icon://history", state: "Warning", route: "compras.rfqs" });
+        add({ count: int(d.orders.late.count), label: this.text("alertLate"), detail: this.text("hxLateDetail", [fmt.money(d.orders.late.total), this._periodText()]),
+          icon: "sap-icon://alert", state: "Error", route: "compras.orders" });
       }
       if (c["compras.receipts"] > 0) {
-        add({ count: int(c["compras.receipts"]), label: this.text("alertReceipts"), icon: "sap-icon://message-information", state: "Information", route: "compras.receipts" });
+        add({ count: int(c["compras.receipts"]), label: this.text("alertReceipts"), icon: "sap-icon://shipping-status", state: "Information", route: "compras.receipts" });
       }
       if (d && d.agreements && d.agreements.expiring > 0) {
-        add({ count: int(d.agreements.expiring), label: this.text("alertContracts"), icon: "sap-icon://appointment-2", state: "Warning", route: "compras.contracts" });
+        add({ count: int(d.agreements.expiring), label: this.text("alertContracts"), detail: this.text("hxContractsDetail"), icon: "sap-icon://appointment-2", state: "Warning", route: "compras.contracts" });
+      }
+      if (d && d.agreements && d.agreements.overConsumed > 0) {
+        add({ count: int(d.agreements.overConsumed), label: this.text("hxAlertOverConsumed"), icon: "sap-icon://inventory", state: "Warning", route: "compras.contracts" });
+      }
+      if (c["compras.rfq"] > 0) {
+        add({ count: int(c["compras.rfq"]), label: this.text("alertRfq"), detail: this.text("alertRfqDetail"), icon: "sap-icon://history", state: "Information", route: "compras.rfqs" });
       }
       if (c["beto.inbox"] > 0) {
         add({ count: int(c["beto.inbox"]), label: this.text("alertBeto"), detail: this.text("alertBetoDetail"), icon: "sap-icon://lightbulb", state: "Information", route: "beto.inbox" });
       }
-      this.getModel("alerts").setData({ items: a, total: a.length, totalText: a.length ? this.text(a.length === 1 ? "alertsOne" : "alertsMany", [a.length]) : "" });
+      // Por criticidade: críticos, atenção, informativos (estável dentro do mesmo nível)
+      a = a.map(function (x, i) { x._i = i; return x; }).sort(function (x, y) { return LEVEL[x.state] - LEVEL[y.state] || x._i - y._i; });
+      var n = function (s) { return a.filter(function (x) { return x.state === s; }).length; };
+      var sum = {
+        critical: n("Error") ? this.text("hxSumCritical", [n("Error")]) : "",
+        warning: n("Warning") ? this.text("hxSumWarning", [n("Warning")]) : "",
+        info: n("Information") ? this.text("hxSumInfo", [n("Information")]) : ""
+      };
+      this.getModel("alerts").setData({ items: a, total: a.length, sum: sum, totalText: a.length ? this.text(a.length === 1 ? "alertsOne" : "alertsMany", [a.length]) : "" });
     },
 
     onAlert: function (oEvent) {
       this.getRouter().navTo(oEvent.getSource().getBindingContext("alerts").getProperty("route"));
     },
 
-    // ---------- Painel do comprador ----------
+    // ---------- Período ----------
+    /** Intervalo YYYY-MM do filtro atual. Ano corrente e janelas móveis terminam no mês atual. */
+    _range: function () {
+      var now = new Date();
+      var to = ym(now.getFullYear(), now.getMonth());
+      var p = this._period;
+      if (p.mode === "6") { return { from: shiftYm(to, -5), to: to }; }
+      if (p.mode === "12") { return { from: shiftYm(to, -11), to: to }; }
+      if (p.mode === "custom" && p.from && p.to) { return { from: p.from, to: p.to }; }
+      var y = Number(p.year) || now.getFullYear();
+      return { from: ym(y, 0), to: y === now.getFullYear() ? to : ym(y, 11) };
+    },
+
+    _ymLabel: function (s, bYear) {
+      var m = Number(s.slice(5, 7)) - 1;
+      return MONTHS[m] + (bYear ? "/" + s.slice(2, 4) : "");
+    },
+
+    _periodText: function (r) {
+      r = r || this._range();
+      return r.from === r.to ? this._ymLabel(r.from, true) : this._ymLabel(r.from, true) + " – " + this._ymLabel(r.to, true);
+    },
+
+    onPeriodMode: function (oEvent) {
+      var sKey = oEvent.getParameter("item").getKey();
+      if (sKey === "custom") { this._openCustom(); return; }
+      this._period.mode = sKey;
+      this._loadDash(false);
+    },
+
     onYear: function (oEvent) {
-      this._year = Number(oEvent.getParameter("item").getKey());
+      this._period.year = Number(oEvent.getParameter("selectedItem").getKey());
+      this._period.mode = "year";
       this._loadDash(false);
     },
 
@@ -211,55 +305,54 @@ sap.ui.define([
 
     _loadDash: function (bRefresh) {
       var oHome = this._home();
-      var y = this._year;
+      var r = this._range();
+      var prevR = { from: shiftYm(r.from, -12), to: shiftYm(r.to, -12) };
       var that = this;
-      oHome.setProperty("/dash/busy", true);
-      oHome.setProperty("/dash/error", false);
+      var token = this._loadToken = (this._loadToken || 0) + 1;
+      oHome.setProperty("/period/mode", this._period.mode);
+      oHome.setProperty("/period/line", this.text("hxPeriodLine", [this._periodText(r), this._periodText(prevR)]));
+      oHome.setProperty("/error", false);
+      this._setLoading(true);
       this._prev = null;
-      this.api.get("/api/m/compras/dashboard?year=" + y + (bRefresh ? "&refresh=1" : "")).then(function (d) {
+      return this.api.get("/api/m/compras/dashboard?from=" + r.from + "&to=" + r.to + (bRefresh ? "&refresh=1" : "")).then(function (d) {
+        if (token !== that._loadToken) { return null; }
         that._dash = d;
         that._applyDash();
         that._buildAlerts();
-        oHome.setProperty("/dash/busy", false);
+        that._setLoading(false);
         oHome.setProperty("/alertsBusy", false);
-        // Ano anterior (comparativos): depois, em sequência, com cache de 10 min no servidor
-        return that.api.get("/api/m/compras/dashboard?year=" + (y - 1)).then(function (p) {
-          if (that._year !== y) { return; }
+        // Mesmo período do ano anterior (comparativos): depois, em sequência, com cache no servidor
+        return that.api.get("/api/m/compras/dashboard?from=" + prevR.from + "&to=" + prevR.to).then(function (p) {
+          if (token !== that._loadToken) { return; }
           that._prev = p;
           that._applyDash();
         }).catch(function () {});
       }).catch(function () {
-        oHome.setProperty("/dash/error", true);
+        if (token !== that._loadToken) { return; }
+        oHome.setProperty("/error", true);
+        oHome.setProperty("/kpi", that._emptyKpis());
       }).finally(function () {
-        oHome.setProperty("/dash/busy", false);
+        if (token !== that._loadToken) { return; }
+        that._setLoading(false);
         oHome.setProperty("/alertsBusy", false);
       });
     },
 
-    /** Último mês com dados do ano exibido (mês atual no ano corrente; dezembro nos anteriores). */
-    _lastMonth: function () {
-      return this._year === new Date().getFullYear() ? new Date().getMonth() : 11;
-    },
-
-    _sum: function (aMonthly, from, to) {
-      var s = 0;
-      for (var i = from; i <= to; i++) { s += Number((aMonthly || [])[i] || 0); }
-      return s;
-    },
-
-    /** Variação percentual com seta (alta em verde, queda em vermelho, como no padrão visual do portal). */
-    _delta: function (cur, prev) {
+    /** Variação percentual. bGoodUp: alta é boa (verde) ou neutra (azul). */
+    _delta: function (cur, prev, bNeutral) {
       if (!prev) { return { text: "", state: "None", icon: "" }; }
       var pct = ((cur - prev) / prev) * 100;
-      var s = (Math.round(Math.abs(pct) * 10) / 10).toFixed(1).replace(".", DEC) + "%";
-      return { text: s, state: pct >= 0 ? "Success" : "Error", icon: pct >= 0 ? "sap-icon://arrow-top" : "sap-icon://arrow-bottom" };
+      var s = (pct >= 0 ? "+" : "−") + this._dec(Math.abs(pct), 1) + "%";
+      return { text: s, state: bNeutral ? "Information" : pct >= 0 ? "Success" : "Error", icon: pct >= 0 ? "sap-icon://trend-up" : "sap-icon://trend-down" };
     },
 
-    /** Valor curto para o resumo do gráfico: R$ 51,29 mi / R$ 230,5 mil. */
+    _dec: function (n, d) { return Number(n).toFixed(d).replace(".", DEC); },
+
+    /** Valor curto: R$ 51,29 mi / R$ 230,5 mil. */
     _compact: function (v) {
       var n = Number(v || 0);
-      if (Math.abs(n) >= 1e6) { return this.text("homeShortMi", [(n / 1e6).toFixed(2).replace(".", DEC)]); }
-      if (Math.abs(n) >= 1e4) { return this.text("homeShortK", [(n / 1e3).toFixed(1).replace(".", DEC)]); }
+      if (Math.abs(n) >= 1e6) { return this.text("homeShortMi", [this._dec(n / 1e6, 2)]); }
+      if (Math.abs(n) >= 1e3) { return this.text("homeShortK", [this._dec(n / 1e3, 1)]); }
       return this.formatter.money(n);
     },
 
@@ -268,157 +361,236 @@ sap.ui.define([
       var p = this._prev;
       var fmt = this.formatter;
       var oHome = this._home();
-      var last = this._lastMonth();
-      var o = { busy: false, error: false, vendors: [] };
+      var k = this._emptyKpis();
+      var r = this._range();
+      var prevTxt = this.text("hxVsPrev", [this._periodText({ from: shiftYm(r.from, -12), to: shiftYm(r.to, -12) })]);
 
       if (d.orders) {
-        var ytdCur = this._sum(d.orders.monthly, 0, last);
-        var ytdPrev = p && p.orders ? this._sum(p.orders.monthly, 0, last) : 0;
-        o.spendTitle = this.text("dashSpend", [d.year]);
-        o.spend = fmt.money(d.orders.total);
-        o.spendSub = this.text("dashOrders", [int(d.orders.count)]);
-        o.spendDelta = this._delta(ytdCur, ytdPrev);
-        if (o.spendDelta.text) {
-          o.spendDelta.text += " " + this.text("homeVsYear", [d.year - 1]) + (last < 11 ? " (" + MONTHS[0] + "–" + MONTHS[last] + ")" : "");
-        }
-        o.spark = this._spark(d.orders.monthly.slice(0, last + 1));
-        o.open = int(d.orders.open.count);
-        o.openSub = fmt.money(d.orders.open.total);
-        o.late = d.orders.late.count;
-        o.lateText = d.orders.late.count ? this.text("dashLate", [int(d.orders.late.count), fmt.money(d.orders.late.total)]) : this.text("homeLateNone");
-        var lp = d.orders.open.count ? Math.round((d.orders.late.count / d.orders.open.count) * 100) : 0;
-        o.lateBar = "<div class=\"pbSplit\" title=\"" + lp + "% atrasados\"><span class=\"pbSplitOk\" style=\"width:" + (100 - lp) + "%\"></span><span class=\"pbSplitLate\" style=\"width:" + lp + "%\"></span></div>";
-        var max = (d.orders.topVendors[0] && d.orders.topVendors[0].total) || 1;
-        o.vendors = d.orders.topVendors.slice(0, 3).map(function (v, i) {
-          return { rank: String(i + 1), cardName: v.cardName || v.cardCode, totalText: fmt.money(v.total),
-            bar: "<div class=\"pbVBar\"><span style=\"width:" + Math.max(Math.round((v.total / max) * 100), 2) + "%\"></span></div>" };
-        });
-      } else {
-        o.spendTitle = this.text("dashSpend", [d.year]);
-        o.spend = "–"; o.open = "–"; o.lateText = ""; o.spark = ""; o.lateBar = "";
-        o.spendDelta = { text: "" };
+        var o = d.orders;
+        k.spend = {
+          value: this._compact(o.total), full: fmt.money(o.total), sub: this.text("dashOrders", [int(o.count)]),
+          delta: p && p.orders ? this._delta(o.total, p.orders.total, true) : {},
+          cmp: p && p.orders ? (p.orders.total ? prevTxt : this.text("hxNoPrev")) : "",
+          spark: this._spark(o.monthly)
+        };
+        var lateShare = o.open.total ? (o.late.total / o.open.total) * 100 : 0;
+        k.open = {
+          value: int(o.open.count), sub: this.text("hxOpenSub", [fmt.money(o.open.total)]),
+          crit: o.open.count === 0 ? {} : lateShare >= 30 ? { text: this.text("hxCritHigh"), state: "Error" }
+            : o.late.count > 0 ? { text: this.text("hxCritMid"), state: "Warning" } : { text: this.text("hxCritOk"), state: "Success" },
+          lateText: o.late.count ? this.text("dashLate", [int(o.late.count), fmt.money(o.late.total)]) : this.text("homeLateNone"),
+          lateState: o.late.count ? "Error" : "Success", lateIcon: o.late.count ? "sap-icon://alert" : "sap-icon://accept",
+          bar: this._split(100 - lateShare, lateShare, this.text("hxLateShare", [this._dec(lateShare, 0)]))
+        };
       }
 
-      o.saving = d.rfq.savingPct === null ? "–" : fmt.money(d.rfq.saving);
-      o.savingSub = d.rfq.savingPct === null ? this.text("dashSavingNone")
-        : this.text(d.rfq.savingPct >= 0 ? "dashSavingPct" : "dashSavingAbove", [String(Math.abs(d.rfq.savingPct)).replace(".", DEC)]);
-      o.rfqText = this.text("dashRfq", [d.rfq.count, d.rfq.open, d.rfq.responseRate === null ? "–" : d.rfq.responseRate]);
+      var q = d.rfq;
+      var has = q.savingPct !== null && q.savingPct !== undefined;
+      k.saving = {
+        value: has ? this._compact(q.saving) : "–", full: has ? fmt.money(q.saving) : "",
+        sub: has ? this.text(q.savingPct >= 0 ? "dashSavingPct" : "dashSavingAbove", [this._dec(Math.abs(q.savingPct), 1)]) : this.text("hxSavingNone"),
+        foot: this.text("hxRfqFoot", [int(q.count), int(q.awarded), q.responseRate === null ? "–" : q.responseRate])
+      };
 
-      o.hasContracts = !!d.agreements;
       if (d.agreements) {
-        o.contracts = int(d.agreements.active);
-        var cp = Math.min(d.agreements.consumption || 0, 100);
-        o.consumedBar = "<div class=\"pbMeter\" title=\"" + fmt.pct(d.agreements.consumption || 0) + "\"><span style=\"width:" + cp + "%\"></span></div>";
-        o.consumedText = this.text("homeConsumed", [fmt.pct(d.agreements.consumption || 0)]);
-        o.expiring = d.agreements.expiring;
-        o.expiringText = this.text("dashExpiring", [int(d.agreements.expiring)]);
+        var a = d.agreements;
+        var cp = Math.min(a.consumption || 0, 100);
+        k.contracts = {
+          value: int(a.active),
+          sub: a.planned ? this.text("hxConsumed", [fmt.pct(a.consumption || 0), this._compact(a.used), this._compact(a.planned)]) : this.text("hxNoPlanned"),
+          bar: a.planned ? "<div class=\"pb-meter" + (cp >= 90 ? " pb-meter-high" : "") + "\" role=\"meter\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"" + Math.round(cp) +
+            "\" aria-label=\"" + esc(fmt.pct(a.consumption || 0)) + "\"><span style=\"width:" + cp + "%\"></span></div>" : "",
+          expText: a.expiring ? this.text("dashExpiring", [int(a.expiring)]) : this.text("hxNoExpiring"),
+          expState: a.expiring ? "Warning" : "Success"
+        };
+      } else {
+        k.contracts.sub = this.text("hxNoContracts");
       }
-      oHome.setProperty("/dash", o);
+      oHome.setProperty("/kpi", k);
+      this._buildRank();
       this._buildChart();
+      this._buildInsights();
+    },
+
+    _split: function (okPct, latePct, label) {
+      return "<div class=\"pb-split\" role=\"img\" aria-label=\"" + esc(label) + "\" title=\"" + esc(label) + "\"><span class=\"pb-split-ok\" style=\"width:" +
+        okPct.toFixed(1) + "%\"></span><span class=\"pb-split-late\" style=\"width:" + latePct.toFixed(1) + "%\"></span></div>";
     },
 
     _spark: function (aValues) {
-      if (aValues.length < 2) { return ""; }
+      if (!aValues || aValues.length < 2) { return ""; }
       var max = Math.max.apply(null, aValues.concat([1]));
-      var step = 220 / (aValues.length - 1);
-      var pts = aValues.map(function (v, i) { return (i * step).toFixed(1) + "," + (32 - (v / max) * 28).toFixed(1); }).join(" ");
-      var yEnd = (32 - (aValues[aValues.length - 1] / max) * 28) / 34 * 100;
-      return "<div class=\"pbSparkWrap\"><svg class=\"pbSpark\" viewBox=\"0 0 220 34\" preserveAspectRatio=\"none\" aria-hidden=\"true\">" +
-        "<defs><linearGradient id=\"pbSparkG\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"currentColor\" stop-opacity=\".22\"/><stop offset=\"1\" stop-color=\"currentColor\" stop-opacity=\"0\"/></linearGradient></defs>" +
-        "<polygon points=\"0,34 " + pts + " 220,34\" fill=\"url(#pbSparkG)\"/><polyline points=\"" + pts + "\" class=\"pbSparkLine\"/></svg>" +
-        "<i class=\"pbSparkDot\" style=\"top:" + yEnd.toFixed(1) + "%\"></i></div>";
+      var step = 200 / (aValues.length - 1);
+      var pts = aValues.map(function (v, i) { return (i * step).toFixed(1) + "," + (30 - (v / max) * 26).toFixed(1); }).join(" ");
+      return "<svg class=\"pb-spark\" viewBox=\"0 0 200 32\" preserveAspectRatio=\"none\" aria-hidden=\"true\">" +
+        "<polygon points=\"0,32 " + pts + " 200,32\" class=\"pb-spark-area\"/><polyline points=\"" + pts + "\" class=\"pb-spark-line\"/></svg>";
     },
 
-    // ---------- Visão de compras ----------
-    _window: function () {
-      var last = this._lastMonth();
-      if (this._chart.mode === "6") { return { from: Math.max(0, last - 5), to: last }; }
-      if (this._chart.mode === "custom") { return { from: this._chart.from, to: this._chart.to }; }
-      return { from: 0, to: 11 };
+    // ---------- Ranking de fornecedores ----------
+    onRankMode: function (oEvent) {
+      this._rankMode = oEvent.getParameter("item").getKey();
+      this._buildRank();
     },
 
+    _buildRank: function () {
+      var d = this._dash;
+      var oHome = this._home();
+      var fmt = this.formatter;
+      var that = this;
+      var mode = this._rankMode;
+      oHome.setProperty("/rank/mode", mode);
+      if (!d || !d.orders) { oHome.setProperty("/rank", { mode: mode, items: [], empty: this.text("homeNoData"), note: "" }); return; }
+      var list = mode === "count" ? d.orders.topByCount : mode === "ticket" ? d.orders.topByTicket : d.orders.topVendors;
+      list = list || [];
+      var key = mode === "count" ? "count" : mode === "ticket" ? "ticket" : "total";
+      var max = list.length ? list[0][key] || 1 : 1;
+      var items = list.map(function (v, i) {
+        var val = mode === "count" ? that.text("hxNOrders", [int(v.count)]) : mode === "ticket" ? that._compact(v.ticket) : that._compact(v.total);
+        var w = Math.max(Math.round((v[key] / max) * 100), 2);
+        return {
+          rank: String(i + 1), name: v.cardName || v.cardCode, valueText: val,
+          bar: "<div class=\"pb-bar\" aria-hidden=\"true\"><span style=\"width:" + w + "%\"></span></div>",
+          meta: that.text("hxRankMeta", [that._dec(v.share, 1), fmt.money(v.total), int(v.count)])
+        };
+      });
+      oHome.setProperty("/rank", {
+        mode: mode, items: items,
+        empty: items.length ? "" : this.text(mode === "ticket" ? "hxRankTicketNone" : "homeNoData"),
+        note: mode === "ticket" ? this.text("hxRankTicketNote") : ""
+      });
+    },
+
+    // ---------- Visão de compras (gráfico) ----------
     _buildChart: function () {
       var d = this._dash;
       var p = this._prev;
       var oHome = this._home();
-      if (!d || !d.orders) { oHome.setProperty("/chart/bars", ""); oHome.setProperty("/chart/legend", ""); return; }
+      if (!d || !d.orders || !d.period) { oHome.setProperty("/chart", { html: "", legend: "", total: "", delta: {} }); return; }
       var fmt = this.formatter;
-      var w = this._window();
+      var that = this;
+      var months = d.period.months;
       var cur = d.orders.monthly;
       var prev = p && p.orders ? p.orders.monthly : null;
-      var max = 1;
-      for (var i = w.from; i <= w.to; i++) { max = Math.max(max, cur[i] || 0, prev ? prev[i] || 0 : 0); }
-      var n = w.to - w.from + 1;
-      var lastShown = Math.min(w.to, this._lastMonth());
-      var cols = "", labels = "", pts = [], dots = "";
-      for (var m = w.from; m <= w.to; m++) {
-        var k = m - w.from;
-        var hc = cur[m] ? Math.max(Math.round((cur[m] / max) * 92), 2) : 0;
-        var hp = prev && prev[m] ? Math.max(Math.round((prev[m] / max) * 92), 2) : 0;
-        var tip = MONTHS[m] + "/" + d.year + ": " + fmt.money(cur[m] || 0) + (prev ? " · " + MONTHS[m] + "/" + (d.year - 1) + ": " + fmt.money(prev[m] || 0) : "");
-        cols += "<div class=\"pbB\" title=\"" + esc(tip) + "\"><span class=\"pbBCur\" style=\"height:" + hc + "%\"></span>" +
-          (prev ? "<span class=\"pbBPrev\" style=\"height:" + hp + "%\"></span>" : "") + "</div>";
-        labels += "<em>" + MONTHS[m] + "</em>";
-        if (m <= lastShown) {
-          var x = ((k + 0.5) / n) * 100;
-          pts.push(x.toFixed(2) + "," + (100 - hc).toFixed(2));
-          dots += "<i class=\"pbDot\" style=\"left:" + x.toFixed(2) + "%;bottom:" + hc + "%\"></i>";
-        }
-      }
-      var html = "<div class=\"pbChart\" role=\"img\" aria-label=\"" + esc(this.text("homeChartTitle")) + "\">" +
-        "<div class=\"pbPlot\" style=\"grid-template-columns:repeat(" + n + ",minmax(0,1fr))\"><div class=\"pbGrid\"><i></i><i></i><i></i><i></i></div>" + cols +
-        (pts.length > 1 ? "<svg class=\"pbLine\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><polyline points=\"" + pts.join(" ") + "\"/></svg>" : "") +
-        dots + "</div><div class=\"pbLabels\" style=\"grid-template-columns:repeat(" + n + ",minmax(0,1fr))\">" + labels + "</div></div>";
-      // Comparação justa no ano corrente: só até o mês atual nos dois anos
-      var cmpTo = Math.min(w.to, this._lastMonth());
-      var sumCur = this._sum(cur, w.from, w.to);
-      var sumPrev = prev && cmpTo >= w.from ? this._sum(prev, w.from, cmpTo) : 0;
-      var cmpCur = cmpTo >= w.from ? this._sum(cur, w.from, cmpTo) : 0;
-      var period = w.from === 0 && w.to === 11 ? this.text("homeChartYear", [d.year]) : MONTHS[w.from] + (w.to !== w.from ? "–" + MONTHS[w.to] : "") + " " + d.year;
-      oHome.setProperty("/chart/bars", html);
-      oHome.setProperty("/chart/legend", "<div class=\"pbLegend\"><span><i class=\"pbLgCur\"></i>" + esc(this.text("homeLegendCur")) + " " + d.year + "</span>" +
-        (prev ? "<span><i class=\"pbLgPrev\"></i>" + esc(this.text("homeLegendPrev")) + " (" + (d.year - 1) + ")</span>" : "") + "</div>");
-      oHome.setProperty("/chart/total", this._compact(sumCur));
-      oHome.setProperty("/chart/totalFull", fmt.money(sumCur));
-      oHome.setProperty("/chart/totalLabel", this.text("homeChartTotal", [period]));
-      oHome.setProperty("/chart/delta", this._delta(cmpCur, sumPrev));
-      var cmpPeriod = cmpTo < w.to ? " (" + MONTHS[w.from] + "–" + MONTHS[cmpTo] + ")" : "";
-      oHome.setProperty("/chart/deltaLabel", !prev ? "" : sumPrev ? this.text("homeChartVs", [d.year - 1]) + cmpPeriod : this.text("homeChartNoPrev", [d.year - 1]));
+      var max = 0;
+      cur.forEach(function (v, i) { max = Math.max(max, v || 0, prev ? prev[i] || 0 : 0); });
+      var nice = this._niceMax(max);
+      var n = months.length;
+      var cols = "";
+      months.forEach(function (m, i) {
+        var hc = cur[i] ? Math.max((cur[i] / nice) * 100, 1.5) : 0;
+        var hp = prev && prev[i] ? Math.max((prev[i] / nice) * 100, 1.5) : 0;
+        var mPrev = shiftYm(m, -12);
+        var label = that._ymLabel(m, true) + ": " + fmt.money(cur[i] || 0) + (prev ? " · " + that._ymLabel(mPrev, true) + ": " + fmt.money(prev[i] || 0) : "");
+        var showYear = i === 0 || m.slice(5) === "01";
+        cols += "<div class=\"pb-col\" tabindex=\"0\" role=\"img\" aria-label=\"" + esc(label) + "\">" +
+          "<div class=\"pb-col-bars\">" + (prev ? "<span class=\"pb-b-prev\" style=\"height:" + hp.toFixed(1) + "%\"></span>" : "") +
+          "<span class=\"pb-b-cur\" style=\"height:" + hc.toFixed(1) + "%\"></span></div>" +
+          "<em>" + esc(that._ymLabel(m, false)) + (showYear ? "<small>" + m.slice(0, 4) + "</small>" : "") + "</em>" +
+          "<div class=\"pb-tip\" role=\"presentation\"><b>" + esc(that._ymLabel(m, true)) + "</b>" + esc(fmt.money(cur[i] || 0)) +
+          (prev ? "<span>" + esc(that._ymLabel(mPrev, true)) + ": " + esc(fmt.money(prev[i] || 0)) + "</span>" : "") + "</div></div>";
+      });
+      var axis = [nice, nice / 2, 0].map(function (v) { return "<i><b>" + esc(v ? that._compact(v) : "0") + "</b></i>"; }).join("");
+      var html = "<div class=\"pb-chart\" style=\"--n:" + n + "\"><div class=\"pb-axis\">" + axis + "</div>" +
+        "<div class=\"pb-plot\">" + cols + "</div></div>";
+      var r = this._range();
+      var prevR = { from: shiftYm(r.from, -12), to: shiftYm(r.to, -12) };
+      oHome.setProperty("/chart", {
+        html: html,
+        legend: "<div class=\"pb-legend\"><span><i class=\"pb-lg-cur\"></i>" + esc(this._periodText(r)) + "</span>" +
+          (prev ? "<span><i class=\"pb-lg-prev\"></i>" + esc(this._periodText(prevR)) + "</span>" : "") + "</div>",
+        total: this._compact(d.orders.total), totalFull: fmt.money(d.orders.total),
+        delta: prev ? this._delta(d.orders.total, p.orders.total, true) : {},
+        deltaLabel: prev ? (p.orders.total ? this.text("hxVsPrevShort") : this.text("hxNoPrev")) : ""
+      });
     },
 
-    onChartMode: function (oEvent) {
-      var sKey = oEvent.getParameter("item").getKey();
-      if (sKey === "custom") { this._openCustom(); return; }
-      this._chart.mode = sKey;
-      this._buildChart();
+    /** Topo "redondo" para o eixo (1, 2, 2,5, 5 × 10^n). */
+    _niceMax: function (v) {
+      if (!v) { return 1; }
+      var e = Math.pow(10, Math.floor(Math.log10(v)));
+      var f = [1, 2, 2.5, 5, 10].filter(function (x) { return x * e >= v; })[0];
+      return f * e;
     },
 
     _openCustom: function () {
       var that = this;
+      var cur = new Date().getFullYear();
       if (!this._custom) {
-        var items = MONTHS.map(function (m, i) { return new Item({ key: String(i), text: m }); });
-        this._from = new Select({ width: "100%", items: items });
-        this._to = new Select({ width: "100%", items: items.map(function (it) { return it.clone(); }) });
+        var months = MONTHS.map(function (m, i) { return new Item({ key: String(i), text: m }); });
+        var years = [cur - 3, cur - 2, cur - 1, cur].map(function (y) { return new Item({ key: String(y), text: String(y) }); });
+        var mk = function () { return { m: new Select({ width: "100%", items: months.map(function (it) { return it.clone(); }) }), y: new Select({ width: "100%", items: years.map(function (it) { return it.clone(); }) }) }; };
+        this._cf = mk();
+        this._ct = mk();
+        var row = function (o) { return new HBox({ items: [o.m, o.y], renderType: "Bare" }).addStyleClass("pb-custom-row"); };
         this._custom = new ResponsivePopover({
-          title: this.text("homeCustomTitle"), placement: "Bottom", contentWidth: "16rem",
+          title: this.text("homeCustomTitle"), placement: "Bottom", contentWidth: "18rem",
           content: [new VBox({ items: [
-            new Label({ text: this.text("homeFrom"), labelFor: this._from }), this._from,
-            new Label({ text: this.text("homeTo"), labelFor: this._to }).addStyleClass("sapUiSmallMarginTop"), this._to
+            new Label({ text: this.text("homeFrom") }), row(this._cf),
+            new Label({ text: this.text("homeTo") }).addStyleClass("sapUiSmallMarginTop"), row(this._ct),
+            new Label({ text: this.text("hxCustomMax"), wrapping: true }).addStyleClass("sapUiSmallMarginTop")
           ] }).addStyleClass("sapUiSmallMargin")],
           endButton: new Button({ text: this.text("homeApply"), type: "Emphasized", press: function () {
-            var a = Number(that._from.getSelectedKey());
-            var b = Number(that._to.getSelectedKey());
-            that._chart = { mode: "custom", from: Math.min(a, b), to: Math.max(a, b) };
+            var a = ym(Number(that._cf.y.getSelectedKey()), Number(that._cf.m.getSelectedKey()));
+            var b = ym(Number(that._ct.y.getSelectedKey()), Number(that._ct.m.getSelectedKey()));
+            var from = a < b ? a : b;
+            var to = a < b ? b : a;
+            // no máximo 24 meses (limite do servidor): corta o início
+            var lim = shiftYm(to, -23);
+            if (from < lim) { from = lim; }
+            that._period = { mode: "custom", year: that._period.year, from: from, to: to };
             that._custom.close();
-            that._buildChart();
+            that._loadDash(false);
           } }),
-          afterClose: function () { that._home().setProperty("/chart/mode", that._chart.mode); }
+          afterClose: function () { that._home().setProperty("/period/mode", that._period.mode); }
         });
         this.getView().addDependent(this._custom);
       }
-      this._from.setSelectedKey(String(this._chart.from));
-      this._to.setSelectedKey(String(this._chart.mode === "custom" ? this._chart.to : this._lastMonth()));
-      this._custom.openBy(this.byId("chartMode"));
-    }
+      var r = this._range();
+      this._cf.m.setSelectedKey(String(Number(r.from.slice(5, 7)) - 1)); this._cf.y.setSelectedKey(r.from.slice(0, 4));
+      this._ct.m.setSelectedKey(String(Number(r.to.slice(5, 7)) - 1)); this._ct.y.setSelectedKey(r.to.slice(0, 4));
+      this._custom.openBy(this.byId("periodMode"));
+    },
+
+    // ---------- Beto Intelligence ----------
+    _loadRecs: function () {
+      var that = this;
+      return this.api.get("/api/m/beto/recommendations?status=PENDENTE&limit=50").then(function (o) {
+        that._recs = (o && o.items) || [];
+        that._buildInsights();
+      }).catch(function () { that._recs = null; that._buildInsights(); });
+    },
+
+    _buildInsights: function () {
+      var oHome = this._home();
+      var that = this;
+      var fmt = this.formatter;
+      var d = this._dash;
+      var r = this._range();
+      var months = d && d.period ? d.period.months : [];
+      var items = d ? BetoInsights.build({
+        dash: d, prev: this._prev, recs: this._recs,
+        monthLabel: function (i) { return months[i] ? that._ymLabel(months[i], true) : ""; },
+        t: function (k, a) { return that.text(k, a); },
+        money: fmt.money, compact: this._compact.bind(this), int: int,
+        pct: function (v) { return that._dec(v, 1) + "%"; }, dec: this._dec.bind(this),
+        routes: { kpis: this._route("compras.kpi"), orders: this._route("compras.orders"), contracts: this._route("compras.contracts"), rfqs: this._route("compras.rfq") },
+        period: this._periodText(r)
+      }) : [];
+      items.forEach(function (x) { var t = TONE[x.tone] || TONE.neutral; x.color = t.color; x.bg = t.bg; x.planned = !!x.planned; });
+      var recs = BetoInsights.topRecommendations(this._recs, 3).map(function (x) {
+        return { id: x.id, title: x.title, impact: x.impactBRL ? that._compact(x.impactBRL) : "" };
+      });
+      oHome.setProperty("/beto/items", items);
+      oHome.setProperty("/beto/recs", recs);
+    },
+
+    onInsight: function (oEvent) {
+      var s = oEvent.getSource().getBindingContext("home").getProperty("route");
+      if (s) { this.getRouter().navTo(s); }
+    },
+
+    onRec: function () { this.getRouter().navTo("beto.inbox"); },
+
+    onBeto: function () { this.getRouter().navTo("beto.inbox"); }
   });
 });

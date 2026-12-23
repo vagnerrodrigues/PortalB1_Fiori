@@ -51,6 +51,19 @@ function paramList(params) {
     .join('&');
 }
 
+/**
+ * O SQLQueries devolve datas em formato compacto ("20261211") em parte dos ambientes, e em ISO em outros.
+ * Normaliza as colunas de data (nome terminado em "Date") para AAAA-MM-DD: sem isso, filtros por período
+ * e contas de dias dão errado sem acusar erro.
+ */
+function isoDates(rows) {
+  rows.forEach((r) => Object.keys(r).forEach((k) => {
+    const m = /Date$/.test(k) && /^(\d{4})(\d{2})(\d{2})$/.exec(String(r[k] ?? ''));
+    if (m) r[k] = `${m[1]}-${m[2]}-${m[3]}`;
+  }));
+  return rows;
+}
+
 /** Executa e pagina até `max` linhas. */
 async function run(tenant, ctx, { code, name, sql }, params, max = 5000) {
   await ensure(tenant, ctx, code, name, sql);
@@ -66,7 +79,7 @@ async function run(tenant, ctx, { code, name, sql }, params, max = 5000) {
     rows = rows.concat(res.value || []);
     next = res['odata.nextLink'] || res['@odata.nextLink'];
   }
-  return { rows: rows.slice(0, max), truncated: rows.length > max || !!next };
+  return { rows: isoDates(rows.slice(0, max)), truncated: rows.length > max || !!next };
 }
 
-module.exports = { run, paramList };
+module.exports = { run, paramList, isoDates };

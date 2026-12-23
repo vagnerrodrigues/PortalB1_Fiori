@@ -1,20 +1,48 @@
-<mvc:View controllerName="portal.b1.modules.despesas.controller.Mine"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m">
-  <Page title="{i18n>expMineTitle}" showNavButton="true" navButtonPress=".onNavBack">
-    <headerContent>
-      <Button icon="sap-icon://refresh" press=".onRefresh" />
-      <Button icon="sap-icon://add" text="{i18n>expNewTitle}" press=".onNew" />
-    </headerContent>
-    <List items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30">
-      <ObjectListItem type="Navigation" press=".onOpen"
-        title="{parts: ['list>source', 'list>docNum', 'list>entry'], formatter: '.formatter.expTitle'}"
-        number="{path: 'list>total', formatter: '.formatter.money'}">
-        <firstStatus>
-          <ObjectStatus text="{path: 'list>status', formatter: '.formatter.statusText'}" state="{path: 'list>status', formatter: '.formatter.statusState'}" />
-        </firstStatus>
-        <ObjectAttribute text="{i18n>docDate}: {path: 'list>docDate', formatter: '.formatter.date'}" />
-        <ObjectAttribute text="{list>comments}" visible="{= !!${list>comments} }" />
-      </ObjectListItem>
-    </List>
-  </Page>
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:dp="sap.f" controllerName="portal.b1.modules.despesas.controller.Mine">
+  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{i18n>expMineTitle}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{i18n>expMineTitle}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+        <dp:actions>
+          <Button icon="sap-icon://refresh" press=".onRefresh"/>
+          <Button icon="sap-icon://add" text="{i18n>expNewTitle}" press=".onNew"/>
+        </dp:actions>
+      </dp:DynamicPageTitle>
+    </dp:title>
+        <dp:content>
+      <Table items="{list>/}" noDataText="{i18n>noData}" growing="true" growingThreshold="30" sticky="ColumnHeaders" class="pbTable">
+        <columns>
+          <Column width="15rem"><Text text="{i18n>colDocument}"/></Column>
+          <Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>docDate}"/></Column>
+          <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>comments}"/></Column>
+          <Column width="10rem"><Text text="{i18n>colStatus}"/></Column>
+          <Column width="9rem" hAlign="End"><Text text="{i18n>colTotal}"/></Column>
+        </columns>
+        <items>
+          <ColumnListItem type="Navigation" press=".onOpen">
+            <Text text="{parts: ['list>source', 'list>docNum', 'list>entry'], formatter: '.formatter.expTitle'}" class="pbCellStrong"/>
+            <Text text="{path: 'list>docDate', formatter: '.formatter.date'}"/>
+            <Text text="{list>comments}" maxLines="2"/>
+            <ObjectStatus text="{path: 'list>status', formatter: '.formatter.statusText'}" state="{path: 'list>status', formatter: '.formatter.statusState'}"/>
+            <ObjectNumber number="{path: 'list>total', formatter: '.formatter.money'}" emphasized="true"/>
+          </ColumnListItem>
+        </items>
+      </Table>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

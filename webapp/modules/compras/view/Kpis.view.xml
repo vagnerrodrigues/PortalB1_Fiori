@@ -1,10 +1,31 @@
-<mvc:View controllerName="portal.b1.modules.compras.controller.Kpis"
-  xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:dp="sap.f" controllerName="portal.b1.modules.compras.controller.Kpis">
   <!-- Indicadores de compras: 8 KPIs com semáforo, evolução mensal, maiores fornecedores e maiores atrasos. -->
-  <Page title="{i18n>kpiTitle}" showNavButton="true" navButtonPress=".onNavBack" class="pbKxPage">
-    <headerContent>
-      <Button icon="sap-icon://refresh" type="Transparent" press=".onRefresh" tooltip="{i18n>kpiRefresh}" />
-    </headerContent>
-    <core:HTML id="kpiBody" content="&lt;div class='pbKx'&gt;&lt;/div&gt;" />
-  </Page>
+  <dp:DynamicPage class="pbKxPage pbDp" toggleHeaderOnTitleClick="false" headerPinned="true">
+    <dp:title>
+      <dp:DynamicPageTitle>
+        <dp:breadcrumbs>
+          <Breadcrumbs links="{path: 'nav>/crumbs', templateShareable: false}" currentLocationText="{i18n>kpiTitle}" separatorStyle="GreaterThan" class="pbDpCrumbs">
+            <links>
+              <Link text="{nav>text}" press=".onCrumb"/>
+            </links>
+          </Breadcrumbs>
+        </dp:breadcrumbs>
+        <dp:heading>
+          <HBox alignItems="Center" class="pbDpHeading">
+            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+            <Title text="{i18n>kpiTitle}" level="H2" wrapping="true" class="pbDpTitle"/>
+          </HBox>
+        </dp:heading>
+        <dp:expandedContent>
+          <Text text="{nav>/sub}" visible="{= !!${nav>/sub} }" class="pbDpSub"/>
+        </dp:expandedContent>
+        <dp:actions>
+          <Button icon="sap-icon://refresh" type="Transparent" press=".onRefresh" tooltip="{i18n>kpiRefresh}"/>
+        </dp:actions>
+      </dp:DynamicPageTitle>
+    </dp:title>
+    <dp:content>
+      <core:HTML id="kpiBody" content="&lt;div class='pbKx'>&lt;/div>"/>
+    </dp:content>
+  </dp:DynamicPage>
 </mvc:View>

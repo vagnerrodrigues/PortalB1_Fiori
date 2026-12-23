@@ -74,7 +74,9 @@ sap.ui.define([
       this._names = {};
       o.suppliers.forEach(function (s) { this._names[s.cardCode] = s.cardName; }.bind(this));
       this._selection = {};
+      this._manual = {};
       o.map.lines.forEach(function (l) { this._selection[l.key] = l.winner || ""; }.bind(this));
+      this._followCriterion();
       this._critInfo();
       this._buildMap();
       this._recalc();
@@ -163,8 +165,30 @@ sap.ui.define([
       return new HBox({ wrap: "Wrap", justifyContent: sAlign === "End" ? "End" : "Start", items: aItems.map(function (b) { return b.addStyleClass("pbBadge"); }) });
     },
 
-    /** Troca de critério: redesenha os selos e mostra o resultado do critério. */
+    /**
+     * A escolha (quadro azul, vencedor e total) acompanha o critério ativo. Itens decididos à mão pelo comprador
+     * ficam como estão, a não ser com bAll. Cotação adjudicada ou cancelada não muda. Devolve quantos foram mantidos.
+     */
+    _followCriterion: function (bAll) {
+      var o = this.getModel("rfq").getData();
+      if (!o.map || o.status === "AWARDED" || o.status === "CANCELLED") { return 0; }
+      var sCrit = this.getModel("view").getProperty("/criterion");
+      if (bAll) { this._manual = {}; }
+      var iKept = 0;
+      o.map.lines.forEach(function (l) {
+        var sRec = l.recommended && l.recommended[sCrit];
+        if (!sRec) { return; }
+        if (this._manual[l.key]) {
+          if (this._selection[l.key] !== sRec) { iKept++; }
+        } else { this._selection[l.key] = sRec; }
+      }.bind(this));
+      return iKept;
+    },
+
+    /** Troca de critério: a escolha acompanha a recomendação, e selos e totais são refeitos. */
     onCriterion: function () {
+      var iKept = this._followCriterion();
+      if (iKept) { this.toast(this.text("rfqManualKept", [iKept])); }
       this._critInfo();
       this._buildMap();
       this._recalc();
@@ -176,12 +200,10 @@ sap.ui.define([
       this.getModel("view").setProperty("/critInfo", c ? this.text("rfqCritInfo", [this.formatter.money(c.total), c.avgDays === null ? "–" : String(c.avgDays).replace(".", window.__pbLang === "en" ? "." : ","), c.vendors]) : "");
     },
 
-    /** Escolhe, em todos os itens, o fornecedor recomendado pelo critério ativo. */
+    /** Escolhe, em todos os itens (inclusive os decididos à mão), o fornecedor recomendado pelo critério ativo. */
     onApplyCriterion: function () {
       var sCrit = this.getModel("view").getProperty("/criterion");
-      this.getModel("rfq").getProperty("/map/lines").forEach(function (l) {
-        if (l.recommended && l.recommended[sCrit]) { this._selection[l.key] = l.recommended[sCrit]; }
-      }.bind(this));
+      this._followCriterion(true);
       this._buildMap();
       this._recalc();
       this.toast(this.text("rfqApplied", [this.text("crit_" + sCrit)]));
@@ -228,6 +250,7 @@ sap.ui.define([
             icon: bChosen ? "sap-icon://accept" : "sap-icon://cart",
             press: function () {
               this._selection[l.key] = of.cardCode;
+              this._manual[l.key] = true;
               oDialog.close();
               this._buildMap();
               this._recalc();
@@ -255,6 +278,7 @@ sap.ui.define([
 
     _onWinner: function (iKey, oEvent) {
       this._selection[iKey] = oEvent.getParameter("selectedItem").getKey();
+      this._manual[iKey] = true;
       this._recalc();
     },
 

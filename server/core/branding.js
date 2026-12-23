@@ -16,13 +16,13 @@ const DEFAULT = {
   heroImage: 'brand/hero-default.svg',     // imagem da faixa de boas-vindas (troque por uma da empresa)
   supportUrl: '',                          // link do "Abrir chamado" no menu (vazio = card oculto)
   colors: {
-    primary: '#1769AA',      // azul institucional: botões principais, links, seleção, gráficos
+    primary: '#1976D2',      // azul institucional: botões principais, links, seleção, gráficos
     primaryHover: '#125A93',
-    header: '#102D4B',       // azul-marinho profundo: menu lateral
+    header: '#12304D',       // azul-marinho profundo: menu lateral
     headerText: '#FFFFFF',
-    accent: '#1769AA',       // destaques e séries de gráfico
-    loginFrom: '#102D4B',    // gradiente da tela de login
-    loginTo: '#1769AA'
+    accent: '#1976D2',       // destaques e séries de gráfico
+    loginFrom: '#12304D',    // gradiente da tela de login
+    loginTo: '#1976D2'
   }
 };
 

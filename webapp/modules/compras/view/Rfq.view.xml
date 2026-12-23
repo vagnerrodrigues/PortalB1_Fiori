@@ -1,5 +1,5 @@
 <mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:dp="sap.f" controllerName="portal.b1.modules.compras.controller.Rfq">
-  <dp:DynamicPage class="pbDp" toggleHeaderOnTitleClick="false" headerPinned="true" showFooter="true">
+  <dp:DynamicPage class="pbDp pbRfq" toggleHeaderOnTitleClick="false" headerPinned="true" showFooter="true">
     <dp:title>
       <dp:DynamicPageTitle>
         <dp:breadcrumbs>
@@ -10,33 +10,35 @@
           </Breadcrumbs>
         </dp:breadcrumbs>
         <dp:heading>
-          <HBox alignItems="Center" class="pbDpHeading">
-            <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
-            <Title text="{parts: [{value: 'rfqTitle'}, 'rfq>/id'], formatter: '.formatter.txt'}" level="H2" wrapping="true" class="pbDpTitle"/>
+          <HBox class="pbObjHead" alignItems="Center" wrap="Wrap" renderType="Bare">
+            <HBox class="pbObjId" alignItems="Center" renderType="Bare">
+              <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" tooltip="{i18n>navBack}" class="pbDpBack"/>
+              <HBox class="pbObjIcon" renderType="Bare"><core:Icon src="sap-icon://compare-2"/></HBox>
+              <VBox class="pbObjName" renderType="Bare">
+                <Title text="{parts: [{value: 'rfqTitle'}, 'rfq>/id'], formatter: '.formatter.txt'}" level="H2" wrapping="true" class="pbDpTitle"/>
+                <Text text="{rfq>/title}" class="pbDpSub"/>
+              </VBox>
+            </HBox>
+            <HBox class="pbObjFact" alignItems="Center" renderType="Bare">
+              <core:Icon src="sap-icon://appointment-2"/>
+              <VBox renderType="Bare">
+                <Text text="{i18n>rfqDeadline}" class="pbObjFactLabel"/>
+                <Text text="{path: 'rfq>/deadline', formatter: '.formatter.date'}" class="pbObjFactValue"/>
+              </VBox>
+            </HBox>
+            <HBox class="pbObjFact" alignItems="Center" renderType="Bare">
+              <core:Icon src="sap-icon://person-placeholder"/>
+              <VBox renderType="Bare">
+                <Text text="{i18n>requester}" class="pbObjFactLabel"/>
+                <Text text="{rfq>/createdBy/userName}" class="pbObjFactValue"/>
+              </VBox>
+            </HBox>
+            <VBox class="pbObjStatus" alignItems="End" renderType="Bare">
+              <ObjectStatus text="{parts: [{value: 'rfqSt_'}, 'rfq>/status'], formatter: '.formatter.prefixed'}" state="{path: 'rfq>/status', formatter: '.formatter.rfqState'}" class="pbObjState"/>
+              <Text text="{parts: [{value: 'rfqAnswered'}, 'rfq>/map/summary/answered', 'rfq>/map/summary/invited'], formatter: '.formatter.txt'}" class="pbDpSub"/>
+            </VBox>
           </HBox>
         </dp:heading>
-        <dp:expandedContent>
-          <HBox class="pbDpObjectRow" alignItems="Center" justifyContent="SpaceBetween">
-          <VBox class="pbDpMeta">
-            <Text text="{rfq>/title}" class="pbDpObject"/>
-            <HBox alignItems="Center" wrap="Wrap" class="pbDpMetaLine">
-              <core:Icon src="sap-icon://appointment-2" class="pbDpMetaIcon"/>
-              <Text text="{i18n>rfqDeadline}: {path: 'rfq>/deadline', formatter: '.formatter.date'}"/>
-              <Text text="·" class="pbDpMetaSep"/>
-              <Text text="{i18n>requester}: {rfq>/createdBy/userName}"/>
-              <ObjectStatus text="{parts: [{value: 'rfqSt_'}, 'rfq>/status'], formatter: '.formatter.prefixed'}" state="{path: 'rfq>/status', formatter: '.formatter.rfqState'}" inverted="true" class="pbDpMetaStatus"/>
-            </HBox>
-          </VBox>
-          <VBox class="pbTitleCard" alignItems="End">
-            <Text text="{i18n>rfqSelected}" class="pbTitleCardLabel"/>
-            <Text text="{path: 'view>/selected', formatter: '.formatter.money'}" class="pbTitleCardValue"/>
-            <Text text="{parts: [{value: 'rfqAnswered'}, 'rfq>/map/summary/answered', 'rfq>/map/summary/invited'], formatter: '.formatter.txt'}" class="pbTitleCardNote"/>
-          </VBox>
-          </HBox>
-        </dp:expandedContent>
-        <dp:snappedContent>
-          <Text text="{rfq>/title}" class="pbDpSub"/>
-        </dp:snappedContent>
       </dp:DynamicPageTitle>
     </dp:title>
     <dp:content>
@@ -54,7 +56,7 @@
             <HBox class="pb-stat-icon" renderType="Bare"><core:Icon src="sap-icon://group"/></HBox>
             <VBox class="pb-stat-body" renderType="Bare">
               <Text text="{i18n>rfqBestSingle}" class="pb-stat-label"/>
-              <Text text="{view>/bestSingleName}" class="pb-stat-value" maxLines="2"/>
+              <Text text="{view>/bestSingleName}" class="pb-stat-value pb-stat-value-name" maxLines="2"/>
               <Text text="{path: 'rfq>/map/summary/bestSingle/total', formatter: '.formatter.money'}" class="pb-stat-note"/>
             </VBox>
           </HBox>
@@ -66,7 +68,7 @@
               <Text text="{view>/selectedInfo}" class="pb-stat-note"/>
             </VBox>
           </HBox>
-          <HBox class="pb-stat pb-stat-warn" renderType="Bare">
+          <HBox class="pb-stat" renderType="Bare">
             <HBox class="pb-stat-icon" renderType="Bare"><core:Icon src="sap-icon://history"/></HBox>
             <VBox class="pb-stat-body" renderType="Bare">
               <Text text="{i18n>rfqAvgLead}" class="pb-stat-label"/>
@@ -79,19 +81,18 @@
         <IconTabBar id="tabs" selectedKey="{view>/tab}" expandable="false" headerMode="Inline" headerBackgroundDesign="Transparent" class="pbTabs">
           <items>
             <IconTabFilter key="map" text="{i18n>rfqMap}" icon="sap-icon://table-view">
-              <OverflowToolbar class="pbCritBar pbCard">
+              <HBox class="pbCritBar pbCard" alignItems="Center" wrap="Wrap" renderType="Bare">
                 <Label text="{i18n>rfqCriterion}"/>
-                <SegmentedButton selectedKey="{view>/criterion}" selectionChange=".onCriterion">
+                <SegmentedButton selectedKey="{view>/criterion}" selectionChange=".onCriterion" class="pbCritPick">
                   <items>
                     <SegmentedButtonItem key="price" text="{i18n>crit_price}" icon="sap-icon://money-bills"/>
                     <SegmentedButtonItem key="speed" text="{i18n>crit_speed}" icon="sap-icon://shipping-status"/>
                     <SegmentedButtonItem key="balance" text="{i18n>crit_balance}" icon="sap-icon://compare-2"/>
                   </items>
                 </SegmentedButton>
-                <Text text="{view>/critInfo}"/>
-                <ToolbarSpacer/>
-                <Button text="{i18n>rfqApplyRec}" icon="sap-icon://favorite" press=".onApplyCriterion" visible="{= ${rfq>/status} !== 'AWARDED' &amp;&amp; ${rfq>/status} !== 'CANCELLED' }"/>
-              </OverflowToolbar>
+                <Text text="{view>/critInfo}" class="pbCritInfo"/>
+                <Button text="{i18n>rfqApplyRec}" icon="sap-icon://favorite" press=".onApplyCriterion" visible="{= ${rfq>/status} !== 'AWARDED' &amp;&amp; ${rfq>/status} !== 'CANCELLED' }" class="pbCritApply"/>
+              </HBox>
               <VBox id="mapBox"/>
             </IconTabFilter>
             <IconTabFilter key="suppliers" text="{i18n>rfqSuppliers}" icon="sap-icon://supplier" count="{= ${rfq>/suppliers}.length }">

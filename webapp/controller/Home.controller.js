@@ -35,7 +35,7 @@ sap.ui.define([
   // Cores das tonalidades (mesmos valores dos tokens; ícones do UI5 pedem cor literal)
   var TONE = {
     critical: { color: "#DC4C54", bg: "#FCEDEE" }, warning: { color: "#B86A0C", bg: "#FEF3E6" },
-    info: { color: "#1769AA", bg: "#E8F0F7" }, positive: { color: "#0F7A65", bg: "#E6F6F2" },
+    info: { color: "#1976D2", bg: "#E8F1FB" }, positive: { color: "#1B7A50", bg: "#E7F5EE" },
     neutral: { color: "#788497", bg: "#EEF1F5" }, planned: { color: "#788497", bg: "#F4F6FA" }
   };
   var LEVEL = { Error: 0, Warning: 1, Information: 2 };

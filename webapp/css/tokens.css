@@ -12,22 +12,22 @@
 
 :root:root:root {
   /* ---- Paleta base ---- */
-  --pb-navy: var(--pbHeader, #102D4B);          /* menu lateral, títulos fortes */
-  --pb-primary: var(--pbAccent, #1769AA);       /* ações, seleção, gráficos */
+  --pb-navy: var(--pbHeader, #12304D);          /* menu lateral, títulos fortes */
+  --pb-primary: var(--pbAccent, #1976D2);       /* ações, seleção, gráficos */
   --pb-primary-soft: color-mix(in srgb, var(--pb-primary) 10%, #FFFFFF);
   --pb-primary-softer: color-mix(in srgb, var(--pb-primary) 5%, #FFFFFF);
-  --pb-bg: #F4F6FA;
+  --pb-bg: #F4F6F8;
   --pb-surface: #FFFFFF;
   --pb-surface-2: #F8FAFC;
   --pb-border: #E5EAF0;
   --pb-border-strong: #D5DDE7;
-  --pb-text: #17243A;
-  --pb-text-2: #788497;
+  --pb-text: #172B45;
+  --pb-text-2: #718096;
   --pb-text-3: #A3ACBA;
 
   /* ---- Semânticas (estado) ---- */
-  --pb-positive: #16A085;
-  --pb-positive-soft: #E6F6F2;
+  --pb-positive: #249B67;
+  --pb-positive-soft: #E7F5EE;
   --pb-warning: #F39C32;
   --pb-warning-text: #B86A0C;   /* laranja com contraste AA sobre branco */
   --pb-warning-soft: #FEF3E6;
@@ -92,7 +92,7 @@
   --sapList_HeaderBackground: var(--pb-surface-2);
   --sapGroup_ContentBorderColor: var(--pb-border);
   --sapPositiveColor: var(--pb-positive);
-  --sapPositiveTextColor: #0F7A65;
+  --sapPositiveTextColor: #1B7A50;
   --sapCriticalColor: var(--pb-warning);
   --sapCriticalTextColor: var(--pb-warning-text);
   --sapNegativeColor: var(--pb-critical);

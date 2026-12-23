@@ -165,18 +165,83 @@
 .pbTitleCardNote.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-xs); }
 .pbFooterNote.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-xs); margin-right: var(--pb-s2); }
 
+/* ---------- Selos: uma pílula só (o "inverted" do UI5 desenha outra por dentro) ---------- */
+.pbDp .sapMObjStatus.sapMObjStatusInverted { padding: 0; background: transparent; }
+.pbDp .sapMObjStatus.sapMObjStatusInverted .sapMObjStatusWrapper { border-radius: var(--pb-r-pill); padding: 0.125rem 0.625rem; height: auto; min-height: 1.25rem; }
+
+/* ---------- Cabeçalho de documento: ícone, número, fatos e situação ---------- */
+.pbObjHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-s4) var(--pb-s6); width: 100%; padding: var(--pb-s1) 0; white-space: normal; }
+.pbDp .sapFDynamicPageTitleMainInner:has(.pbObjHead), .pbDp .sapFDynamicPageTitleMainHeading:has(.pbObjHead), .pbDp .sapFDynamicPageTitleMainHeadingInner:has(.pbObjHead) { flex: 1 1 100% !important; max-width: 100%; width: 100%; }
+.pbObjId { display: flex; align-items: center; gap: var(--pb-s3); min-width: 0; }
+.pbObjIcon { flex: 0 0 auto; width: 3.25rem; height: 3.25rem; border-radius: var(--pb-r-lg); display: flex; align-items: center; justify-content: center; background: var(--pb-primary-soft); }
+.pbObjIcon .sapUiIcon { color: var(--pb-primary) !important; font-size: 1.5rem; }
+.pbObjName { min-width: 0; }
+.pbObjHead .pbDpTitle.sapMTitle { font-size: var(--pb-fs-kpi); }
+.pbObjHead .pbDpSub.sapMText { margin-top: 0.125rem; }
+.pbObjFact { display: flex; align-items: center; gap: var(--pb-s3); padding-left: var(--pb-s6); border-left: 1px solid var(--pb-border-strong); min-height: 2.75rem; }
+.pbObjFact > .sapUiIcon { color: var(--pb-text-2) !important; font-size: 1.125rem; }
+.pbObjFactLabel.sapMText { display: block; color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+.pbObjFactValue.sapMText { display: block; color: var(--pb-text); font-size: var(--pb-fs-lg); font-weight: 700; }
+.pbObjStatus { display: flex; flex-direction: column; align-items: flex-end; gap: var(--pb-s1); margin-left: auto; }
+.pbDp .pbObjState.sapMObjStatus { padding: 0.375rem 0.875rem; }
+.pbDp .pbObjState.sapMObjStatus .sapMObjStatusText { font-size: var(--pb-fs-md); }
+@media (max-width: 48rem) {
+  .pbObjHead { gap: var(--pb-s2) var(--pb-s5); }
+  .pbObjFact { padding-left: 0; border-left: 0; min-height: 0; }
+  .pbObjStatus { margin-left: 0; align-items: flex-start; }
+  .pbObjIcon { display: none; }
+  .pbObjHead .pbDpTitle.sapMTitle { font-size: var(--pb-fs-xl); }
+}
+
+/* ---------- Critério de recomendação: pílulas, ativa em azul cheio ---------- */
+.pbCritBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-s2) var(--pb-s4); padding: var(--pb-s3) var(--pb-s4); margin-bottom: var(--pb-s3); }
+.pbCritBar > .sapMLabel { color: var(--pb-text-2); }
+.pbCritApply.sapMBtn { margin-left: auto; }
+.pbCritInfo.sapMText { flex: 1 1 9rem; min-width: 0; color: var(--pb-text); font-size: var(--pb-fs-sm); }
+.pbDp .pbCritPick.sapMSegB { background: transparent; padding: 0; gap: var(--pb-s2); flex-wrap: wrap; height: auto; }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtn { height: 2.25rem; padding: 0 var(--pb-s2); border-radius: var(--pb-r-pill) !important; background: var(--pb-surface) !important;
+  box-shadow: inset 0 0 0 1px var(--pb-border-strong) !important; color: var(--pb-text) !important; margin: 0; transition: background var(--pb-dur) var(--pb-ease); }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtn .sapUiIcon { color: var(--pb-primary) !important; }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtn { display: inline-flex; align-items: center; }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtnInner { display: inline-flex; align-items: center; height: 100%; line-height: normal; top: 0; padding: 0 var(--pb-s1); }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtn:hover { background: var(--pb-primary-soft) !important; }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtn.sapMSegBBtnSel { background: var(--pb-primary) !important; box-shadow: var(--pb-shadow-1) !important; }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtn.sapMSegBBtnSel, .pbDp .pbCritPick.sapMSegB .sapMSegBBtn.sapMSegBBtnSel * { color: #FFFFFF !important; }
+.pbDp .pbCritPick.sapMSegB .sapMSegBBtn:focus-visible { outline: 2px solid var(--pb-navy); outline-offset: 2px; }
+
 /* ---------- Mapa de cotação ---------- */
-.pbCritBar.sapMTB { padding: 0 var(--pb-s4); height: 3rem; margin-bottom: var(--pb-s3); }
-.pbMap.sapMList { background: var(--pb-surface); border: 1px solid var(--pb-border); border-radius: var(--pb-r-lg); box-shadow: var(--pb-shadow-1); overflow: hidden; }
-.pbMap .sapMListTblHeaderCell { vertical-align: bottom; }
-.pbMapSup.sapMText { font-weight: 700; color: var(--pb-text); text-align: right; text-transform: none; letter-spacing: 0; font-size: var(--pb-fs-sm); }
-.pbMapCell { padding: var(--pb-s2) var(--pb-s3); border-radius: var(--pb-r-md); border: 2px solid transparent; position: relative; transition: background var(--pb-dur) var(--pb-ease), border-color var(--pb-dur) var(--pb-ease); }
-.pbMapChosen { border-color: var(--pb-primary); background: var(--pb-primary-softer); box-shadow: var(--pb-shadow-1); }
-.pbMapChosen::before { content: "✓"; position: absolute; top: -0.5rem; left: -0.5rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--pb-primary); color: #FFFFFF; font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.pbMapEmpty.sapMText { color: var(--pb-text-3); font-style: italic; }
-.pbWinnerCell { gap: var(--pb-s1); }
+.pbMap.sapMList { background: var(--pb-surface); border: 1px solid var(--pb-border); border-radius: var(--pb-r-lg); box-shadow: var(--pb-shadow-2); overflow-x: auto; }
+.pbDp .pbMap.sapMList .sapMListTblHeaderCell { vertical-align: middle; padding-top: var(--pb-s3); padding-bottom: var(--pb-s3); }
+.pbDp .pbMap.sapMList .sapMListTblCell { vertical-align: top; padding-top: var(--pb-s3); padding-bottom: var(--pb-s3); }
+.pbDp .pbMap .sapMListTblCell .sapMObjectNumber { white-space: nowrap; }
+.pbMapHead { width: 100%; box-sizing: border-box; gap: var(--pb-s1); padding: var(--pb-s2); border-radius: var(--pb-r-md); }
+.pbDp .pbMap .pbMapHead .pbMapSup.sapMText { font-weight: 700; color: var(--pb-text); text-align: right; text-transform: none; letter-spacing: 0; font-size: var(--pb-fs-sm); line-height: 1.3; }
+.pbDp .pbMap .pbMapHead.pbMapHeadOn { background: var(--pb-primary-soft); box-shadow: inset 0 3px 0 var(--pb-primary); }
+.pbDp .pbMap .pbMapHead.pbMapHeadOn .pbMapSup.sapMText { color: var(--pb-primary); }
+@media (min-width: 600px) { .pbMap.sapMList .sapMListTbl { min-width: var(--pbMapMin, 0); } }
+.pbMapCell { width: 100%; gap: 0.1875rem; padding: var(--pb-s3) var(--pb-s2); border-radius: var(--pb-r-md); border: 2px solid transparent; position: relative; box-sizing: border-box;
+  transition: background var(--pb-dur) var(--pb-ease), border-color var(--pb-dur) var(--pb-ease); }
+.pbDp .pbMapPrice.sapMObjectNumber .sapMObjectNumberText { font-size: var(--pb-fs-xl); font-weight: 700; line-height: 1.25; color: var(--pb-text); }
+.pbDp .pbMapPrice.sapMObjectNumberStatusSuccess .sapMObjectNumberText { color: var(--sapPositiveTextColor); }
+.pbMapTotal.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+.pbDp .pbMapLead.sapMObjStatus .sapMObjStatusText { color: var(--pb-text); font-size: var(--pb-fs-xs); font-weight: 400; }
+.pbDp .pbMapLead.sapMObjStatus .sapMObjStatusIcon { color: var(--pb-text-2); font-size: var(--pb-fs-sm); }
+.pbMapNote.sapMText { color: var(--pb-text-2); font-size: var(--pb-fs-xs); text-align: right; }
+.pbMapChosen { border-color: var(--pb-primary); background: var(--pb-primary-soft); }
+.pbMapChosen::before { content: "✓"; position: absolute; top: 0.5rem; left: 0.5rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--pb-primary); color: #FFFFFF; font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.pbMapEmpty.sapMText { color: var(--pb-text-2); font-style: italic; }
+.pbDp .pbMapHead .sapMObjStatusText { text-transform: none; letter-spacing: 0; }
+.pbDp .pbBadge.sapMObjStatusIndication05 .sapMObjStatusWrapper { background: var(--pb-primary) !important; border-color: var(--pb-primary) !important; }
+.pbDp .pbBadge.sapMObjStatus { margin: 0.125rem 0 0 0.25rem; }
+.pbWinnerCell { gap: var(--pb-s2); padding-top: var(--pb-s2); }
 .pbWinner.sapMObjStatus { max-width: 100%; }
 .pbWinner .sapMObjStatusText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Cotação: indicadores com ícone redondo e prazo em tom neutro (não é alerta) */
+.pbRfq .pb-stat { box-shadow: var(--pb-shadow-2); border-color: transparent; }
+.pbRfq .pb-stat-icon { width: 3.25rem; height: 3.25rem; border-radius: 50%; }
+.pbRfq .pb-stat-value.sapMText { font-size: var(--pb-fs-2xl); }
+.pbRfq .pb-stat-value-name.sapMText { font-size: var(--pb-fs-lg); }
 .pbTabs > .sapMITH { margin-bottom: 0; }
 
 .pbDpObjectRow { gap: var(--pb-s5); width: 100%; }

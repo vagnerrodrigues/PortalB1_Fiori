@@ -90,9 +90,9 @@ sap.ui.define([
       var fmt = this.formatter;
       var bLocked = o.status === "AWARDED" || o.status === "CANCELLED";
       var aSup = o.suppliers.filter(function (s) { return !!s.pq; });
-      var oTable = new Table({ fixedLayout: false, popinLayout: "GridSmall", noDataText: this.text("noData") }).addStyleClass("pbMap");
-      oTable.addColumn(new Column({ width: "16rem", header: new Text({ text: this.text("item") }) }));
-      oTable.addColumn(new Column({ width: "7rem", hAlign: "End", header: new Text({ text: this.text("quantity") }) }));
+      var oTable = new Table({ popinLayout: "GridSmall", noDataText: this.text("noData") }).addStyleClass("pbMap");
+      oTable.addColumn(new Column({ width: "14rem", header: new Text({ text: this.text("item") }) }));
+      oTable.addColumn(new Column({ width: "5rem", hAlign: "End", header: new Text({ text: this.text("quantity") }) }));
       aSup.forEach(function (s) {
         var oTot = o.map.suppliers.filter(function (x) { return x.cardCode === s.cardCode; })[0] || {};
         oTable.addColumn(new Column({
@@ -103,10 +103,10 @@ sap.ui.define([
               text: s.status === "ANSWERED" ? fmt.money(oTot.total) + " · " + oTot.quotedCount + "/" + o.lines.length : fmt.prefixed("supSt_", s.status),
               state: fmt.supplierState(s.status)
             })
-          ] })
+          ] }).addStyleClass("pbMapHead").data("supHead", s.cardCode)
         }));
       });
-      oTable.addColumn(new Column({ width: "14rem", header: new Text({ text: this.text("rfqWinner") }) }));
+      oTable.addColumn(new Column({ width: "13rem", header: new Text({ text: this.text("rfqWinner") }) }));
 
       o.map.lines.forEach(function (l) {
         var aCells = [
@@ -126,11 +126,13 @@ sap.ui.define([
           var oCell;
           if (of && of.quoted) {
             oCell = new VBox({ alignItems: "End", items: [
-              new ObjectNumber({ number: fmt.money(of.unitPrice), state: of.best ? "Success" : "None", emphasized: of.best }),
-              new Text({ text: fmt.money(of.total) }),
-              new Text({ text: of.deliveryDate ? this.text("rfqDeliveryDays", [fmt.date(of.deliveryDate), of.leadDays]) : "", visible: !!of.deliveryDate }),
+              new ObjectNumber({ number: fmt.money(of.unitPrice), state: of.best ? "Success" : "None", emphasized: true }).addStyleClass("pbMapPrice"),
+              new Text({ text: this.text("colTotal") + " " + fmt.money(of.total) }).addStyleClass("pbMapTotal"),
+              new ObjectStatus({ icon: "sap-icon://shipping-status", visible: !!of.deliveryDate,
+                text: of.deliveryDate ? fmt.date(of.deliveryDate) + " · " + this.text("rfqDays", [of.leadDays]).replace(/ /g, "\u00a0") : "",
+                tooltip: of.deliveryDate ? this.text("rfqDeliveryDays", [fmt.date(of.deliveryDate), of.leadDays]) : "" }).addStyleClass("pbMapLead"),
               this._badges(l, of, "End"),
-              new Text({ text: of.notes || "", visible: !!of.notes, wrapping: true })
+              new Text({ text: of.notes || "", visible: !!of.notes, wrapping: true }).addStyleClass("pbMapNote")
             ] });
           } else {
             oCell = new Text({ text: s.status === "ANSWERED" || s.status === "DECLINED" ? this.text("rfqNotQuoted") : this.text("rfqNoAnswer") }).addStyleClass("pbMapEmpty");
@@ -149,6 +151,11 @@ sap.ui.define([
         aCells.push(new VBox({ items: [oWin, oSel] }).addStyleClass("pbWinnerCell"));
         oTable.addItem(new ColumnListItem({ cells: aCells }).data("key", String(l.key)).data("win", oWin));
       }.bind(this));
+      // Fornecedores com a mesma largura; com muitos deles, o mapa rola para o lado em vez de espremer
+      oTable.addEventDelegate({ onAfterRendering: function () {
+        var d = oTable.getDomRef();
+        if (d) { d.style.setProperty("--pbMapMin", (32 + aSup.length * 12) + "rem"); }
+      } });
       oBox.addItem(oTable);
       this._mapTable = oTable;
     },
@@ -302,6 +309,11 @@ sap.ui.define([
       oView.setProperty("/selectedInfo", this.text("rfqSelInfo", [iWinners, o.lines.length, Object.keys(oVendors).length]));
       oView.setProperty("/avgDaysText", fAvg === null ? "—" : this.text("rfqDays", [String(fAvg).replace(".", window.__pbLang === "en" ? "." : ",")]));
       if (this._mapTable) {
+        // Cabeçalho do fornecedor em destaque quando ele está escolhido em algum item
+        this._mapTable.getColumns().forEach(function (oCol) {
+          var h = oCol.getHeader();
+          if (h && h.data("supHead")) { h.toggleStyleClass("pbMapHeadOn", !!oVendors[h.data("supHead")]); }
+        });
         this._mapTable.getItems().forEach(function (oRow) {
           oRow.getCells().forEach(function (c) {
             if (c.data("sup")) { c.toggleStyleClass("pbMapChosen", sel[Number(c.data("key"))] === c.data("sup")); }

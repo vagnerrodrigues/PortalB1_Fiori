@@ -60,11 +60,13 @@ html, body { height: 100%; }
 .pbSideNav .sapTntNLI:hover .sapTntNLIText, .pbSideNav .sapTntNLI:hover .sapTntNLIIcon { color: #FFFFFF !important; }
 .pbSideNav .sapTntNLI > a:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7) !important; outline-offset: -2px; }
 
-/* selecionado: fundo sutil + barra da cor primária à esquerda */
-.pbSideNav .sapTntNLISelected, .pbSideNav .sapTntNLISelected:hover { background: rgba(255, 255, 255, 0.11) !important; }
+.pbAside:not(:has(.sapTntSideNavigationNotExpanded)) .pbSideNav .sapTntNLI:not(.sapTntNLGroup):not(.sapTntNLISecondLevel) { height: 2.25rem; }
+.pbAside:not(:has(.sapTntSideNavigationNotExpanded)) .pbSideNav .sapTntNLI:not(.sapTntNLGroup):not(.sapTntNLISecondLevel) > a { min-height: 2.25rem; height: 2.25rem; }
+
+/* selecionado: azul primário cheio */
+.pbSideNav .sapTntNLISelected, .pbSideNav .sapTntNLISelected:hover { background: var(--pb-primary) !important; }
+.pbSideNav .sapTntNLISelected > a { background: transparent !important; }
 .pbSideNav .sapTntNLISelected .sapTntNLIText, .pbSideNav .sapTntNLISelected .sapTntNLIIcon { color: #FFFFFF !important; font-weight: 700; }
-.pbSideNav .sapTntNLISelected > a::after { content: "" !important; display: block !important; position: absolute; left: 0; top: 25%; bottom: 25%; width: 3px;
-  border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--pb-primary) 60%, #FFFFFF) !important; }
 
 /* submenu (Compras): linha-guia discreta. Só o 2º nível; os itens dos grupos ficam alinhados aos demais */
 .pbSideNav .sapTntNLIItemsContainer { position: relative; margin: 0; padding: 0; }

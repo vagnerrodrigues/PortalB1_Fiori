@@ -15,6 +15,7 @@ const { canSee } = require('./roles');
 const ins = require('./insights');
 const agenda = require('./agenda');
 const match = require('./match');
+const learning = require('./learning');
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -394,7 +395,8 @@ function priceReply(c) {
 /** "quem vende luva?": quem já forneceu o item, com o último preço de cada um. */
 function whoSells(c, term) {
   const items = c.repo.wh('SELECT item_code, item_name FROM wh_item WHERE tenant_id = ? AND active = 1');
-  const singular = plain(term).split(' ').filter((w) => !/^(o|a|os|as|de|do|da|um|uma|item|produto)$/.test(w)).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)).join(' ');
+  const known = learning.alias(c.repo, 'item_alias', term);
+  const singular = known ? known.code : plain(term).split(' ').filter((w) => !/^(o|a|os|as|de|do|da|um|uma|item|produto)$/.test(w)).map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)).join(' ');
   let hit = match.contains(items, singular, (i) => i.item_code, (i) => i.item_name);
   if (!hit.length) hit = match.near(items, singular, (i) => i.item_name, 1);
   if (!hit.length) return reply('item-vendors', `Não achei "${String(term).slice(0, 60)}" entre os itens de compra. Tente outra palavra ou o código.`, { suggestions: SUGGEST_BUYER });
@@ -411,6 +413,7 @@ function whoSells(c, term) {
     ? `Só a **${list[0].cardName}** vendeu **${it.item_name}** nos últimos 24 meses, a ${money(list[0].last.price)}. Sem comparação, eu cotaria com mais alguém.`
     : `**${it.item_name}**: ${list.length} fornecedores nos últimos 24 meses. O menor último preço é da **${best.cardName}**, ${money(best.last.price)} em ${br(best.last.date)}.`;
   return reply('item-vendors', text, { rows: list.slice(0, 5).map((v) => ({ label: v.cardName, sub: `${plural(v.orders, 'pedido', 'pedidos')} · último em ${br(v.last.date)}`, value: money(v.last.price) })),
+    note: learning.rulesFor(c.repo, it.item_code).map((r) => `Regra da casa: "${r.term}" ${r.kind === 'rule_only' ? 'só com' : r.kind === 'rule_prefer' ? 'de preferência com' : 'nunca com'} **${r.name}**.`).join(' '),
     actions: [{ label: 'Nova cotação', route: 'compras.rfqNew' }], suggestions: ['Criar pedido de compra', 'Minha fila de hoje'] });
 }
 
@@ -432,7 +435,7 @@ const firstName = (ctx) => {
 function briefing(c) {
   const { repo, roles, ctx = {}, n = '', rand } = c;
   const name = firstName(ctx);
-  const queue0 = isBuyer(roles) && hasData(repo) ? agenda.forUser(repo, c.userCode || '', c.today) : [];
+  const queue0 = isBuyer(roles) && hasData(repo) ? agenda.forUser(repo, c.userCode || '', c.today, { reviewer: roles.decider }) : [];
   const hello = `**${greetingWord(n, ctx.hour)}${name ? `, ${name}` : ''}!**`;
   const recs = repo.listRecommendations({ status: 'PENDENTE', limit: 200 }).filter((x) => canSee(roles, x.audience));
   if (queue0.length) {
@@ -473,7 +476,7 @@ function briefing(c) {
 
 function help(roles) {
   return reply('help', isBuyer(roles)
-    ? 'Eu leio os dados do SAP (somente leitura), monto sua fila do dia e preparo o próximo passo. Você pode pedir, do seu jeito, por exemplo:\n• **minha fila de hoje**: o que fazer primeiro e por quê\n• **cobrar um fornecedor**: eu escrevo a mensagem\n• **o que subiu de preço** e **quem vende** um item\n• **solicitações em aberto** e **entregas previstas**\n• **principal fornecedor** (no ano, no mês, mês passado, últimos 3 meses…)\n• **quanto gastei** e **quais itens mais compro**\n• **pedidos atrasados**, **em aberto**, **últimos pedidos**, **maior pedido**\n• **criar pedido de compra** (eu monto o rascunho conversando e você emite)\n• **pendências de cadastro** (CFOP, UF, depósito)\n• o **nome de um fornecedor** para ver o resumo dele'
+    ? 'Eu leio os dados do SAP (somente leitura), monto sua fila do dia e preparo o próximo passo. Você pode pedir, do seu jeito, por exemplo:\n• **minha fila de hoje**: o que fazer primeiro e por quê\n• **cobrar um fornecedor**: eu escrevo a mensagem\n• **o que subiu de preço** e **quem vende** um item\n• **solicitações em aberto** e **entregas previstas**\n• **aprenda que…**: me ensina um apelido ou uma regra da casa\n• **principal fornecedor** (no ano, no mês, mês passado, últimos 3 meses…)\n• **quanto gastei** e **quais itens mais compro**\n• **pedidos atrasados**, **em aberto**, **últimos pedidos**, **maior pedido**\n• **criar pedido de compra** (eu monto o rascunho conversando e você emite)\n• **pendências de cadastro** (CFOP, UF, depósito)\n• o **nome de um fornecedor** para ver o resumo dele'
     : 'Posso mostrar as recomendações que dizem respeito a você. Consultas de fornecedores e valores são liberadas ao time de compras.',
   { suggestions: isBuyer(roles) ? [...SUGGEST_BUYER.slice(0, 2), ...MORE_BUYER.slice(0, 2)] : SUGGEST_BASIC });
 }
@@ -505,6 +508,7 @@ function understand(n) {
   if (/\b(criar|crie|cria|abrir|abra|fazer|faca|lancar|incluir|nov[ao]|gerar|montar)\b.*\bcotac/.test(n)) return 'create-rfq';
   if (/\bquem (e|eh) voce\b|\bo que (e|eh) voce\b|\bvoce (e|eh) (quem|o que|um)\b|\bo que voce (e|eh)\b|\bse apresent|\bquem (e|eh) (o )?beto\b|\bpara que voce serve\b|\bvoce e uma? (ia|robo|pessoa|humano)|\bseu nome\b|\bcomo (voce )?se chama\b/.test(n)) return 'who-bot';
   if (/\bquem sou eu\b|\bquem (e|eh) eu\b|\bmeu (perfil|usuario|acesso|nome)\b|\bcomo (eu )?me chamo\b|\bque (eu )?sou\b|\bmeu papel\b/.test(n)) return 'who-me';
+  if (/\bo que (voce )?(ja )?(aprendeu|aprendi|tem aprendido)\b|\b(seu|seus|os) aprendizados?\b|^(esquece|esqueca|desaprend\w*)\b/.test(n)) return 'learned';
   if (/\b(minha|a) (fila|lista|agenda)\b|\bfila (de|do) (hoje|dia)\b|\bprioridades\b|\bo que (eu )?faco (agora|primeiro)\b/.test(n)) return 'briefing';
   if (/\bcobr(ar|e|o|anca|ancas)\b/.test(n)) return 'chase';
   if (/\bsolicitac\w*\b.*\b(abert|parad|vencid|atrasad|pendent)/.test(n) && !/aprov/.test(n)) return 'open-requests';
@@ -530,7 +534,7 @@ function understand(n) {
   return null;
 }
 
-const DATA_INTENTS = new Set(['top-vendors', 'late-orders', 'open-orders', 'spend', 'vendor-detail', 'vendor-late', 'top-items', 'recent-orders', 'biggest-order', 'vendors-count', 'chase', 'due-soon', 'open-requests', 'price-alerts', 'item-vendors']);
+const DATA_INTENTS = new Set(['top-vendors', 'late-orders', 'open-orders', 'spend', 'vendor-detail', 'vendor-late', 'top-items', 'recent-orders', 'biggest-order', 'vendors-count', 'chase', 'due-soon', 'open-requests', 'price-alerts', 'item-vendors', 'learned']);
 const FOLLOW = new Set(['top-vendors', 'spend', 'top-items', 'biggest-order']);
 const PRON = /\b(dele|dela|deles|delas|desse|dessa|deste|desta|esse fornecedor|este fornecedor)\b/;
 const KNOWN = new Set(['who-bot', 'who-me', ...DATA_INTENTS, 'briefing', 'recommendations', 'data-quality', 'help']);
@@ -565,7 +569,8 @@ function answer({ repo, roles, today = new Date(), rand = Math.random, userCode 
   if (sells) intent = 'item-vendors';
   let vendor = null;
   if (buyer && hasD && (!intent || ['late-orders', 'spend', 'recent-orders', 'open-orders', 'chase'].includes(intent))) {
-    vendor = findVendor(vendors, n, raw);
+    const al = learning.aliasIn(repo, raw); // vocabulário aprovado da empresa
+    vendor = al ? { found: vendors.find((v) => v.card_code === al.code) } : findVendor(vendors, n, raw);
     if (!vendor && lastVendor && PRON.test(n)) vendor = { found: lastVendor };
     if (vendor && intent !== 'chase') intent = intent === 'late-orders' ? 'vendor-late' : 'vendor-detail';
   }
@@ -612,6 +617,7 @@ function answer({ repo, roles, today = new Date(), rand = Math.random, userCode 
     case 'chase':
       if (vendor && vendor.ambiguous) return done(reply('vendor-ambiguous', 'Encontrei mais de um fornecedor com esse nome. Qual deles?', { suggestions: vendor.ambiguous.map((v) => `Cobrar ${v.card_name} (${v.card_code})`) }));
       return done(chaseReply(base, vendor && vendor.found));
+    case 'learned': return done(learning.learned(repo));
     case 'due-soon': return done(dueSoon(base));
     case 'open-requests': return done(openRequestsReply(base));
     case 'price-alerts': return done(priceReply(base));

@@ -16,6 +16,7 @@ const orderflow = require('./orderflow');
 const agenda = require('./agenda');
 const lookupOf = require('./lookup');
 const insights = require('./insights');
+const learning = require('./learning');
 const access = require('../../core/access');
 
 const STATUSES = ['PENDENTE', 'ACEITA', 'REJEITADA', 'ADIADA', 'RESOLVIDA', 'EXPIRADA'];
@@ -91,6 +92,14 @@ module.exports = {
         const ctxIn = body.ctx && typeof body.ctx === 'object' ? body.ctx : {};
         const plainMsg = message.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const inFlow = ctxIn.state && ctxIn.state.flow === 'po';
+        // ensinar ("aprenda que…"): só propõe; no meio de um pedido, só com pedido explícito, e o rascunho fica
+        if (roles(req).buyer && (!inFlow || learning.isExplicit(message))) {
+          const t = learning.teach(repo, message, actorOf(req));
+          if (t) {
+            repo.audit(actorOf(req), 'CHAT_ASK', 'chat', null, { intent: t.intent, q: message.slice(0, 200) });
+            return res.json({ ...t, state: inFlow ? ctxIn.state : null, suggestions: inFlow ? ['Continuar o pedido'] : t.suggestions });
+          }
+        }
         const aside = inFlow && chat.isAside(message); // pergunta no meio do pedido: responde e guarda o rascunho
         if (aside) {
           const out = chat.answer({ repo, roles: roles(req), userCode: actorOf(req) }, { message, ctx: { ...ctxIn, state: undefined } });
@@ -107,6 +116,8 @@ module.exports = {
             b1Items: (term) => b1.searchItems(req.tenant, req.session.ctx, term) });
           const po = await orderflow.handle({ message, state: ctxIn.state, lookup });
           if (po) {
+            learning.observe(repo, po.observed, actorOf(req));
+            delete po.observed;
             repo.audit(actorOf(req), po.handoff ? 'CHAT_PO_DRAFT' : 'CHAT_ASK', 'chat', null,
               po.handoff ? { intent: 'po-draft', cardCode: po.handoff.cardCode, lines: po.handoff.lines.length, q: message.slice(0, 200) } : { intent: 'po-flow', q: message.slice(0, 200) });
             return res.json({ ...po, intent: po.handoff ? 'po-draft' : 'po-flow', source: { label: 'Cadastro do SAP (somente leitura)', asOf: null, stale: false } });
@@ -120,8 +131,31 @@ module.exports = {
       res.json(out);
     }));
 
+    // ---------- aprendizado: ver, aprovar, recusar, corrigir, remover ----------
+    const LEARN = ['PROPOSTO', 'ATIVO', 'OBSERVANDO', 'RECUSADO', 'REMOVIDO'];
+    const needBuyer = (req, res, next) => (roles(req).buyer || roles(req).decider ? next() : res.status(403).json({ error: 'Aprendizado é do time de compras' }));
+    const learnId = (req, res, next) => (/^knw_[a-z0-9]+$/.test(req.params.id) ? next() : res.status(400).json({ error: 'Parâmetro inválido' }));
+
+    r.get('/learning', needBuyer, wrap(async (req, res) => {
+      const all = learning.list(repoOf(req.tenant.id));
+      res.json({ items: all, counts: Object.fromEntries(LEARN.map((s) => [s, all.filter((k) => k.status === s).length])), minSeen: learning.MIN_SEEN });
+    }));
+
+    r.post('/learning/:id/review', need('decider'), learnId, wrap(async (req, res) => {
+      const { decision } = req.body || {};
+      const k = learning.review(repoOf(req.tenant.id), req.params.id, decision, actorOf(req));
+      audit(req, 'BETO_LEARNING', { id: k.id, decision });
+      res.json({ id: k.id, status: k.status });
+    }));
+
+    r.put('/learning/:id', need('decider'), learnId, wrap(async (req, res) => {
+      const k = learning.edit(repoOf(req.tenant.id), req.params.id, req.body || {}, actorOf(req));
+      audit(req, 'BETO_LEARNING', { id: k.id, decision: 'CORRIGIR' });
+      res.json({ id: k.id, status: k.status });
+    }));
+
     // ---------- fila do dia: o Beto avisa antes de ser perguntado (só espelho local, sem chamada ao SAP) ----------
-    const queueOf = (req) => (roles(req).buyer ? agenda.forUser(repoOf(req.tenant.id), actorOf(req)) : []);
+    const queueOf = (req) => (roles(req).buyer ? agenda.forUser(repoOf(req.tenant.id), actorOf(req), new Date(), { reviewer: roles(req).decider }) : []);
 
     r.get('/nudge', wrap(async (req, res) => {
       const fresh = queueOf(req).filter((i) => i.isNew && !i.cleanup);

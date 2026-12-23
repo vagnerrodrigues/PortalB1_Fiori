@@ -92,7 +92,13 @@ const MIGRATIONS = [
      WHERE length(${c}) = 8 AND ${c} NOT GLOB '*[^0-9]*';`).join('\n') +
   `CREATE TABLE agenda_state (
      tenant_id TEXT NOT NULL, user_code TEXT NOT NULL, item_key TEXT NOT NULL, seen_day TEXT, snooze_until TEXT,
-     PRIMARY KEY (tenant_id, user_code, item_key));`
+     PRIMARY KEY (tenant_id, user_code, item_key));`,
+  // v5 — aprendizado da empresa (vocabulário e regras da casa), sempre com revisão humana
+  `CREATE TABLE knowledge (
+     id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, kind TEXT NOT NULL, term TEXT NOT NULL, term_key TEXT NOT NULL, code TEXT NOT NULL, name TEXT,
+     status TEXT NOT NULL, origin TEXT NOT NULL, seen INTEGER DEFAULT 0, uses INTEGER DEFAULT 0, last_used TEXT,
+     created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, reviewed_by TEXT, reviewed_at TEXT);
+   CREATE INDEX knowledge_status ON knowledge(tenant_id, status, kind);`
 ];
 
 const GENESIS = '0'.repeat(64);
@@ -396,6 +402,32 @@ class Repo {
         r.itemCode ?? null, r.itemName ?? null, r.openQty ?? null, r.uom || null, r.whsCode || null, r.ocrCode || null, r.price ?? null, r.updateDate ?? null));
     });
   }
+
+  // ---------- aprendizado ----------
+  knowledge({ status } = {}) {
+    return status ? this.db.prepare('SELECT * FROM knowledge WHERE tenant_id = ? AND status = ? ORDER BY updated_at DESC').all(this.tenantId, status)
+      : this.db.prepare('SELECT * FROM knowledge WHERE tenant_id = ? ORDER BY updated_at DESC').all(this.tenantId);
+  }
+
+  insertKnowledge(k, user) {
+    const id = newId('knw');
+    const t = now();
+    this.db.prepare(`INSERT INTO knowledge (id, tenant_id, kind, term, term_key, code, name, status, origin, seen, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, this.tenantId, k.kind, k.term, k.term_key, k.code, k.name, k.status, k.origin, k.seen || 0, user, t, t);
+    this.audit(user, k.status === 'PROPOSTO' ? 'LEARN_PROPOSED' : 'LEARN_OBSERVED', 'knowledge', id, { kind: k.kind, term: k.term, code: k.code, origin: k.origin });
+    return this.knowledge().find((x) => x.id === id);
+  }
+
+  updateKnowledge(id, ch, user, action) {
+    const k = { ...this.knowledge().find((x) => x.id === id), ...ch };
+    const t = now();
+    this.db.prepare('UPDATE knowledge SET term = ?, term_key = ?, code = ?, name = ?, status = ?, origin = ?, seen = ?, updated_at = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ? AND tenant_id = ?')
+      .run(k.term, k.term_key, k.code, k.name, k.status, k.origin, k.seen, t, ch.reviewed ? user : k.reviewed_by, ch.reviewed ? t : k.reviewed_at, id, this.tenantId);
+    if (action) this.audit(user, action, 'knowledge', id, { kind: k.kind, term: k.term, code: k.code, status: k.status });
+    return this.knowledge().find((x) => x.id === id);
+  }
+
+  touchKnowledge(id) { this.db.prepare('UPDATE knowledge SET uses = uses + 1, last_used = ? WHERE id = ? AND tenant_id = ?').run(now(), id, this.tenantId); }
 
   // ---------- fila do dia: o que cada usuário já viu ou adiou ----------
   agendaState(userCode) {

@@ -45,7 +45,7 @@
             <ObjectStatus text="{= ${beto>/health/audit/ok} ? ${i18n>betoAuditOk} : ${i18n>betoAuditBroken} }" state="{= ${beto>/health/audit/ok} ? 'Success' : 'Error' }" icon="{= ${beto>/health/audit/ok} ? 'sap-icon://shield' : 'sap-icon://alert' }"/>
           </VBox>
         </FlexBox>
-        <IconTabBar expandable="false" class="sapUiResponsiveContentPadding pbBetoTabs" headerBackgroundDesign="Transparent">
+        <IconTabBar expandable="false" selectedKey="{beto>/tab}" class="sapUiResponsiveContentPadding pbBetoTabs" headerBackgroundDesign="Transparent">
           <items>
             <IconTabFilter text="{i18n>betoTabRecs}" count="{= String(${beto>/recs/length}) }" key="recs">
               <SegmentedButton selectedKey="{beto>/status}" selectionChange=".onStatus" class="sapUiSmallMarginBottom">
@@ -71,6 +71,38 @@
                     </VBox>
                     <core:Icon src="sap-icon://navigation-right-arrow" class="pbChevron"/>
                   </HBox>
+                </CustomListItem>
+              </List>
+            </IconTabFilter>
+            <IconTabFilter text="{i18n>lrTab}" count="{= String(${beto>/learnCounts/PROPOSTO} || 0) }" key="learn" visible="{= !!${beto>/roles/buyer} || !!${beto>/roles/decider} }">
+              <Text text="{i18n>lrHelp}" class="pbMuted pbSmall sapUiSmallMarginBottom"/>
+              <Select selectedKey="{beto>/learnStatus}" change=".onLearnFilter" width="100%" class="sapUiVisibleOnlyOnPhone sapUiSmallMarginBottom">
+                <core:Item key="PROPOSTO" text="{i18n>lrToReview}"/>
+                <core:Item key="ATIVO" text="{i18n>lrActive}"/>
+                <core:Item key="OBSERVANDO" text="{i18n>lrWatching}"/>
+                <core:Item key="FORA" text="{i18n>lrOut}"/>
+              </Select>
+              <SegmentedButton selectedKey="{beto>/learnStatus}" selectionChange=".onLearnFilter" class="sapUiHideOnPhone sapUiSmallMarginBottom">
+                <items>
+                  <SegmentedButtonItem key="PROPOSTO" text="{i18n>lrToReview}"/>
+                  <SegmentedButtonItem key="ATIVO" text="{i18n>lrActive}"/>
+                  <SegmentedButtonItem key="OBSERVANDO" text="{i18n>lrWatching}"/>
+                  <SegmentedButtonItem key="FORA" text="{i18n>lrOut}"/>
+                </items>
+              </SegmentedButton>
+              <List items="{beto>/learn}" noDataText="{i18n>lrEmpty}" class="pbBetoList">
+                <CustomListItem>
+                  <VBox class="pbLearn">
+                    <Text text="{beto>text}" class="pbActionTitle"/>
+                    <Text text="{beto>meta}" class="pbMuted pbSmall"/>
+                    <ObjectStatus text="{beto>clashText}" state="Warning" icon="sap-icon://alert" visible="{= !!${beto>clashText} }"/>
+                    <FlexBox wrap="Wrap" class="pbLearnActs" visible="{beto>/roles/decider}">
+                      <Button text="{i18n>lrApprove}" type="Emphasized" press=".onLearnApprove" visible="{= ${beto>status} !== 'ATIVO' }"/>
+                      <Button text="{i18n>lrEdit}" press=".onLearnEdit" visible="{= ${beto>status} !== 'RECUSADO' &amp;&amp; ${beto>status} !== 'REMOVIDO' }"/>
+                      <Button text="{i18n>lrReject}" type="Transparent" press=".onLearnReject" visible="{= ${beto>status} === 'PROPOSTO' || ${beto>status} === 'OBSERVANDO' }"/>
+                      <Button text="{i18n>lrRemove}" type="Transparent" press=".onLearnRemove" visible="{= ${beto>status} === 'ATIVO' }"/>
+                    </FlexBox>
+                  </VBox>
                 </CustomListItem>
               </List>
             </IconTabFilter>

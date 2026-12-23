@@ -42,14 +42,16 @@ function rowsOf(st) {
 }
 const totalOf = (st) => (st.lines || []).reduce((s, l) => s + (l.unitPrice ? l.quantity * l.unitPrice : 0), 0);
 
-function summary(st, lead) {
-  if (!st.vendor) return askVendorForItems(st, lead);
+function summary(st, lead, lookup) {
+  if (!st.vendor) return askVendorForItems(st, lead, lookup);
+  const broken = lookup && lookup.violations ? lookup.violations(st.vendor.cardCode, st.lines.map((l) => l.itemCode)) : [];
   const missingPrice = (st.lines || []).filter((l) => !l.unitPrice).length;
   const tot = totalOf(st);
   const high = (st.lines || []).filter((l) => l.unitPrice && l.ref && !l.suggested && l.unitPrice / l.ref.price >= 1.1);
   const text = `${lead ? `${lead} ` : ''}Rascunho do pedido para **${st.vendor.cardName}** (${st.vendor.cardCode}), entrega em ${st.dueDays} dias:` +
     `${tot ? ` total parcial ${money(tot)}.` : ''}${missingPrice ? ` ${missingPrice === 1 ? 'Falta o preço de 1 item' : `Faltam os preços de ${missingPrice} itens`} (você informa na tela, ou diga "preço do item 2 é 15,50").` : ''}` +
-    `${high.length ? ` **Atenção ao preço:** ${high.length === 1 ? `${high[0].itemName} está` : `${high.length} itens estão`} bem acima da última compra. Vale negociar antes de emitir.` : ''}`;
+    `${high.length ? ` **Atenção ao preço:** ${high.length === 1 ? `${high[0].itemName} está` : `${high.length} itens estão`} bem acima da última compra. Vale negociar antes de emitir.` : ''}` +
+    `${broken.length ? ` **Foge da regra da casa:** ${broken.map((b) => b.text).join('; ')}.` : ''}`;
   return reply(text, st, {
     rows: rowsOf(st),
     note: 'Diga **confirmar** para abrir a tela de pedido já preenchida, ou continue: adicione mais itens, "remover item 2", "prazo 15 dias", "observação: ...".',
@@ -63,7 +65,7 @@ function sanitize(s) {
   const vend = (v) => (v && v.cardCode ? { cardCode: str(v.cardCode, 30), cardName: str(v.cardName, 100) } : null);
   const stp = ['vendor', 'pick-vendor', 'items', 'pick-item', 'review'].includes(s.step) ? s.step : 'vendor';
   return {
-    flow: 'po', step: stp, vendor: vend(s.vendor), comments: str(s.comments, 200),
+    flow: 'po', step: stp, vendor: vend(s.vendor), asked: s.asked ? str(s.asked, 60) : undefined, comments: str(s.comments, 200),
     dueDays: Math.min(Math.max(Number(s.dueDays) || 10, 1), 365),
     lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, 40).map((l) => ({ itemCode: str(l.itemCode, 50), itemName: str(l.itemName, 120), uom: l.uom ? str(l.uom, 10) : null,
       quantity: Math.max(Number(l.quantity) || 0, 0), unitPrice: Number(l.unitPrice) > 0 ? Number(l.unitPrice) : null,
@@ -99,6 +101,8 @@ function parseEntries(raw) {
 const FILLER_ONLY = /^(adicionar( item)?|mais um|mais itens?|outro item|item|itens)$/;
 
 async function pickItem(lookup, desc) {
+  const known = lookup.aliasItem && lookup.aliasItem(desc);
+  if (known) return [known];
   const toks = [...new Set(plain(desc).split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !/^(de|do|da|com|para|em|um|uma|os|as|e)$/.test(w)).map(SINGLE))];
   if (!toks.length) return [];
   const seed = [...toks].sort((a, b) => b.length - a.length)[0];
@@ -127,7 +131,7 @@ async function resolveQueue(st, lookup) {
   if (!st.lines.length) {
     return reply(`${notes.length ? `Não consegui incluir: ${notes.join('; ')}. ` : ''}Descreva os itens com a quantidade, por exemplo: **10 canetas azuis, 5 resmas de papel A4**.`, st, { suggestions: SUG_START });
   }
-  const r = st.vendor ? summary(st) : askVendorForItems(st, '', lookup);
+  const r = summary(st, '', lookup);
   if (notes.length) r.note = `Atenção: ${notes.join('; ')}. ${r.note}`;
   return r;
 }
@@ -146,10 +150,25 @@ async function addLine(st, item, e, lookup) {
 function askVendorForItems(st, lead, lookup) {
   st.step = 'vendor'; st.candidates = undefined;
   const n = st.lines.length;
-  const list = lookup && lookup.vendorsForItems ? lookup.vendorsForItems(st.lines.map((l) => l.itemCode)).slice(0, 4) : [];
+  const codes = st.lines.map((l) => l.itemCode);
+  let list = lookup && lookup.vendorsForItems ? lookup.vendorsForItems(codes) : [];
+  // regras da casa: quem a empresa escolheu vem primeiro, quem ela evita sai da lista
+  const rules = lookup && lookup.rulesFor ? codes.flatMap((c) => lookup.rulesFor(c)) : [];
+  const avoid = new Set(rules.filter((r) => r.kind === 'rule_avoid').map((r) => r.code));
+  const chosen = rules.find((r) => r.kind === 'rule_only') || rules.find((r) => r.kind === 'rule_prefer');
+  list = list.filter((v) => !avoid.has(v.cardCode));
+  if (chosen) {
+    const has = list.find((v) => v.cardCode === chosen.code) || { cardCode: chosen.code, cardName: chosen.name, items: new Map(), covers: 0, orders: 0 };
+    list = [has, ...list.filter((v) => v !== has)];
+  }
+  list = list.slice(0, 4);
   const got = `${lead ? `${lead} ` : ''}Anotei ${n === 1 ? `**${Number(st.lines[0].quantity).toLocaleString('pt-BR')} × ${st.lines[0].itemName}**` : `**${n} itens**`}.`;
   if (!list.length) return reply(`${got} Não achei compra anterior ${n === 1 ? 'desse item' : 'desses itens'}. De qual **fornecedor** você quer comprar?`, st, { rows: rowsOf(st), suggestions: SUG_START });
   const f = list[0];
+  if (chosen) {
+    return reply(`${got} Pela regra da casa, "${chosen.term}" se compra ${chosen.kind === 'rule_only' ? 'só' : 'de preferência'} com **${chosen.name}**. Sigo com ele?`, st, {
+      rows: rowsOf(st), suggestions: [...list.map((v) => `fornecedor ${v.cardCode} - ${v.cardName}`), 'Cancelar'] });
+  }
   return reply(`${got} Quem já vendeu ${n === 1 ? 'esse item' : 'esses itens'}: eu iria de **${f.cardName}**${n > 1 ? `, que cobre ${f.covers} de ${n}` : ''}${f.orders > 1 ? ` e aparece em ${f.orders} pedidos` : ''}. Qual você escolhe?`, st, {
     rows: list.map((v) => { const p = v.items.get(st.lines[0].itemCode); return { label: v.cardName, sub: `${n > 1 ? `${v.covers} de ${n} itens · ` : ''}${v.orders} ${v.orders === 1 ? 'pedido' : 'pedidos'} em 24 meses${p && n === 1 ? ` · último em ${br(p.date)}` : ''}`, value: p && n === 1 ? money(p.price) : '' }; }),
     suggestions: [...list.map((v) => `fornecedor ${v.cardCode} - ${v.cardName}`), 'Cancelar'] });
@@ -165,7 +184,7 @@ async function chooseVendor(st, lookup, message) {
   const chip = raw.match(/^fornecedor\s+(\S+)\s+-\s/i);
   if (chip) {
     const c = (await lookup.vendors(chip[1])).find((x) => x.cardCode.toUpperCase() === chip[1].toUpperCase());
-    if (c) return setVendor(st, c, lookup);
+    if (c) return chosenFor(st, c, lookup);
   }
   if (/^(buscar|procurar|comecar|começar)\b.*\bite(m|ns)\b/i.test(raw)) {
     return reply('Boa. Me diga os itens com a quantidade (ex.: **10 canetas azuis, 5 resmas de papel A4**) e eu mostro quem já vendeu.', st, { suggestions: SUG_START });
@@ -176,7 +195,7 @@ async function chooseVendor(st, lookup, message) {
   }
   if (st.candidates && code) {
     const c = st.candidates.find((x) => x.cardCode.toUpperCase() === code[0].toUpperCase());
-    if (c) return setVendor(st, c, lookup);
+    if (c) return chosenFor(st, c, lookup);
   }
   const term = plain(raw).replace(/[^a-z0-9\s]/g, ' ').replace(FILLER, ' ').replace(/\s+/g, ' ').trim() || plain(raw).trim();
   if (!term) return reply('Para qual fornecedor? Escreva o nome (ou parte dele) e eu busco.', st, { suggestions: SUG_START });
@@ -185,6 +204,7 @@ async function chooseVendor(st, lookup, message) {
     const words = term.split(' ').filter((w) => w.length >= 3).sort((a, b) => b.length - a.length);
     for (const w of words) { found = await lookup.vendors(w); if (found.length) break; }
   }
+  if (found.length !== 1) st.asked = term;
   if (!found.length) {
     st.step = 'vendor'; st.candidates = undefined;
     const near = lookup.nearVendors ? lookup.nearVendors(term) : [];
@@ -195,10 +215,19 @@ async function chooseVendor(st, lookup, message) {
       note: 'Fornecedor novo? O portal cadastra como **lead** e o time de cadastro converte no SAP. O rascunho fica guardado aqui enquanto isso.',
       actions: [{ label: 'Cadastrar parceiro', route: 'parceiros.new' }], suggestions: [...chips, ...byItem, 'Cancelar'] });
   }
-  if (found.length === 1) return setVendor(st, found[0], lookup);
+  if (found.length === 1) { st.asked = undefined; return setVendor(st, found[0], lookup); }
   st.step = 'pick-vendor'; st.candidates = found.slice(0, 5).map((v) => ({ cardCode: v.cardCode, cardName: v.cardName }));
   return reply(`Encontrei ${found.length} fornecedores parecidos${found.length > 5 ? ' (mostrando 5)' : ''}. Qual deles?`, st,
     { suggestions: [...st.candidates.map((c) => `fornecedor ${c.cardCode} - ${c.cardName}`), 'Cancelar'] });
+}
+
+/** A pessoa escolheu numa lista depois de um termo que não resolvia sozinho: vira observação para o aprendizado. */
+function chosenFor(st, v, lookup) {
+  const term = st.asked;
+  st.asked = undefined;
+  const r = setVendor(st, v, lookup);
+  if (term) r.observed = { kind: 'vendor_alias', term, code: v.cardCode };
+  return r;
 }
 
 /** Trocar ou escolher o fornecedor depois dos itens: o preço sugerido passa a ser o dele. */
@@ -214,9 +243,9 @@ function reprice(st, lookup) {
 
 function setVendor(st, v, lookup) {
   st.vendor = { cardCode: v.cardCode, cardName: v.cardName }; st.candidates = undefined;
-  if (st.lines && st.lines.length) { reprice(st, lookup); st.step = 'review'; return summary(st, 'Fechado.'); }
+  if (st.lines && st.lines.length) { reprice(st, lookup); st.step = 'review'; return summary(st, v.learned ? `Entendi "${v.learned}" como ${v.cardName}.` : 'Fechado.', lookup); }
   st.step = 'items';
-  return reply(`Fornecedor: **${v.cardName}** (${v.cardCode}). Agora descreva os itens com a quantidade, por exemplo: **10 canetas azuis, 5 resmas de papel A4**. Se souber o preço, diga "a 22,50".`, st,
+  return reply(`${v.learned ? `Entendi "${v.learned}" como ` : 'Fornecedor: '}**${v.cardName}** (${v.cardCode}). Agora descreva os itens com a quantidade, por exemplo: **10 canetas azuis, 5 resmas de papel A4**. Se souber o preço, diga "a 22,50".`, st,
     { suggestions: ['Cancelar'] });
 }
 
@@ -248,7 +277,7 @@ async function handle({ message, state, lookup, today = new Date(), rand = Math.
   if (CANCEL.test(n)) return reply('Pedido cancelado, nada foi criado. Quando quiser, é só pedir um novo.', null, { suggestions: ['Criar pedido de compra', 'Resumo de hoje'], done: true });
 
   if (/^continuar( o)? (pedido|rascunho)$/.test(n)) {
-    if (st.lines.length && st.vendor) return summary(st, 'Voltando ao pedido.');
+    if (st.lines.length && st.vendor) return summary(st, 'Voltando ao pedido.', lookup);
     if (st.lines.length) return askVendorForItems(st, 'Voltando ao pedido.', lookup);
     if (!st.vendor) return reply('Voltando ao pedido: qual **fornecedor**, ou quais **itens**?', st, { suggestions: SUG_START });
     return setVendor(st, st.vendor, lookup);
@@ -263,8 +292,11 @@ async function handle({ message, state, lookup, today = new Date(), rand = Math.
     const pickd = cand || byNum;
     if (!pickd) return reply('Não entendi qual item. Toque em uma das opções ou escreva o código.', st, { suggestions: [...st.candidates.map((c) => `item ${c.itemCode} - ${c.itemName}`), 'Pular este item'] });
     await addLine(st, { itemCode: pickd.itemCode, itemName: pickd.itemName, uom: pickd.uom, price: pickd.price }, st.queue[0], lookup);
+    const asked = st.queue[0].desc;
     st.queue.shift();
-    return resolveQueue(st, lookup);
+    const r = await resolveQueue(st, lookup);
+    r.observed = { kind: 'item_alias', term: asked, code: pickd.itemCode };
+    return r;
   }
 
   // etapa de itens / revisão
@@ -275,23 +307,23 @@ async function handle({ message, state, lookup, today = new Date(), rand = Math.
     if (!st.lines[i]) return reply(`Não existe o item ${m[1]} no rascunho.`, st, { suggestions: ['Confirmar', 'Cancelar'] });
     const gone = st.lines.splice(i, 1)[0];
     if (!st.lines.length) { st.step = 'items'; return reply(`Removi ${gone.itemName}. O rascunho ficou sem itens: descreva os itens com a quantidade.`, st, { suggestions: SUG_START }); }
-    return summary(st, `Removi ${gone.itemName}.`);
+    return summary(st, `Removi ${gone.itemName}.`, lookup);
   }
   if ((m = n.match(/\bitem\s*(\d+)\b.*?\b(?:quantidade|qtd|qtde|qde)\s*(?:e|eh|para|de)?\s*(\d+(?:[.,]\d+)?)/)) || (m = n.match(/\b(?:quantidade|qtd|qtde)\b.*?\bitem\s*(\d+)\b.*?\b(?:para|e|eh)\s*(\d+(?:[.,]\d+)?)/))) {
     const l = st.lines[Number(m[1]) - 1];
-    if (l) { l.quantity = num(m[2]); return summary(st, `Quantidade do item ${m[1]} ajustada.`); }
+    if (l) { l.quantity = num(m[2]); return summary(st, `Quantidade do item ${m[1]} ajustada.`, lookup); }
   }
   if ((m = n.match(/\b(?:preco|valor)\b.*?\bitem\s*(\d+)\b.*?(\d+(?:[.,]\d+)?)\s*$/)) || (m = n.match(/\bitem\s*(\d+)\b.*?\b(?:preco|valor)\b.*?(\d+(?:[.,]\d+)?)\s*$/))) {
     const l = st.lines[Number(m[1]) - 1];
-    if (l) { l.unitPrice = num(m[2]); l.suggested = false; return summary(st, `Preço do item ${m[1]} atualizado.`); }
+    if (l) { l.unitPrice = num(m[2]); l.suggested = false; return summary(st, `Preço do item ${m[1]} atualizado.`, lookup); }
   }
   if ((m = n.match(/\b(?:prazo|entrega|entregar)\b.*?(\d{1,3})\s*dias?/))) {
     st.dueDays = Math.min(Math.max(Number(m[1]), 1), 365);
-    return summary(st, `Prazo de entrega: ${st.dueDays} dias.`);
+    return summary(st, `Prazo de entrega: ${st.dueDays} dias.`, lookup);
   }
   if ((m = String(message).match(/\b(?:observa[cç][aã]o|obs|coment[aá]rio)\s*[:\-]\s*(.+)$/i))) {
     st.comments = m[1].slice(0, 200);
-    return summary(st, 'Observação registrada.');
+    return summary(st, 'Observação registrada.', lookup);
   }
   if (CONFIRM.test(n) && st.lines.length && st.vendor) {
     const due = new Date(today.getTime() + st.dueDays * 864e5);

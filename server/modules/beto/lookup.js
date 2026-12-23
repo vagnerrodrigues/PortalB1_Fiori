@@ -6,6 +6,7 @@
  */
 const match = require('./match');
 const ins = require('./insights');
+const learning = require('./learning');
 
 function variants(term) {
   const t = String(term || '').trim().slice(0, 50);
@@ -23,6 +24,8 @@ function create({ repo, b1Vendors, b1Items, today = new Date() }) {
   const items = () => itm || (itm = repo.wh('SELECT item_code, item_name FROM wh_item WHERE tenant_id = ? AND purchase = 1 AND active = 1').map((i) => ({ itemCode: i.item_code, itemName: i.item_name || i.item_code })));
   return {
     async vendors(term) {
+      const al = learning.alias(repo, 'vendor_alias', term); // vocabulário aprovado vem antes da busca
+      if (al) return [{ cardCode: al.code, cardName: al.name, learned: al.term }];
       const hit = match.contains(vendors(), term, (v) => v.cardCode, (v) => v.cardName);
       return hit.length ? hit : live(b1Vendors, term);
     },
@@ -31,6 +34,9 @@ function create({ repo, b1Vendors, b1Items, today = new Date() }) {
       const hit = match.contains(items(), term, (i) => i.itemCode, (i) => i.itemName);
       return hit.length ? hit : live(b1Items, term);
     },
+    aliasItem(desc) { const al = learning.alias(repo, 'item_alias', desc); return al ? { itemCode: al.code, itemName: al.name } : null; },
+    rulesFor: (itemCode) => learning.rulesFor(repo, itemCode),
+    violations: (cardCode, codes) => learning.violations(repo, cardCode, codes),
     /** unidade de compra vem do cadastro do SAP; se falhar, a tela de pedido resolve */
     async uom(itemCode) {
       try { const i = (await b1Items(itemCode)).find((x) => x.itemCode === itemCode); return (i && i.uom) || null; } catch (e) { if (e.status === 401) throw e; return null; }

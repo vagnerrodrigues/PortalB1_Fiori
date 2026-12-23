@@ -65,14 +65,21 @@ function build(repo, today = new Date()) {
 }
 
 /** Fila do usuário: sem o que ele adiou, marcando o que ainda não viu hoje. */
-function forUser(repo, userCode, today = new Date()) {
+function forUser(repo, userCode, today = new Date(), { reviewer = false } = {}) {
   const t0 = ins.ymd(today);
   const st = repo.agendaState(userCode);
-  return build(repo, today).filter((i) => { const s = st.get(i.key); return !(s && s.snoozeUntil && s.snoozeUntil > t0); })
+  const all = build(repo, today);
+  const wait = reviewer ? repo.knowledge({ status: 'PROPOSTO' }) : [];
+  if (wait.length) {
+    all.push({ key: `learn:${wait.length}:${wait[0].id}`, score: 25, value: null, title: `Revisar ${pl(wait.length, 'aprendizado', 'aprendizados')} do Beto`,
+      why: 'só passo a usar o que você aprovar', route: 'beto.inbox', tab: 'learn', label: 'Revisar' });
+    all.sort((a, b) => b.score - a.score);
+  }
+  return all.filter((i) => { const s = st.get(i.key); return !(s && s.snoozeUntil && s.snoozeUntil > t0); })
     .slice(0, MAX).map((i) => ({ ...i, isNew: (st.get(i.key) || {}).seenDay !== t0 }));
 }
 
 /** Linhas para desenhar no chat */
-const toRows = (items) => items.map((i) => ({ key: i.key, label: i.title, sub: i.why, value: i.value > 0 ? money(i.value) : '', ask: i.ask, route: i.route, go: i.label }));
+const toRows = (items) => items.map((i) => ({ key: i.key, label: i.title, sub: i.why, value: i.value > 0 ? money(i.value) : '', ask: i.ask, route: i.route, tab: i.tab, go: i.label }));
 
 module.exports = { build, forUser, toRows };

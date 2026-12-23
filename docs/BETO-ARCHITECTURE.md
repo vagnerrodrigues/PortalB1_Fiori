@@ -648,3 +648,17 @@ O Beto passa a puxar assunto, ainda sem LLM (D4 segue aberta). Tudo é determin�
 **Correção de base:** o `SQLQueries` pode devolver datas compactas (`20261211`). Isso gerava "NaN dias", tirava o ano corrente dos filtros e fazia a S1 descartar os atrasados sem erro. A normalização fica em `core/sqlQuery.js` (vale para todos os módulos) e a migração v4 do espelho corrige o que já estava gravado.
 
 **A validar no SILCON:** formato das datas e busca "embraer" no HANA (o `contains` do Service Layer diferencia maiúsculas).
+
+## D16 — Beto aprende com crivo humano (23/12/2026)
+
+Decisão do Vagner: **nenhuma IA externa**; o Beto aprende no dia a dia, com base exclusiva de cada empresa, e todo aprendizado passa por revisão. Passo 1 de 3, na branch `beto-ativo`, testado só na demonstração.
+
+- **O que aprende:** apelido de fornecedor ou item, e regras da casa (só, de preferência ou nunca com um fornecedor). O alvo é sempre um código do cadastro.
+- **De onde vem:** ensinado no chat ("aprenda que embra é a Embramec") ou observado (a mesma escolha feita 2 vezes depois de um termo que não resolvia sozinho).
+- **Crivo:** `OBSERVANDO → PROPOSTO → ATIVO | RECUSADO`; `ATIVO → REMOVIDO | SUBSTITUIDO`. Só `ATIVO` influencia o Beto. Revisa quem tem o perfil `decider`. Corrigir devolve para revisão. Recusado não volta por observação.
+- **Tela:** Beto › O que o Beto aprendeu. Pendências entram na fila do dia de quem revisa.
+- **Efeito das regras:** orientam a sugestão e avisam quando o pedido foge. Não bloqueiam: quem decide é o comprador.
+- **Rastro:** cada passo vai para a auditoria encadeada (`LEARN_*`). Tabela `knowledge` (migração v5), um arquivo por empresa.
+- **Código:** `server/modules/beto/learning.js`; `GET /learning`, `POST /learning/:id/review`, `PUT /learning/:id`.
+
+**Próximos passos:** (2) fila que se ajusta ao que o comprador resolve, adia ou ignora; (3) ciclo de compra por item e prazo real por fornecedor, que exige ler recebimentos (OPDN/PDN1). Um modelo aberto no próprio servidor segue como opção futura.

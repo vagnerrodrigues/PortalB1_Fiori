@@ -244,7 +244,7 @@
         },
         {
           "name": "beto.inbox",
-          "pattern": "beto",
+          "pattern": "beto:?query:",
           "target": "beto.inbox"
         },
         {

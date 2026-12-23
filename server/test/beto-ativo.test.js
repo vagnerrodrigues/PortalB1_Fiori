@@ -58,7 +58,7 @@ const row = (e, card, name, doc, due, item, price, q = 10, st = 'O') => ({ DocEn
     repoMod.forTenant('velho');
     repoMod.closeAll();
     const db = new DatabaseSync(file);
-    db.exec("DROP TABLE agenda_state; PRAGMA user_version = 3; INSERT INTO wh_po (tenant_id, doc_entry, doc_date, due_date) VALUES ('velho', 1, '20261101', '20261211'), ('velho', 2, '2026-11-02', NULL)");
+    db.exec("DROP TABLE agenda_state; DROP TABLE knowledge; PRAGMA user_version = 3; INSERT INTO wh_po (tenant_id, doc_entry, doc_date, due_date) VALUES ('velho', 1, '20261101', '20261211'), ('velho', 2, '2026-11-02', NULL)");
     db.close();
     repoMod.closeAll();
     assert.deepStrictEqual(repoMod.forTenant('velho').wh('SELECT doc_date, due_date FROM wh_po WHERE tenant_id = ? ORDER BY doc_entry').map((x) => [x.doc_date, x.due_date]), [['2026-11-01', '2026-12-11'], ['2026-11-02', null]]);

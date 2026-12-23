@@ -201,7 +201,7 @@ sap.ui.define(["./api"], function (api) {
     var aActs = (m.actions || []).filter(function (a) { return this._canRoute(a.route); }, this);
     if (aActs.length || m.copy) {
       h += "<div class=\"pbActs\">" + (m.copy ? "<button type=\"button\" class=\"pbAct\" data-copy=\"" + this.msgs.indexOf(m) + "\">" + esc(this.text("chatCopy")) + "</button>" : "") + aActs.map(function (a) {
-        return "<button type=\"button\" class=\"pbAct\" data-route=\"" + esc(a.route) + "\">" + esc(a.label) + " <span>›</span></button>";
+        return "<button type=\"button\" class=\"pbAct\" data-route=\"" + esc(a.route) + "\" data-tab=\"" + esc(a.tab) + "\">" + esc(a.label) + " <span>›</span></button>";
       }).join("") + "</div>";
     }
     if (m.source && m.source.label) {
@@ -226,7 +226,7 @@ sap.ui.define(["./api"], function (api) {
     if (r.snoozed) { return "<div class=\"pbRowActs\"><span class=\"pbRowSub\">" + esc(this.text("chatSnoozed")) + "</span></div>"; }
     var h = "";
     if (r.ask) { h += "<button type=\"button\" class=\"pbLink\" data-ask=\"" + esc(r.ask) + "\">" + esc(r.go) + " ›</button>"; }
-    else if (r.route && this._canRoute(r.route)) { h += "<button type=\"button\" class=\"pbLink\" data-route=\"" + esc(r.route) + "\">" + esc(r.go) + " ›</button>"; }
+    else if (r.route && this._canRoute(r.route)) { h += "<button type=\"button\" class=\"pbLink\" data-route=\"" + esc(r.route) + "\" data-tab=\"" + esc(r.tab) + "\">" + esc(r.go) + " ›</button>"; }
     if (r.key) { h += "<button type=\"button\" class=\"pbLink pbLinkMuted\" data-snooze=\"" + esc(r.key) + "\">" + esc(this.text("chatSnooze")) + "</button>"; }
     return h ? "<div class=\"pbRowActs\">" + h + "</div>" : "";
   };
@@ -244,7 +244,8 @@ sap.ui.define(["./api"], function (api) {
     var sRoute = t.getAttribute("data-route");
     var oRouter = this.c.getRouter();
     if (sRoute && /^[A-Za-z]+(\.[A-Za-z]+)?$/.test(sRoute) && oRouter.getRoute(sRoute)) {
-      oRouter.navTo(sRoute);
+      var sTab = t.getAttribute("data-tab");
+      oRouter.navTo(sRoute, sTab ? { "?query": { tab: sTab } } : {});
       this.c.closeChatIfOverlay();
     }
   };
